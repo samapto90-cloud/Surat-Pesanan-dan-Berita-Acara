@@ -2,7 +2,7 @@ const STORAGE_KEY = "sp_dan_ba_disdik_batam_v1";
 
 function defaultChecklist() {
   return [
-    { id: "c1", label: "Dokumen program / penganggaran (DPA)", status: "OK", ket: "Terlampir" },
+    { id: "c1", label: "Dokumen program / penganggaran (DPA)", status: "NOK", ket: "Belum diunggah" },
     { id: "c2", label: "SK PA / KPA / PPK / PPTK", status: "OK", ket: "Terlampir" },
     { id: "c3", label: "Pengumuman RUP pada aplikasi SIRUP", status: "OK", ket: "Terlampir" },
     { id: "c4", label: "Dokumen persiapan pengadaan (HPS, spesifikasi teknis)", status: "OK", ket: "Lengkap" },
@@ -83,6 +83,13 @@ function getDefaultState() {
       noSk: "",
       tglSk: "2025-12-12"
     },
+    dpa: {
+      fileName: "",
+      mimeType: "",
+      size: 0,
+      uploadedAt: "",
+      catatan: ""
+    },
     kontrak: {
       mode: "SP",
       jenisPengadaan: "JASA_LAINNYA",
@@ -143,13 +150,42 @@ function getDefaultState() {
   };
 }
 
+function emptyDpa() {
+  return { fileName: "", mimeType: "", size: 0, uploadedAt: "", catatan: "" };
+}
+
+function ensureStateShape(state) {
+  if (!state.dpa || typeof state.dpa !== "object") state.dpa = emptyDpa();
+  state.dpa.fileName = state.dpa.fileName || "";
+  state.dpa.mimeType = state.dpa.mimeType || "";
+  state.dpa.size = Number(state.dpa.size) || 0;
+  state.dpa.uploadedAt = state.dpa.uploadedAt || "";
+  state.dpa.catatan = state.dpa.catatan || "";
+  if (!state.ui) state.ui = getDefaultState().ui;
+  return state;
+}
+
+function hasDpaFile(state) {
+  return Boolean(state && state.dpa && state.dpa.fileName);
+}
+
+function syncDpaChecklist(state) {
+  const uploaded = hasDpaFile(state);
+  (state.pencairan || []).forEach((term) => {
+    const row = (term.checklistAdm || []).find((c) => c.id === "c1");
+    if (!row) return;
+    row.status = uploaded ? "OK" : "NOK";
+    row.ket = uploaded ? "Rujukan: " + state.dpa.fileName : "Belum diunggah";
+  });
+}
+
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return getDefaultState();
     const parsed = JSON.parse(raw);
     if (!parsed || !parsed.opd || !parsed.kontrak || !parsed.pencairan) return getDefaultState();
-    return parsed;
+    return ensureStateShape(parsed);
   } catch (e) {
     return getDefaultState();
   }
@@ -211,6 +247,9 @@ function runGuardrails(state) {
   const t = k.tanggal;
   if (tot.totalKontrak > state.anggaran.pagu) {
     issues.push({ level: "error", title: "Nilai kontrak melebihi pagu DPA", detail: `${formatRupiah(tot.totalKontrak)} > ${formatRupiah(state.anggaran.pagu)}` });
+  }
+  if (!hasDpaFile(state)) {
+    issues.push({ level: "warn", title: "DPA rujukan belum diunggah", detail: "Unggah berkas DPA agar pagu, kegiatan, dan kode rekening dapat dicek terhadap dokumen anggaran." });
   }
   if (tot.nego > (tot.hps - tot.ongkir) && k.mode === "SPK") {
     issues.push({ level: "error", title: "Nilai negosiasi melebihi HPS", detail: `${formatRupiah(tot.nego)} > ${formatRupiah(tot.hps - tot.ongkir)}` });

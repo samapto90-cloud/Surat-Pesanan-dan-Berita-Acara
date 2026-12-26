@@ -7,6 +7,7 @@ Target host: `https://sampan.sakubijak.com`
 ## Isi aplikasi
 
 - Master data OPD, pejabat (PA dan PPK terpisah), penyedia, dan anggaran
+- Unggah DPA (PDF atau gambar) sebagai rujukan pagu, kegiatan, dan kode rekening
 - Input paket Surat Pesanan (e-purchasing) atau SPK (pengadaan langsung)
 - Pratinjau dan cetak dokumen kontrak
 - Berita acara pencairan multi-termin, termasuk nomor, tanggal, checklist, dan status SIPD
@@ -24,7 +25,7 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 Buka `http://127.0.0.1:8000`.
 
-Data tersimpan di `localStorage` peramban.
+Data isian tersimpan di `localStorage` peramban. Berkas DPA tersimpan di IndexedDB peramban yang sama, maksimal 20 MB.
 
 ## Unggah ke Hostinger
 

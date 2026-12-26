@@ -1,8 +1,11 @@
 let state = loadState();
 let confirmCb = null;
+let dpaUrl = "";
+let dpaReady = false;
 
 const titles = {
   dashboard: ["Dashboard", "Ringkasan paket, kontrak, dan pencairan"],
+  dpa: ["Rujukan DPA", "Unggah dokumen anggaran untuk dicek saat menyusun SP dan BA"],
   master: ["Master Data", "OPD, pejabat, penyedia, dan anggaran"],
   input: ["Input Paket", "Satu sumber data untuk Surat Pesanan dan BA"],
   kontrak: ["Dokumen Kontrak", "Pratinjau cetak Surat Pesanan atau SPK"],
@@ -36,6 +39,7 @@ function navigate(page) {
   document.getElementById("guard-count").textContent = err || issues.length || "OK";
   const view = document.getElementById("view");
   if (page === "dashboard") view.innerHTML = renderDashboard();
+  if (page === "dpa") view.innerHTML = renderDpaPage();
   if (page === "master") view.innerHTML = renderMaster();
   if (page === "input") view.innerHTML = renderInput();
   if (page === "kontrak") view.innerHTML = renderKontrakPage();
@@ -54,12 +58,13 @@ function renderDashboard() {
         <p>Mode ${escapeHtml(state.kontrak.mode)} · RUP ${escapeHtml(state.anggaran.kodeRup)} · TA ${escapeHtml(state.opd.tahunAnggaran)}</p>
       </div>
       <div class="row-actions">
+        <button class="btn" data-nav="dpa">Rujukan DPA</button>
         <button class="btn" data-nav="kontrak">Dokumen kontrak</button>
         <button class="btn" data-nav="pencairan">BA pencairan</button>
       </div>
     </div>
     <div class="grid grid-4">
-      <div class="card"><div class="muted">Pagu DPA</div><div class="kpi">${formatRupiah(state.anggaran.pagu)}</div></div>
+      <div class="card"><div class="muted">Pagu DPA</div><div class="kpi">${formatRupiah(state.anggaran.pagu)}</div><div class="muted">${hasDpaFile(state) ? "Rujukan: " + escapeHtml(state.dpa.fileName) : "DPA belum diunggah"}</div></div>
       <div class="card"><div class="muted">Nilai kontrak</div><div class="kpi">${formatRupiah(tot.totalKontrak)}</div></div>
       <div class="card"><div class="muted">Realisasi pencairan</div><div class="kpi">${formatRupiah(tot.totalPencairan)}</div><div class="muted">${pct}% · ${state.pencairan.length} termin</div></div>
       <div class="card"><div class="muted">Sisa kontrak</div><div class="kpi">${formatRupiah(tot.sisaKontrak)}</div><div class="muted">${issues.length ? issues.length + " catatan konsistensi" : "Siap cetak"}</div></div>
@@ -69,6 +74,66 @@ function renderDashboard() {
       <table class="data"><thead><tr><th>Uraian</th><th>Vol</th><th class="right">HPS</th><th class="right">Negosiasi + ongkir</th></tr></thead>
       <tbody>${state.kontrak.items.map((it) => `<tr><td>${escapeHtml(it.uraian)}</td><td>${it.volNego} ${escapeHtml(it.satuan)}</td><td class="right">${formatRupiah(lineTotal(it, "volHps", "hargaHps"))}</td><td class="right">${formatRupiah(lineTotal(it, "volNego", "hargaNego"))}</td></tr>`).join("")}</tbody></table>
     </div>
+  </div>`;
+}
+
+function renderDpaPreview() {
+  if (!hasDpaFile(state)) {
+    return `<div class="dpa-preview"><div class="dpa-empty">Belum ada berkas DPA. Unggah PDF atau gambar agar dapat dibuka sebagai rujukan saat mengisi pagu, kegiatan, dan kode rekening.</div></div>`;
+  }
+  if (!dpaUrl) {
+    return `<div class="dpa-preview"><div class="dpa-empty">${dpaReady ? "Berkas DPA tidak ditemukan di peramban ini. Unggah ulang dokumennya." : "Memuat rujukan DPA..."}</div></div>`;
+  }
+  const isImage = String(state.dpa.mimeType || "").startsWith("image/");
+  const media = isImage
+    ? `<img src="${dpaUrl}" alt="Rujukan DPA ${escapeHtml(state.dpa.fileName)}" />`
+    : `<iframe src="${dpaUrl}" title="Rujukan DPA ${escapeHtml(state.dpa.fileName)}"></iframe>`;
+  return `<div class="dpa-preview">${media}</div>`;
+}
+
+function renderDpaPage() {
+  const a = state.anggaran;
+  const uploaded = hasDpaFile(state);
+  return `<div class="dpa-layout">
+    <div class="grid">
+      <div class="card">
+        <h3>Unggah DPA</h3>
+        <div class="dropzone" id="dpa-drop">
+          <strong>Letakkan berkas DPA di sini</strong>
+          <p class="muted">PDF, JPG, PNG, atau WEBP. Maksimal 20 MB. Berkas hanya tersimpan di peramban ini.</p>
+          <div class="row-actions" style="justify-content:center;margin-top:12px">
+            <label class="btn btn-primary" for="dpa-file">Pilih berkas DPA</label>
+            <input id="dpa-file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" hidden />
+          </div>
+        </div>
+        ${uploaded ? `<div class="dpa-meta">
+          <div><strong>${escapeHtml(state.dpa.fileName)}</strong></div>
+          <div class="muted">${escapeHtml(formatFileSize(state.dpa.size))} · ${escapeHtml(state.dpa.mimeType || "berkas")} · ${escapeHtml(state.dpa.uploadedAt || "-")}</div>
+        </div>
+        <div class="row-actions">
+          <button type="button" class="btn" id="btn-dpa-open" ${dpaUrl ? "" : "disabled"}>Buka di tab baru</button>
+          <button type="button" class="btn btn-danger" id="btn-dpa-remove">Hapus DPA</button>
+        </div>` : `<p class="muted" style="margin-top:12px">Belum ada DPA rujukan.</p>`}
+      </div>
+      <div class="card">
+        <h3>Nilai yang dicek ke DPA</h3>
+        <ul class="ref-list">
+          <li>Sumber dana: ${escapeHtml(a.sumberDana)}</li>
+          <li>Kegiatan: ${escapeHtml(a.kegiatan)}</li>
+          <li>Sub kegiatan: ${escapeHtml(a.subKegiatan)}</li>
+          <li>Kode rekening: ${escapeHtml(a.kodeRekening)}</li>
+          <li>Uraian belanja: ${escapeHtml(a.uraianBelanja)}</li>
+          <li>Pagu DPA: ${formatRupiah(a.pagu)}</li>
+          <li>Kode RUP: ${escapeHtml(a.kodeRup)}</li>
+        </ul>
+        <div class="row-actions" style="margin-top:12px"><button type="button" class="btn" data-nav="master">Ubah data anggaran</button></div>
+      </div>
+      <div class="card">
+        <h3>Catatan rujukan</h3>
+        <div class="field"><label>Catatan dari DPA</label><textarea data-path="dpa.catatan" rows="5" placeholder="Contoh: pagu sub kegiatan, kode rekening, atau halaman DPA">${escapeHtml(state.dpa.catatan)}</textarea></div>
+      </div>
+    </div>
+    ${renderDpaPreview()}
   </div>`;
 }
 
@@ -102,10 +167,13 @@ function renderMaster() {
         ${field("rekanan.noRek", "Nomor rekening", state.rekanan.noRek)}
       </div>
       <div class="card"><h3>Anggaran / DPA</h3>
+        <p class="muted">${hasDpaFile(state) ? "Rujukan terunggah: " + escapeHtml(state.dpa.fileName) : "Belum ada berkas DPA rujukan."}</p>
+        <div class="row-actions" style="margin-bottom:12px"><button type="button" class="btn" data-nav="dpa">${hasDpaFile(state) ? "Buka rujukan DPA" : "Unggah DPA"}</button></div>
         ${field("anggaran.sumberDana", "Sumber dana", state.anggaran.sumberDana)}
         ${field("anggaran.kegiatan", "Kegiatan", state.anggaran.kegiatan)}
         ${field("anggaran.subKegiatan", "Sub kegiatan", state.anggaran.subKegiatan)}
         ${field("anggaran.kodeRekening", "Kode rekening", state.anggaran.kodeRekening)}
+        ${field("anggaran.uraianBelanja", "Uraian belanja", state.anggaran.uraianBelanja)}
         ${field("anggaran.pagu", "Pagu DPA", state.anggaran.pagu, "number")}
         ${field("anggaran.kodeRup", "Kode RUP", state.anggaran.kodeRup)}
         ${field("anggaran.noSk", "Nomor SK", state.anggaran.noSk)}
@@ -290,6 +358,7 @@ document.addEventListener("click", (e) => {
     term.noBaPemb = `00${n}/BAPEMB/DISDIK/X/2026`;
     term.noBpk = `BPK/2026/X/00${n}`;
     state.pencairan.push(term);
+    syncDpaChecklist(state);
     state.ui.selectedTerminIdx = state.pencairan.length - 1;
     navigate("pencairan");
   }
@@ -305,15 +374,57 @@ document.addEventListener("click", (e) => {
   if (e.target.id === "btn-reset") {
     document.getElementById("confirm").hidden = false;
     document.getElementById("confirm-title").textContent = "Reset data contoh?";
-    document.getElementById("confirm-desc").textContent = "Semua perubahan lokal akan dikembalikan ke data contoh.";
-    confirmCb = () => { localStorage.removeItem(STORAGE_KEY); state = getDefaultState(); persist(); navigate("dashboard"); toast("Data contoh dipulihkan."); };
+    document.getElementById("confirm-desc").textContent = "Semua perubahan lokal, termasuk berkas DPA rujukan, akan dikembalikan ke data contoh.";
+    confirmCb = async () => {
+      localStorage.removeItem(STORAGE_KEY);
+      try { await deleteDpaRecord(); } catch (err) {}
+      clearDpaUrl();
+      state = getDefaultState();
+      persist();
+      navigate("dashboard");
+      toast("Data contoh dipulihkan.");
+    };
   }
   if (e.target.id === "confirm-cancel") { document.getElementById("confirm").hidden = true; confirmCb = null; }
   if (e.target.id === "confirm-ok") { document.getElementById("confirm").hidden = true; if (confirmCb) confirmCb(); confirmCb = null; }
+  if (e.target.id === "btn-dpa-open" && dpaUrl) window.open(dpaUrl, "_blank", "noopener");
+  if (e.target.id === "btn-dpa-remove") {
+    document.getElementById("confirm").hidden = false;
+    document.getElementById("confirm-title").textContent = "Hapus rujukan DPA?";
+    document.getElementById("confirm-desc").textContent = "Berkas DPA akan dihapus dari peramban ini. Data pagu dan rekening tetap ada.";
+    confirmCb = async () => { await removeDpaFile(); toast("Rujukan DPA dihapus."); };
+  }
+});
+
+document.addEventListener("dragover", (e) => {
+  const zone = e.target.closest("#dpa-drop");
+  if (!zone) return;
+  e.preventDefault();
+  zone.classList.add("drag");
+});
+
+document.addEventListener("dragleave", (e) => {
+  const zone = e.target.closest("#dpa-drop");
+  if (zone) zone.classList.remove("drag");
+});
+
+document.addEventListener("drop", (e) => {
+  const zone = e.target.closest("#dpa-drop");
+  if (!zone) return;
+  e.preventDefault();
+  zone.classList.remove("drag");
+  const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (file) handleDpaFile(file);
 });
 
 document.addEventListener("change", (e) => {
   const t = e.target;
+  if (t.id === "dpa-file") {
+    const file = t.files && t.files[0];
+    t.value = "";
+    if (file) handleDpaFile(file);
+    return;
+  }
   if (t.dataset.path) {
     let val = t.type === "checkbox" ? t.checked : t.value;
     if (t.type === "number") val = Number(t.value);
@@ -348,4 +459,74 @@ document.addEventListener("change", (e) => {
   }
 });
 
-navigate(state.ui.page || "dashboard");
+function clearDpaUrl() {
+  if (dpaUrl) URL.revokeObjectURL(dpaUrl);
+  dpaUrl = "";
+}
+
+function setDpaUrl(blob) {
+  clearDpaUrl();
+  dpaUrl = URL.createObjectURL(blob);
+}
+
+async function restoreDpaFile() {
+  dpaReady = false;
+  try {
+    const record = await loadDpaRecord();
+    if (record && record.blob) {
+      state.dpa.fileName = record.fileName || state.dpa.fileName;
+      state.dpa.mimeType = record.mimeType || record.blob.type || state.dpa.mimeType;
+      state.dpa.size = record.size || record.blob.size || state.dpa.size;
+      state.dpa.uploadedAt = record.uploadedAt || state.dpa.uploadedAt;
+      setDpaUrl(record.blob);
+      persist();
+    } else if (hasDpaFile(state)) {
+      state.dpa = { ...emptyDpa(), catatan: state.dpa.catatan || "" };
+      persist();
+    }
+  } catch (err) {
+    toast("Rujukan DPA tidak dapat dimuat dari peramban.");
+  }
+  dpaReady = true;
+  syncDpaChecklist(state);
+  persist();
+}
+
+async function handleDpaFile(file) {
+  const problem = isAllowedDpaFile(file);
+  if (problem) return toast(problem);
+  const uploadedAt = new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) + " WIB";
+  const record = {
+    blob: file,
+    fileName: file.name,
+    mimeType: file.type || (String(file.name).toLowerCase().endsWith(".pdf") ? "application/pdf" : "application/octet-stream"),
+    size: file.size,
+    uploadedAt
+  };
+  try {
+    await saveDpaRecord(record);
+    state.dpa.fileName = record.fileName;
+    state.dpa.mimeType = record.mimeType;
+    state.dpa.size = record.size;
+    state.dpa.uploadedAt = record.uploadedAt;
+    setDpaUrl(file);
+    syncDpaChecklist(state);
+    persist();
+    navigate("dpa");
+    toast("DPA tersimpan sebagai rujukan.");
+  } catch (err) {
+    toast("DPA gagal disimpan di peramban.");
+  }
+}
+
+async function removeDpaFile() {
+  try { await deleteDpaRecord(); } catch (err) {}
+  clearDpaUrl();
+  const catatan = state.dpa.catatan || "";
+  state.dpa = { ...emptyDpa(), catatan };
+  syncDpaChecklist(state);
+  persist();
+  navigate("dpa");
+}
+
+restoreDpaFile().then(() => navigate(state.ui.page || "dashboard"));
