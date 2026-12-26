@@ -1,1 +1,31 @@
-# Surat-Pesanan-dan-Berita-Acara
+# SP dan BA
+
+Aplikasi penyusunan **Surat Pesanan** dan **Berita Acara pencairan** untuk Dinas Pendidikan Kota Batam.
+
+Target host: `https://sampan.sakubijak.com`
+
+## Isi aplikasi
+
+- Master data OPD, pejabat (PA dan PPK terpisah), penyedia, dan anggaran
+- Input paket Surat Pesanan (e-purchasing) atau SPK (pengadaan langsung)
+- Pratinjau dan cetak dokumen kontrak
+- Berita acara pencairan multi-termin, termasuk nomor, tanggal, checklist, dan status SIPD
+- Cek konsistensi sebelum cetak
+
+Data contoh memakai nama jabatan dan placeholder. Tidak ada NIP, NPWP, atau rekening pejabat sungguhan.
+
+## Menjalankan secara lokal
+
+Tidak perlu proses build. Dari folder repo:
+
+```bash
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+Buka `http://127.0.0.1:8000`.
+
+Data tersimpan di `localStorage` peramban.
+
+## Unggah ke Hostinger
+
+Unggah seluruh berkas repo (kecuali `.git`) ke document root subdomain `sampan.sakubijak.com`. `index.html` harus berada di akar subdomain.
