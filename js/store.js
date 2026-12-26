@@ -260,7 +260,7 @@ function hurufItem(idx) {
 
 function getDefaultState() {
   return {
-    ui: { page: "dashboard", inputTab: "umum", selectedDoc1: "undangan", selectedDoc2: "resume_pencairan", selectedTerminIdx: 0, selectedPaketId: "paket-1", kontrakPicked: false, pembayaranView: "hub", pembayaranFilter: "semua", pembayaranCari: "", pembayaranKontrakPicked: false, selectedDocUmum: "rekap_pembayaran", koreksiMode: "ringkas", negoMode: "ringkas" },
+    ui: { page: "dashboard", inputTab: "umum", selectedDoc1: "undangan", selectedDoc2: "resume_pencairan", selectedTerminIdx: 0, selectedPaketId: "paket-1", kontrakPicked: false, pembayaranView: "hub", pembayaranFilter: "semua", pembayaranCari: "", pembayaranKontrakPicked: false, selectedDocUmum: "rekap_pembayaran", cairTab: "riwayat", cairDetailId: "", cairDocId: "resume", cairDetailTab: "rincian", cairFilter: { cari: "", sumber: "semua", status: "semua", rekening: "", bulan: "", tanggal: "" }, koreksiMode: "ringkas", negoMode: "ringkas" },
     opd: {
       pemda: "PEMERINTAH KOTA BATAM",
       namaOpd: "DINAS PENDIDIKAN",
@@ -380,7 +380,10 @@ function getDefaultState() {
     pdn: defaultPdnConfig(),
     hariLiburNasional: defaultHariLibur("2026"),
     pencairan: [defaultTermin(1, 16000000)],
-    paketList: []
+    paketList: [],
+    unifiedContracts: [],
+    disbursements: [],
+    pencairanSeeded: false
   };
 }
 
@@ -457,6 +460,7 @@ function ensureStateShape(state) {
   ensureKontrakCetakShape(state);
   ensureSpmkShape(state);
   ensurePdnShape(state);
+  if (typeof ensurePencairanShape === "function") ensurePencairanShape(state);
   if (!Array.isArray(state.paketList) || !state.paketList.length) {
     state.paketList = [{
       id: state.ui.selectedPaketId || "paket-1",
@@ -991,6 +995,9 @@ function runGuardrails(state) {
   }
   if (typeof guardSppbj === "function") {
     guardSppbj(state).forEach((issue) => issues.push(issue));
+  }
+  if (typeof guardRegisterPencairan === "function") {
+    guardRegisterPencairan(state).forEach((issue) => issues.push(issue));
   }
   return issues;
 }
