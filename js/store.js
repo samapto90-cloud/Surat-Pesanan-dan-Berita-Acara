@@ -51,42 +51,88 @@ function defaultTermin(n, bruto) {
   };
 }
 
+function defaultKoreksiItems() {
+  return [
+    { id: "it-a", kode: "a", jenisBaris: "item", jenisItem: "HS", uraian: "Pengecatan & Body Repair", spek: "Perawatan body repair sesuai spesifikasi.", satuan: "Paket", volHps: 1, hargaHps: 9000000, volPen: 1, hargaPen: 8700000, jumlahPenawaranTertulis: null, volNego: 1, hargaNego: 8700000, ongkir: 0, hasil: "Baik/Cukup/Sesuai" },
+    { id: "it-b", kode: "b", jenisBaris: "item", jenisItem: "HS", uraian: "Stop Lamp", spek: "Penggantian stop lamp.", satuan: "Set", volHps: 1, hargaHps: 1900000, volPen: 1, hargaPen: 1800000, jumlahPenawaranTertulis: null, volNego: 1, hargaNego: 1800000, ongkir: 0, hasil: "Baik/Cukup/Sesuai" },
+    { id: "it-c", kode: "c", jenisBaris: "item", jenisItem: "HS", uraian: "Pergantian Inner Fender (Spatbor Dalam Kiri & Kanan)", spek: "Penggantian inner fender kiri dan kanan.", satuan: "Set", volHps: 1, hargaHps: 950000, volPen: 1, hargaPen: 950000, jumlahPenawaranTertulis: null, volNego: 1, hargaNego: 950000, ongkir: 0, hasil: "Baik/Cukup/Sesuai" },
+    { id: "it-d", kode: "d", jenisBaris: "item", jenisItem: "HS", uraian: "Pergantian Tutup Air Semprot & Nozzle Wiper (Cap & Nozzle Washer)", spek: "Penggantian cap dan nozzle washer.", satuan: "Set", volHps: 1, hargaHps: 350000, volPen: 1, hargaPen: 350000, jumlahPenawaranTertulis: null, volNego: 1, hargaNego: 350000, ongkir: 0, hasil: "Baik/Cukup/Sesuai" },
+    { id: "it-e", kode: "e", jenisBaris: "item", jenisItem: "HS", uraian: "Penambahan & Pemasangan Plat Bordes Bak", spek: "Pemasangan plat bordes bak.", satuan: "Paket", volHps: 1, hargaHps: 4700000, volPen: 1, hargaPen: 4700000, jumlahPenawaranTertulis: null, volNego: 1, hargaNego: 4700000, ongkir: 0, hasil: "Baik/Cukup/Sesuai" }
+  ];
+}
+
+function defaultKoreksiConfig() {
+  return {
+    jamMulai: "09.30",
+    jamSelesai: "selesai",
+    tempatPelaksanaan: "Kantor Dinas Pendidikan Kota Batam",
+    dasarHukum: [
+      "Peraturan Presiden Nomor 16 Tahun 2018 tentang Pengadaan Barang/Jasa Pemerintah beserta perubahannya",
+      "Peraturan LKPP Nomor 12 Tahun 2021 tentang Pedoman Pelaksanaan Pengadaan Barang/Jasa Pemerintah Melalui Penyedia"
+    ],
+    jenisKontrak: "HARGA_SATUAN",
+    metodePengadaan: "Pengadaan Langsung (Non-Tender)",
+    opsiPajak: "NON_PKP",
+    tarifPpnPersen: 11,
+    tampilkanTtdPenyedia: false,
+    ukuranKertas: "A4",
+    orientasi: "portrait",
+    fontCetak: "Times New Roman",
+    tampilkanSen: false,
+    totalPenawaranTertulis: 16500000
+  };
+}
+
+function defaultHariLibur(year) {
+  const y = String(year || "2026");
+  if (y === "2026") return [{ tanggal: "2026-05-14", nama: "Kenaikan Yesus Kristus" }];
+  return [];
+}
+
+function hurufItem(idx) {
+  return String.fromCharCode(97 + (idx % 26));
+}
+
 function getDefaultState() {
   return {
-    ui: { page: "dashboard", inputTab: "umum", selectedDoc1: "resume", selectedDoc2: "resume_pencairan", selectedTerminIdx: 0, selectedPaketId: "paket-1", kontrakPicked: false },
+    ui: { page: "dashboard", inputTab: "umum", selectedDoc1: "resume", selectedDoc2: "resume_pencairan", selectedTerminIdx: 0, selectedPaketId: "paket-1", kontrakPicked: false, koreksiMode: "ringkas" },
     opd: {
       pemda: "PEMERINTAH KOTA BATAM",
       namaOpd: "DINAS PENDIDIKAN",
-      alamat: "Jl. Pramuka, Kelurahan Sungai Harapan, Kecamatan Sekupang",
+      alamat: "Jl. Pramuka, Kelurahan Sungai Harapan, Kecamatan Sekupang, Kota Batam",
       kodePos: "29428",
       telepon: "(0778) 327082",
+      faksimile: "(0778) 324442",
       website: "https://disdik.batam.go.id",
+      laman: "https://disdik.batam.go.id",
       email: "disdik@batam.go.id",
+      logoDataUrl: "",
       tahunAnggaran: "2026"
     },
     pejabat: {
       pa: { nama: "Nama Pengguna Anggaran", nip: "", jabatan: "Pengguna Anggaran" },
-      ppk: { nama: "Nama Pejabat Pembuat Komitmen", nip: "", jabatan: "Pejabat Pembuat Komitmen" },
+      ppk: { nama: "Hendri Arulan, S.Pd., M.M", nip: "19670719 199103 1 009", jabatan: "Pejabat Pembuat Komitmen" },
       pptk: { nama: "Nama PPTK", nip: "", jabatan: "Pejabat Pelaksana Teknis Kegiatan" },
-      pp: { nama: "Nama Pejabat Pengadaan", nip: "", jabatan: "Pejabat Pengadaan" },
+      pp: { nama: "Dapit Maelibi, S.T", nip: "19770809 200903 1 002", jabatan: "Pejabat Pengadaan Barang/Jasa", skNomor: "" },
       bendahara: { nama: "Nama Bendahara", nip: "", jabatan: "Bendahara Pengeluaran Pembantu" },
       pengurusBarang: { nama: "Nama Pengurus Barang", nip: "", jabatan: "Pengurus Barang Pengguna" }
     },
     rekanan: {
-      nama: "CV. CONTOH PENYEDIA",
-      direktur: "Nama Direktur",
+      nama: "CV. SUKSES BERJAYA SEJAHTERA",
+      direktur: "Putri Prihantini",
       jabatan: "Direktur",
-      alamat: "Kota Batam, Provinsi Kepulauan Riau",
-      npwp: "",
+      alamat: "Jalan Hang Lekiu Kavling Sambau, Desa/Kelurahan Sambau, Kec. Nongsa, Kota Batam, Provinsi Kepulauan Riau",
+      npwp: "1091 0312 1100 8916",
+      statusPkp: "NON_PKP",
       bank: "Bank Contoh",
       noRek: ""
     },
     anggaran: {
       sumberDana: "APBD Kota Batam Tahun Anggaran 2026",
-      kegiatan: "PEMELIHARAAN BARANG MILIK DAERAH PENUNJANG URUSAN PEMERINTAHAN DAERAH",
-      subKegiatan: "Penyediaan Jasa Pemeliharaan Kendaraan Dinas Operasional atau Lapangan",
+      kegiatan: "Pemeliharaan Barang Milik Daerah Penunjang Urusan Pemerintahan Daerah",
+      subKegiatan: "Penyediaan Jasa Pemeliharaan, Biaya Pemeliharaan, Pajak dan Perizinan Kendaraan Dinas Operasional atau Lapangan",
       kodeRekening: "5.1.02.03.002.00035",
-      uraianBelanja: "Belanja Pemeliharaan Kendaraan Dinas Bermotor",
+      uraianBelanja: "Belanja Pemeliharaan Alat Angkutan-Alat Angkutan Darat Bermotor-Kendaraan Dinas Bermotor Perorangan",
       pagu: 225100000,
       kodeRup: "00000000",
       noSk: "",
@@ -100,21 +146,22 @@ function getDefaultState() {
       catatan: ""
     },
     kontrak: {
-      mode: "SP",
+      mode: "SPK",
       jenisPengadaan: "JASA_LAINNYA",
       jenisBelanja: "BARANG_JASA",
-      namaPaket: "Belanja Perawatan Kendaraan Dinas Operasional Roda Empat",
+      namaPaket: "Belanja Perawatan Kendaraan Dinas Operasional Roda Empat (Body Repair)",
+      objekPekerjaan: "Perawatan Body Repair Toyota Hilux Single Cabin",
       lokasi: "Kota Batam, Provinsi Kepulauan Riau",
       tkdnPersen: 85,
       ftzBatamNote: true,
       syaratKhususSp: "Harga sudah termasuk seluruh biaya material, jasa pemasangan, dan pengiriman ke lokasi Dinas Pendidikan Kota Batam.",
       nomor: {
-        undangan: "001/UND-PP/DISDIK/V/2026",
-        penawaran: "001/PNW/PENYEDIA/V/2026",
-        koreksi: "001/BA-KA/PP/DISDIK/V/2026",
+        undangan: "028/UND-PP/DISDIK/V/2026",
+        penawaran: "0012/PNW/SIBH/V/2026",
+        koreksi: "028.1/BA-KA/PP/SEKR-DISDIK/V/2026",
         negosiasi: "001/BA-NEGO/PP/DISDIK/V/2026",
         sppbj: "001/SPPBJ/DISDIK/V/2026",
-        spk: "001/SP/DISDIK/V/2026",
+        spk: "001/SPK/DISDIK/V/2026",
         spmk: "001/SPMK/DISDIK/V/2026",
         tkdn: "001/TKDN/DISDIK/V/2026"
       },
@@ -149,13 +196,11 @@ function getDefaultState() {
           { label: "NPWP dan SPT tahunan", ada: "A", status: "MS", ket: "Sesuai" }
         ]
       },
-      items: [
-        { id: "it-1", uraian: "Pengecatan dan body repair", spek: "Perbaikan bodi dan pengecatan ulang sesuai spesifikasi.", satuan: "Paket", volHps: 1, hargaHps: 9000000, volPen: 1, hargaPen: 8700000, volNego: 1, hargaNego: 8600000, ongkir: 0, hasil: "Baik/Cukup/Sesuai" },
-        { id: "it-2", uraian: "Penggantian stop lamp", spek: "Penggantian rumah lampu belakang kiri dan kanan.", satuan: "Set", volHps: 1, hargaHps: 1900000, volPen: 1, hargaPen: 1800000, volNego: 1, hargaNego: 1700000, ongkir: 0, hasil: "Baik/Cukup/Sesuai" },
-        { id: "it-3", uraian: "Penggantian inner fender", spek: "Penggantian spatbor dalam kiri dan kanan.", satuan: "Set", volHps: 1, hargaHps: 950000, volPen: 1, hargaPen: 950000, volNego: 1, hargaNego: 900000, ongkir: 0, hasil: "Baik/Cukup/Sesuai" }
-      ]
+      items: defaultKoreksiItems()
     },
-    pencairan: [defaultTermin(1, 11200000)],
+    koreksi: defaultKoreksiConfig(),
+    hariLiburNasional: defaultHariLibur("2026"),
+    pencairan: [defaultTermin(1, 16500000)],
     paketList: []
   };
 }
@@ -216,6 +261,8 @@ function ensureStateShape(state) {
   state.dpa.catatan = state.dpa.catatan || "";
   if (!state.ui) state.ui = getDefaultState().ui;
   if (state.ui.kontrakPicked === undefined) state.ui.kontrakPicked = false;
+  if (!state.ui.koreksiMode) state.ui.koreksiMode = "ringkas";
+  ensureKoreksiShape(state);
   if (!Array.isArray(state.paketList) || !state.paketList.length) {
     state.paketList = [{
       id: state.ui.selectedPaketId || "paket-1",
@@ -230,6 +277,57 @@ function ensureStateShape(state) {
   state.kontrak = active.kontrak;
   state.pencairan = active.pencairan;
   return state;
+}
+
+function ensureKoreksiShape(state) {
+  const fresh = getDefaultState();
+  if (!state.opd) state.opd = fresh.opd;
+  state.opd.faksimile = state.opd.faksimile || "";
+  state.opd.laman = state.opd.laman || state.opd.website || "";
+  state.opd.website = state.opd.website || state.opd.laman || "";
+  state.opd.logoDataUrl = state.opd.logoDataUrl || "";
+  if (!state.pejabat) state.pejabat = fresh.pejabat;
+  if (!state.pejabat.pp) state.pejabat.pp = fresh.pejabat.pp;
+  if (state.pejabat.pp.skNomor === undefined) state.pejabat.pp.skNomor = "";
+  if (!state.rekanan) state.rekanan = fresh.rekanan;
+  if (!state.rekanan.statusPkp) state.rekanan.statusPkp = "";
+  if (!state.kontrak) state.kontrak = fresh.kontrak;
+  if (!state.kontrak.objekPekerjaan) state.kontrak.objekPekerjaan = state.kontrak.namaPaket || "";
+  const cfg = defaultKoreksiConfig();
+  if (!state.koreksi || typeof state.koreksi !== "object") {
+    state.koreksi = { ...cfg, totalPenawaranTertulis: null };
+  }
+  Object.keys(cfg).forEach((key) => {
+    if (key === "totalPenawaranTertulis") return;
+    if (state.koreksi[key] === undefined || state.koreksi[key] === null || state.koreksi[key] === "") state.koreksi[key] = cfg[key];
+  });
+  if (!Array.isArray(state.koreksi.dasarHukum) || !state.koreksi.dasarHukum.length) state.koreksi.dasarHukum = cfg.dasarHukum.slice();
+  state.koreksi.tarifPpnPersen = Number(state.koreksi.tarifPpnPersen) || 11;
+  state.koreksi.tampilkanTtdPenyedia = Boolean(state.koreksi.tampilkanTtdPenyedia);
+  state.koreksi.tampilkanSen = Boolean(state.koreksi.tampilkanSen);
+  if (state.koreksi.totalPenawaranTertulis === undefined || state.koreksi.totalPenawaranTertulis === null || state.koreksi.totalPenawaranTertulis === "") {
+    state.koreksi.totalPenawaranTertulis = null;
+  } else {
+    state.koreksi.totalPenawaranTertulis = Number(state.koreksi.totalPenawaranTertulis);
+  }
+  if (!Array.isArray(state.hariLiburNasional)) state.hariLiburNasional = defaultHariLibur(state.opd.tahunAnggaran);
+  (state.kontrak.items || []).forEach((it, idx) => {
+    if (!it.kode) it.kode = hurufItem(idx);
+    if (!it.jenisBaris) it.jenisBaris = "item";
+    if (!it.jenisItem) it.jenisItem = "HS";
+    if (it.jumlahPenawaranTertulis === undefined || it.jumlahPenawaranTertulis === "") it.jumlahPenawaranTertulis = null;
+    if (it.hargaPen === "") it.hargaPen = null;
+  });
+  (state.paketList || []).forEach((paket) => {
+    if (!paket.kontrak) return;
+    if (!paket.kontrak.objekPekerjaan) paket.kontrak.objekPekerjaan = paket.kontrak.namaPaket || "";
+    (paket.kontrak.items || []).forEach((it, idx) => {
+      if (!it.kode) it.kode = hurufItem(idx);
+      if (!it.jenisBaris) it.jenisBaris = "item";
+      if (!it.jenisItem) it.jenisItem = "HS";
+      if (it.jumlahPenawaranTertulis === undefined || it.jumlahPenawaranTertulis === "") it.jumlahPenawaranTertulis = null;
+    });
+  });
 }
 
 function hasDpaFile(state) {
@@ -402,6 +500,10 @@ function runGuardrails(state) {
     addNo(`BA ADM T${i + 1}`, tr.noBaPemAdm);
     addNo(`BA PEMB T${i + 1}`, tr.noBaPemb);
   });
+  if (state.kontrak && state.kontrak.mode === "SPK" && typeof guardKoreksiAritmatik === "function") {
+    const data = buildKoreksiData(state);
+    guardKoreksiAritmatik(data, hitungKoreksiAritmatik(data)).forEach((issue) => issues.push(issue));
+  }
   return issues;
 }
 
