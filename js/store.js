@@ -59,7 +59,7 @@ function getDefaultState() {
       namaOpd: "DINAS PENDIDIKAN",
       alamat: "Jl. Pramuka, Kelurahan Sungai Harapan, Kecamatan Sekupang",
       kodePos: "29428",
-      telepon: "(0778) 324442",
+      telepon: "(0778) 327082",
       website: "https://disdik.batam.go.id",
       email: "disdik@batam.go.id",
       tahunAnggaran: "2026"
