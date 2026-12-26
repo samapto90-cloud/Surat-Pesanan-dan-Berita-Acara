@@ -9,7 +9,7 @@ Target host: `https://sampan.sakubijak.com`
 - Master data OPD, pejabat (PA dan PPK terpisah), penyedia, dan anggaran
 - Unggah DPA (PDF atau gambar) sebagai rujukan pagu, kegiatan, dan kode rekening
 - Input paket Surat Pesanan (e-purchasing) atau SPK (pengadaan langsung)
-- Pratinjau dan cetak dokumen kontrak, termasuk Berita Acara Koreksi Aritmatik, Berita Acara Evaluasi Penawaran, Berita Acara Klarifikasi dan Negosiasi Teknis dan Harga, dan Surat Penunjukan Penyedia Barang/Jasa
+- Pratinjau dan cetak dokumen kontrak, termasuk Berita Acara Koreksi Aritmatik, Berita Acara Evaluasi Penawaran, Berita Acara Klarifikasi dan Negosiasi Teknis dan Harga, Surat Penawaran Penyedia, dan Surat Penunjukan Penyedia Barang/Jasa
 - Berita acara pencairan multi-termin, termasuk nomor, tanggal, checklist, dan status SIPD
 - Cek konsistensi sebelum cetak
 - Login dengan nama pengguna, kata sandi, dan tahun anggaran

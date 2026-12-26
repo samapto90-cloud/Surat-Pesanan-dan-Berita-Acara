@@ -37,7 +37,7 @@ function kontrakDocs(state) {
     { id: "resume", title: "Resume Data Kontrak" },
     { id: "undangan", title: "Undangan Pengadaan Langsung" },
     { id: "hps", title: "HPS" },
-    { id: "penawaran", title: "RAB / Penawaran Penyedia" },
+    { id: "penawaran", title: "Surat Penawaran Penyedia" },
     { id: "koreksi", title: "BA Koreksi Aritmatik" },
     { id: "eva", title: "BA Evaluasi Penawaran" },
     { id: "negosiasi", title: "BA Klarifikasi dan Negosiasi" },
@@ -154,19 +154,22 @@ function renderKontrakDoc(state, id) {
     return renderResumeKontrak(state);
   }
 
-  if (id === "hps" || id === "penawaran") {
-    const isPen = id === "penawaran";
-    const total = isPen ? tot.penawaran : tot.hps;
+  if (id === "penawaran") {
+    return renderPenawaran(state);
+  }
+
+  if (id === "hps") {
+    const total = tot.hps;
     return `${kopSurat(state)}
-      <h3 style="text-align:center;text-decoration:underline">${isPen ? "RAB / SURAT PENAWARAN PENYEDIA" : "HARGA PERKIRAAN SENDIRI (HPS)"}</h3>
+      <h3 style="text-align:center;text-decoration:underline">HARGA PERKIRAAN SENDIRI (HPS)</h3>
       <p>Paket: <strong>${escapeHtml(k.namaPaket)}</strong></p>
       <table class="doc-table">
         <thead><tr><th>No</th><th>Uraian</th><th>Vol</th><th>Satuan</th><th>Harga Satuan</th><th>Jumlah</th></tr></thead>
-        <tbody>${itemRows(k.items, isPen ? "volPen" : "volHps", isPen ? "hargaPen" : "hargaHps", true)}</tbody>
+        <tbody>${itemRows(k.items, "volHps", "hargaHps", true)}</tbody>
         <tfoot><tr><td colspan="5" style="text-align:right"><strong>TOTAL</strong></td><td style="text-align:right"><strong>${formatRupiah(total, false)}</strong></td></tr></tfoot>
       </table>
       <p><strong>Terbilang:</strong> ${terbilangRupiah(total)}</p>
-      ${ttdTwo("", "", "", "", "Batam, " + formatTanggalIndo(isPen ? k.tanggal.penawaran : k.tanggal.undangan), isPen ? r.direktur : p.ppk.jabatan, isPen ? r.nama : p.ppk.nama, isPen ? r.jabatan : "NIP. " + p.ppk.nip)}`;
+      ${ttdTwo("", "", "", "", "Batam, " + formatTanggalIndo(k.tanggal.undangan), p.ppk.jabatan, p.ppk.nama, "NIP. " + p.ppk.nip)}`;
   }
 
   if (id === "undangan") {
