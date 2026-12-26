@@ -165,6 +165,25 @@ function applySuratKuasaRule(state) {
   row.keterangan = "Ditandatangani langsung oleh Direktur/Pimpinan";
 }
 
+function defaultSppbjConfig() {
+  return {
+    lampiranSppbj: "1 (satu) berkas",
+    nomorBahp: "",
+    tanggalBahp: "2026-05-15",
+    batasTtdSpk: "2026-05-18",
+    tempatTtdSpk: "Kantor Dinas Pendidikan Kota Batam",
+    jabatanPenandatanganSppbj: "PPK",
+    wajibJaminanPelaksanaan: false,
+    persenJaminanPelaksanaan: 5,
+    masaBerlakuJaminanHari: "",
+    jaminanDari80PersenHps: false,
+    dasarHukumSppbj: "Peraturan Presiden Nomor 16 Tahun 2018 tentang Pengadaan Barang/Jasa Pemerintah sebagaimana telah diubah dengan Peraturan Presiden Nomor 12 Tahun 2021 beserta perubahannya dan aturan turunannya",
+    tembusanSppbj: ["Pengguna Anggaran", "Pejabat Pengadaan Barang/Jasa", "Arsip"],
+    ukuranKertas: "A4",
+    fontCetak: "Times New Roman"
+  };
+}
+
 function defaultHariLibur(year) {
   const y = String(year || "2026");
   if (y === "2026") return [{ tanggal: "2026-05-14", nama: "Kenaikan Yesus Kristus" }];
@@ -244,7 +263,7 @@ function getDefaultState() {
         koreksi: "028.1/BA-KA/PP/SEKR-DISDIK/V/2026",
         evaluasi: "028.1b/BA-EP/PP/SEKR-DISDIK/V/2026",
         negosiasi: "028.2/BA-NTH/PP/SEKR-DISDIK/V/2026",
-        sppbj: "001/SPPBJ/DISDIK/V/2026",
+        sppbj: "046.1/SPPBJ/NT/SEKR-DISDIK/V/2026",
         spk: "001/SPK/DISDIK/V/2026",
         spmk: "001/SPMK/DISDIK/V/2026",
         tkdn: "001/TKDN/DISDIK/V/2026"
@@ -286,6 +305,7 @@ function getDefaultState() {
     koreksi: defaultKoreksiConfig(),
     negosiasi: defaultNegosiasiConfig(),
     evaluasiBa: defaultEvaluasiConfig(),
+    sppbj: defaultSppbjConfig(),
     hariLiburNasional: defaultHariLibur("2026"),
     pencairan: [defaultTermin(1, 16000000)],
     paketList: []
@@ -353,6 +373,7 @@ function ensureStateShape(state) {
   ensureKoreksiShape(state);
   ensureNegosiasiShape(state);
   ensureEvaluasiShape(state);
+  ensureSppbjShape(state);
   if (!Array.isArray(state.paketList) || !state.paketList.length) {
     state.paketList = [{
       id: state.ui.selectedPaketId || "paket-1",
@@ -478,6 +499,26 @@ function ensureEvaluasiShape(state) {
     if (!state.kontrak.tanggal.evaluasi) state.kontrak.tanggal.evaluasi = state.kontrak.tanggal.koreksi || "2026-05-14";
   }
   applySuratKuasaRule(state);
+}
+
+function ensureSppbjShape(state) {
+  const cfg = defaultSppbjConfig();
+  if (!state.sppbj || typeof state.sppbj !== "object") state.sppbj = defaultSppbjConfig();
+  ["lampiranSppbj", "tanggalBahp", "batasTtdSpk", "tempatTtdSpk", "jabatanPenandatanganSppbj", "dasarHukumSppbj", "ukuranKertas", "fontCetak"].forEach((key) => {
+    if (state.sppbj[key] === undefined || state.sppbj[key] === null || state.sppbj[key] === "") state.sppbj[key] = cfg[key];
+  });
+  if (state.sppbj.nomorBahp == null) state.sppbj.nomorBahp = "";
+  if (state.sppbj.persenJaminanPelaksanaan == null || state.sppbj.persenJaminanPelaksanaan === "") state.sppbj.persenJaminanPelaksanaan = 5;
+  state.sppbj.persenJaminanPelaksanaan = Number(state.sppbj.persenJaminanPelaksanaan) || 0;
+  if (state.sppbj.masaBerlakuJaminanHari == null) state.sppbj.masaBerlakuJaminanHari = "";
+  state.sppbj.wajibJaminanPelaksanaan = Boolean(state.sppbj.wajibJaminanPelaksanaan);
+  state.sppbj.jaminanDari80PersenHps = Boolean(state.sppbj.jaminanDari80PersenHps);
+  if (state.sppbj.jabatanPenandatanganSppbj !== "PA_MERANGKAP_PPK") state.sppbj.jabatanPenandatanganSppbj = "PPK";
+  if (!Array.isArray(state.sppbj.tembusanSppbj) || !state.sppbj.tembusanSppbj.length) state.sppbj.tembusanSppbj = cfg.tembusanSppbj.slice();
+  if (state.kontrak && state.kontrak.nomor && state.kontrak.nomor.sppbj === "001/SPPBJ/DISDIK/V/2026") {
+    state.kontrak.nomor.sppbj = "046.1/SPPBJ/NT/SEKR-DISDIK/V/2026";
+  }
+  if (state.kontrak && state.kontrak.tanggal && !state.kontrak.tanggal.sppbj) state.kontrak.tanggal.sppbj = "2026-05-18";
 }
 
 function salinHargaKoreksiKeNegosiasi(state) {
@@ -678,6 +719,9 @@ function runGuardrails(state) {
     const dataEva = buildEvaluasiData(state);
     const koreksiEva = hitungKoreksiAritmatik(buildKoreksiData(state));
     guardEvaluasi(dataEva, hitungEvaluasi(dataEva, koreksiEva)).forEach((issue) => issues.push(issue));
+  }
+  if (typeof guardSppbj === "function") {
+    guardSppbj(state).forEach((issue) => issues.push(issue));
   }
   return issues;
 }
