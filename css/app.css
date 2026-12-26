@@ -163,6 +163,23 @@ table.data th { color: var(--muted); font-weight: 600; }
 .doc-table { width: 100%; border-collapse: collapse; font-size: 9pt; }
 .doc-table th, .doc-table td { border: 1px solid #1e293b; padding: 4px 6px; vertical-align: top; }
 .doc-table th { background: #f1f5f9; }
+.bpk { font-size: 9.5pt; }
+.bpk-title { text-align: center; text-decoration: underline; margin: 0 0 10px; font-size: 12pt; }
+.bpk-table { width: 100%; border-collapse: collapse; margin: 0 0 -1px; }
+.bpk-table td { border: 1px solid #1e293b; padding: 4px 6px; vertical-align: top; }
+.bpk-col-label { width: 32%; }
+.bpk-label { width: 32%; }
+.bpk-amount { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; }
+.bpk-sign { width: 50%; text-align: center; height: 118px; }
+.bpk-space { height: 58px; display: grid; place-items: center; }
+.bpk-materai { border: 1px dashed #64748b; padding: 2px 8px; font-size: 8pt; color: #475569; }
+.bpk-name { font-weight: 700; text-decoration: underline; }
+.bpk-lunas { text-align: center; font-weight: 800; }
+.bpk-book td { width: 50%; }
+.bpk-tax, .bpk-meta { display: grid; grid-template-columns: 78px 28px 1fr; gap: 4px; }
+.bpk-meta { grid-template-columns: 110px 12px 1fr; }
+.bpk-note { margin: 8px 0 2px; font-size: 8pt; }
+.bpk-note + .bpk-note { margin-top: 2px; }
 .sign { width: 100%; margin-top: 28px; font-size: 9.5pt; }
 .sign td { width: 50%; text-align: center; vertical-align: top; }
 .sign .space { height: 52px; }
