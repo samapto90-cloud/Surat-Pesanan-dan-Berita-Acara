@@ -328,7 +328,7 @@ function getDefaultState() {
         evaluasi: "028.1b/BA-EP/PP/SEKR-DISDIK/V/2026",
         negosiasi: "028.2/BA-NTH/PP/SEKR-DISDIK/V/2026",
         sppbj: "046.1/SPPBJ/NT/SEKR-DISDIK/V/2026",
-        spk: "001/SPK/DISDIK/V/2026",
+        spk: "046.1/SPK/NT/SEKR-DISDIK/V/2026",
         spmk: "001/SPMK/DISDIK/V/2026",
         tkdn: "001/TKDN/DISDIK/V/2026"
       },
@@ -373,6 +373,7 @@ function getDefaultState() {
     penawaran: defaultPenawaranConfig(),
     hps: defaultHpsConfig(),
     undangan: defaultUndanganConfig(),
+    kontrakCetak: defaultKontrakCetakConfig(),
     hariLiburNasional: defaultHariLibur("2026"),
     pencairan: [defaultTermin(1, 16000000)],
     paketList: []
@@ -444,6 +445,7 @@ function ensureStateShape(state) {
   ensurePenawaranShape(state);
   ensureHpsShape(state);
   ensureUndanganShape(state);
+  ensureKontrakCetakShape(state);
   if (!Array.isArray(state.paketList) || !state.paketList.length) {
     state.paketList = [{
       id: state.ui.selectedPaketId || "paket-1",
@@ -621,6 +623,30 @@ function ensurePenawaranShape(state) {
   if (typeof sinkronPenawaranKeModulLain === "function") sinkronPenawaranKeModulLain(state);
 }
 
+function ensureKontrakCetakShape(state) {
+  const cfg = defaultKontrakCetakConfig();
+  if (!state.kontrakCetak || typeof state.kontrakCetak !== "object") state.kontrakCetak = defaultKontrakCetakConfig();
+  if (state.kontrakCetak.jenisKontrak !== "SP") state.kontrakCetak.jenisKontrak = state.kontrak && state.kontrak.mode === "SP" ? "SP" : "SPK";
+  if (!state.kontrakCetak.nomorKontrakSpk) state.kontrakCetak.nomorKontrakSpk = (state.kontrak && state.kontrak.nomor && state.kontrak.mode !== "SP" && state.kontrak.nomor.spk) || cfg.nomorKontrakSpk;
+  if (!state.kontrakCetak.nomorKontrakSp) state.kontrakCetak.nomorKontrakSp = cfg.nomorKontrakSp;
+  if (!state.kontrakCetak.tanggalKontrak) state.kontrakCetak.tanggalKontrak = (state.kontrak && state.kontrak.tanggal && state.kontrak.tanggal.spk) || cfg.tanggalKontrak;
+  if (state.kontrakCetak.dasarPengenaanDenda !== "BAGIAN_KONTRAK") state.kontrakCetak.dasarPengenaanDenda = "TOTAL_KONTRAK";
+  if (!state.kontrakCetak.sumberDanaTampil) state.kontrakCetak.sumberDanaTampil = (state.anggaran && state.anggaran.sumberDana) || cfg.sumberDanaTampil;
+  state.kontrakCetak.persenPph23 = Number(state.kontrakCetak.persenPph23);
+  if (!Number.isFinite(state.kontrakCetak.persenPph23)) state.kontrakCetak.persenPph23 = cfg.persenPph23;
+  if (state.kontrakCetak.dikenakanPph23 === undefined) state.kontrakCetak.dikenakanPph23 = true;
+  if (!state.kontrakCetak.rekeningBankPenyedia) state.kontrakCetak.rekeningBankPenyedia = { namaBank: "", nomorRekening: "", atasNama: "" };
+  if (state.kontrakCetak.tampilkanSyaratUmum === undefined) state.kontrakCetak.tampilkanSyaratUmum = true;
+  if (!Array.isArray(state.kontrakCetak.klausulSyaratUmumSpk) || !state.kontrakCetak.klausulSyaratUmumSpk.length) state.kontrakCetak.klausulSyaratUmumSpk = defaultKlausulSpk();
+  if (!Array.isArray(state.kontrakCetak.klausulSyaratUmumSp) || !state.kontrakCetak.klausulSyaratUmumSp.length) state.kontrakCetak.klausulSyaratUmumSp = defaultKlausulSp();
+  if (state.kontrakCetak.ukuranKertas !== "F4") state.kontrakCetak.ukuranKertas = "A4";
+  if (!state.kontrakCetak.fontCetak) state.kontrakCetak.fontCetak = cfg.fontCetak;
+  if (!state.kontrakCetak.epurchasingMeta || typeof state.kontrakCetak.epurchasingMeta !== "object") state.kontrakCetak.epurchasingMeta = cfg.epurchasingMeta;
+  if (state.kontrakCetak.epurchasingMeta.platform !== "TOKO_DARING") state.kontrakCetak.epurchasingMeta.platform = "KATALOG_ELEKTRONIK_INAPROC";
+  state.kontrakCetak.epurchasingMeta.biayaOngkirTotal = Number(state.kontrakCetak.epurchasingMeta.biayaOngkirTotal) || 0;
+  if (typeof sinkronkanKontrakAktif === "function") sinkronkanKontrakAktif(state);
+}
+
 function ensureUndanganShape(state) {
   const cfg = defaultUndanganConfig();
   if (!state.undangan || typeof state.undangan !== "object") state.undangan = defaultUndanganConfig();
@@ -747,7 +773,8 @@ function calcTotals(state) {
     nego += volNego * hsNego;
     ongkir += Number(it.ongkir) || 0;
   });
-  const totalKontrak = nego + ongkir;
+  let totalKontrak = nego + ongkir;
+  if (typeof hitungKontrakState === "function") totalKontrak = hitungKontrakState(state).hasil.nilaiKontrakBruto;
   const totalPencairan = (state.pencairan || []).reduce((acc, t) => acc + (Number(t.bruto) || 0), 0);
   const hpsResmi = typeof buildHpsData === "function" && typeof hitungHps === "function"
     ? hitungHps(buildHpsData(state)).totalHps
@@ -765,7 +792,7 @@ function calcTotals(state) {
   };
 }
 
-function calcTax(termin) {
+function calcTax(termin, state) {
   const bruto = Number(termin.bruto) || 0;
   let ppnRate = 0;
   let ppnLabel = "PPN 0% (FTZ Batam / tidak dipungut)";
@@ -776,7 +803,15 @@ function calcTax(termin) {
   let pphLabel = "Tanpa potongan PPh";
   if (termin.pphMode === "PPH21") { pphRate = 0.05; pphLabel = "PPh Pasal 21 (5%)"; }
   if (termin.pphMode === "PPH22") { pphRate = 0.015; pphLabel = "PPh Pasal 22 (1,5%)"; }
-  if (termin.pphMode === "PPH23") { pphRate = 0.02; pphLabel = "PPh Pasal 23 (2%)"; }
+  if (termin.pphMode === "PPH23") {
+    const cfg = state && state.kontrakCetak;
+    if (cfg && cfg.dikenakanPph23 === false) { pphRate = 0; pphLabel = "Tanpa potongan PPh 23"; }
+    else {
+      const persen = cfg && Number.isFinite(Number(cfg.persenPph23)) ? Number(cfg.persenPph23) : 2;
+      pphRate = persen / 100;
+      pphLabel = "PPh Pasal 23 (" + String(persen).replace(".", ",") + "%)";
+    }
+  }
   if (termin.pphMode === "UMKM_05") { pphRate = 0.005; pphLabel = "PPh Final UMKM 0,5%"; }
   const pph = Math.round(bruto * pphRate);
   return { ppn, ppnLabel, pph, pphLabel, bersih: bruto - pph, totalPungut: ppn + pph };
@@ -876,6 +911,9 @@ function runGuardrails(state) {
   }
   if (typeof guardUndangan === "function") {
     guardUndangan(state).forEach((issue) => issues.push(issue));
+  }
+  if (typeof guardKontrakCetak === "function") {
+    guardKontrakCetak(state).forEach((issue) => issues.push(issue));
   }
   if (typeof guardPenawaran === "function") {
     guardPenawaran(state).forEach((issue) => issues.push(issue));
