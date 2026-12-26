@@ -25,7 +25,6 @@ function itemRows(items, volKey, hargaKey, withOngkir) {
 
 function kontrakDocs(state) {
   const sp = [
-    { id: "resume", title: "Resume Data Kontrak" },
     { id: "hps", title: "HPS / BQ" },
     { id: "sppbj", title: "SPPBJ" },
     { id: "sp", title: "Surat Pesanan (SP)" },
@@ -34,7 +33,6 @@ function kontrakDocs(state) {
   ];
   if (state.kontrak.mode === "SP") return sp;
   return [
-    { id: "resume", title: "Resume Data Kontrak" },
     { id: "undangan", title: "Undangan Pengadaan Langsung" },
     { id: "hps", title: "HPS / BQ" },
     { id: "penawaran", title: "Surat Penawaran Penyedia" },
@@ -149,10 +147,6 @@ function renderKontrakDoc(state, id) {
   const tot = calcTotals(state);
   const durasi = hitungHariKalender(k.tanggal.mulai, k.tanggal.selesai);
   const modeLabel = k.mode === "SP" ? "Surat Pesanan" : "SPK";
-
-  if (id === "resume") {
-    return renderResumeKontrak(state);
-  }
 
   if (id === "penawaran") {
     return renderPenawaran(state);
