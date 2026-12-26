@@ -86,7 +86,10 @@ function pejabatDariMaster(state) {
     bppNama: (p.bendahara && p.bendahara.nama) || "",
     bppNip: (p.bendahara && p.bendahara.nip) || "",
     pengurusBarangNama: (p.pengurusBarang && p.pengurusBarang.nama) || "",
-    pengurusBarangNip: (p.pengurusBarang && p.pengurusBarang.nip) || ""
+    pengurusBarangNip: (p.pengurusBarang && p.pengurusBarang.nip) || "",
+    paJabatan: "Pengguna Anggaran (PA)",
+    ppkMenyerahkanNama: "",
+    ppkMenyerahkanNip: ""
   };
 }
 
@@ -132,12 +135,19 @@ function kontrakDariPaket(state, paket) {
       npwp: r.npwp || ""
     },
     pejabat: pejabatDariMaster(state),
+    skPptk: defaultSkPptk(),
+    skPaAtauKpa: defaultSkPaAtauKpa(),
+    tampilkanPpkTerpisahBaPeny: false,
     items: (k.items || []).filter((it) => it.jenisBaris !== "header").map((it, idx) => ({
       id: it.id || ("it-" + idx),
       uraian: it.uraian || "",
+      spesifikasiTeknis: it.spek || it.uraian || "",
       vol: Number(k.mode === "SPK" ? it.volHps : it.volNego) || 0,
       satuan: it.satuan || "",
-      hargaSatuan: Number(it.hsNegosiasi == null || it.hsNegosiasi === "" ? it.hargaNego : it.hsNegosiasi) || 0
+      hargaSatuan: Number(it.hsNegosiasi == null || it.hsNegosiasi === "" ? it.hargaNego : it.hsNegosiasi) || 0,
+      ongkosKirim: Number(it.ongkir) || 0,
+      hasilPemeriksaan: "BAIK_SESUAI",
+      catatanPemeriksaan: ""
     }))
   };
 }
@@ -167,7 +177,10 @@ function dokumenMetaKosong(prefix) {
     tanggalLembarPenyerahan: "2026-10-12",
     tanggalKartuKendali: "2026-10-12",
     nomorBuktiKas: "BPK/2026/X/" + p,
-    tanggalBuktiKas: "2026-10-14"
+    tanggalBuktiKas: "2026-10-14",
+    lokasiPemeriksaan: "Kota Batam",
+    jumlahRangkap: 3,
+    persentaseSelesai: 100
   };
 }
 
@@ -182,8 +195,21 @@ function seedPejabatHilux() {
     bppNama: "ELDINA SRIDHANTY, S.E",
     bppNip: "19810610 201001 2 002",
     pengurusBarangNama: "ZAINAL MUTAQIN",
-    pengurusBarangNip: "19720604 200212 1 005"
+    pengurusBarangNip: "19720604 200212 1 005",
+    paJabatan: "Pengguna Anggaran (PA)",
+    ppkMenyerahkanNama: "",
+    ppkMenyerahkanNip: ""
   };
+}
+
+function seedItemsHilux() {
+  return [
+    { id: "hilux-1", uraian: "Pengecatan & Body Repair", spesifikasiTeknis: "Perbaikan ketok dan perataan panel bodi yang penyok, pengerokan area berkarat/cat terkelupas, pembersihan permukaan, aplikasi dempul dan cat dasar anti-karat, pengecatan ulang seluruh bodi luar kendaraan, serta pemolesan akhir untuk meratakan kilau cat.", vol: 1, satuan: "Paket", hargaSatuan: 8600000, ongkosKirim: 0, hasilPemeriksaan: "BAIK_SESUAI", catatanPemeriksaan: "" },
+    { id: "hilux-2", uraian: "Stop Lamp", spesifikasiTeknis: "Pelepasan rumah lampu belakang lama yang retak/rusak, pembersihan dan pengecekan jalur kelistrikan serta soket, pemasangan unit rumah lampu belakang baru (set kiri dan kanan) serta pengujian fungsi lampu rem, sein, dan mundur.", vol: 1, satuan: "Set", hargaSatuan: 1700000, ongkosKirim: 0, hasilPemeriksaan: "BAIK_SESUAI", catatanPemeriksaan: "" },
+    { id: "hilux-3", uraian: "Pergantian Inner Fender (Spatbor Dalam Kiri & Kanan)", spesifikasiTeknis: "Pembongkaran pelindung spatbor dalam lama yang sobek/lepas pada kolong roda depan, pembersihan ruang roda, pemasangan inner fender baru (kiri dan kanan) beserta kancing klip pengunci standar pabrikan.", vol: 1, satuan: "Set", hargaSatuan: 900000, ongkosKirim: 0, hasilPemeriksaan: "BAIK_SESUAI", catatanPemeriksaan: "" },
+    { id: "hilux-4", uraian: "Pergantian Tutup Air Semprot & Nozzle Wiper (Cap & Nozzle Washer)", spesifikasiTeknis: "Penggantian tutup tangki penampung air washer yang hilang/rusak, penggantian unit nozzle semprotan air kaca depan, pembersihan saluran selang, serta penyetelan sudut semprotan air merata ke kaca depan.", vol: 1, satuan: "Set", hargaSatuan: 300000, ongkosKirim: 0, hasilPemeriksaan: "BAIK_SESUAI", catatanPemeriksaan: "" },
+    { id: "hilux-5", uraian: "Penambahan & Pemasangan Plat Bordes Bak", spesifikasiTeknis: "Pengukuran dan pemotongan plat bordes sesuai presisi lekukan lantai serta dinding dalam bak Hilux Single Cabin, pengerjaan pinggiran plat, pemasangan menggunakan paku kelim (rivet) dan pengelasan titik, serta pelapisan pelindung tepi.", vol: 1, satuan: "Paket", hargaSatuan: 4500000, ongkosKirim: 0, hasilPemeriksaan: "BAIK_SESUAI", catatanPemeriksaan: "" }
+  ];
 }
 
 function seedPencairanContoh() {
@@ -216,13 +242,10 @@ function seedPencairanContoh() {
       npwp: "1091 0312 1100 8916"
     },
     pejabat,
-    items: [
-      { id: "hilux-1", uraian: "Pengecatan dan Body Repair", vol: 1, satuan: "Paket", hargaSatuan: 8600000 },
-      { id: "hilux-2", uraian: "Stop Lamp", vol: 1, satuan: "Set", hargaSatuan: 1700000 },
-      { id: "hilux-3", uraian: "Inner Fender", vol: 1, satuan: "Set", hargaSatuan: 900000 },
-      { id: "hilux-4", uraian: "Cap dan Nozzle Washer", vol: 1, satuan: "Set", hargaSatuan: 300000 },
-      { id: "hilux-5", uraian: "Plat Bordes Bak", vol: 1, satuan: "Paket", hargaSatuan: 4500000 }
-    ]
+    skPptk: defaultSkPptk(),
+    skPaAtauKpa: defaultSkPaAtauKpa(),
+    tampilkanPpkTerpisahBaPeny: false,
+    items: seedItemsHilux()
   };
   const kontrakB = {
     id: "uc-seed-inaproc",
@@ -251,9 +274,12 @@ function seedPencairanContoh() {
       npwp: "00.000.000.0-000.000"
     },
     pejabat: { ...pejabat },
+    skPptk: defaultSkPptk(),
+    skPaAtauKpa: defaultSkPaAtauKpa(),
+    tampilkanPpkTerpisahBaPeny: false,
     items: [
-      { id: "atk-1", uraian: "Kertas HVS A4 80 gram", vol: 50, satuan: "Rim", hargaSatuan: 70000 },
-      { id: "atk-2", uraian: "Tinta printer", vol: 20, satuan: "Botol", hargaSatuan: 250000 }
+      { id: "atk-1", uraian: "Kertas HVS A4 80 gram", spesifikasiTeknis: "Kertas HVS A4 80 gram sesuai katalog elektronik.", vol: 50, satuan: "Rim", hargaSatuan: 70000, ongkosKirim: 0, hasilPemeriksaan: "BAIK_SESUAI", catatanPemeriksaan: "" },
+      { id: "atk-2", uraian: "Tinta printer", spesifikasiTeknis: "Tinta printer sesuai katalog elektronik.", vol: 20, satuan: "Botol", hargaSatuan: 250000, ongkosKirim: 0, hasilPemeriksaan: "BAIK_SESUAI", catatanPemeriksaan: "" }
     ],
     contoh: true
   };
@@ -261,6 +287,10 @@ function seedPencairanContoh() {
   metaA.nomorSppbj = "046.1/SPPBJ/NT/SEKR-DISDIK/V/2026";
   metaA.nomorSpmk = "046.1/SPMK/NT/SEKR-DISDIK/V/2026";
   metaA.nomorSpPdn = "001/TKDN/DISDIK/V/2026";
+  metaA.nomorPpbj = "046.1/PPBJ/NT/SEKR-DISDIK/IX/2026";
+  metaA.nomorBapp = "046.1/BAPP/NT/SEKR-DISDIK/IX/2026";
+  metaA.nomorBast = "046.1/BAST/NT/SEKR-DISDIK/IX/2026";
+  metaA.nomorBaPeny = "046.1/BA.PENY/NT/SEKR-DISDIK/IX/2026";
   const metaB = dokumenMetaKosong("INP");
   metaB.nomorSppbj = "INAPROC/CONTOH/SPPBJ/2026/001";
   metaB.nomorSpmk = "INAPROC/CONTOH/SPMK/2026/001";
@@ -317,6 +347,7 @@ function ensurePencairanShape(state) {
   if (!state.ui.cairDetailId) state.ui.cairDetailId = "";
   if (!state.ui.cairDocId) state.ui.cairDocId = "resume";
   if (!state.ui.cairDetailTab) state.ui.cairDetailTab = "rincian";
+  if (state.ui.cairUkuranKertas !== "F4") state.ui.cairUkuranKertas = "A4";
   if (!Array.isArray(state.unifiedContracts)) state.unifiedContracts = [];
   if (!Array.isArray(state.disbursements)) state.disbursements = [];
   if (!state.pencairanSeeded) {
@@ -332,7 +363,27 @@ function ensurePencairanShape(state) {
   state.unifiedContracts.forEach((row) => {
     if (!row.penyedia) row.penyedia = { nama: "", direktur: "", jabatan: "Direktur", alamat: "", npwp: "" };
     if (!row.pejabat) row.pejabat = pejabatDariMaster(state);
+    if (!row.pejabat.paJabatan) row.pejabat.paJabatan = "Pengguna Anggaran (PA)";
+    if (row.pejabat.ppkMenyerahkanNama == null) row.pejabat.ppkMenyerahkanNama = "";
+    if (row.pejabat.ppkMenyerahkanNip == null) row.pejabat.ppkMenyerahkanNip = "";
+    if (!row.skPptk) row.skPptk = defaultSkPptk();
+    if (!row.skPptk.jenisSk) row.skPptk.jenisSk = "KEPUTUSAN_KEPALA_DINAS";
+    if (!row.skPptk.nomorSk) row.skPptk.nomorSk = defaultSkPptk().nomorSk;
+    if (!row.skPptk.tanggalSk) row.skPptk.tanggalSk = defaultSkPptk().tanggalSk;
+    if (!row.skPptk.tentang) row.skPptk.tentang = defaultSkPptk().tentang;
+    if (!row.skPaAtauKpa) row.skPaAtauKpa = defaultSkPaAtauKpa();
+    row.tampilkanPpkTerpisahBaPeny = Boolean(row.tampilkanPpkTerpisahBaPeny);
     if (!Array.isArray(row.items)) row.items = [];
+    if (row.id === "uc-seed-internal-hilux" && (!row.items.length || row.items.some((it) => !it.spesifikasiTeknis))) {
+      row.items = seedItemsHilux();
+      row.namaPaket = "Body Repair Toyota Hilux Single Cabin";
+    }
+    row.items.forEach((it) => {
+      if (!it.spesifikasiTeknis) it.spesifikasiTeknis = it.uraian || "";
+      it.ongkosKirim = Number(it.ongkosKirim) || 0;
+      if (!["BAIK_SESUAI", "PERLU_PERBAIKAN", "TIDAK_SESUAI"].includes(it.hasilPemeriksaan)) it.hasilPemeriksaan = "BAIK_SESUAI";
+      if (it.catatanPemeriksaan == null) it.catatanPemeriksaan = "";
+    });
     row.nilaiPagu = Number(row.nilaiPagu) || 0;
     row.nilaiKontrak = Number(row.nilaiKontrak) || 0;
   });
@@ -340,6 +391,17 @@ function ensurePencairanShape(state) {
     if (!row.pajak) row.pajak = { ppn: 0, pph21: 0, pph22: 0, pph23: 0, pphFinal: 0 };
     if (!row.dokumenMeta) row.dokumenMeta = dokumenMetaKosong("001");
     if (!row.dokumenMeta.tanggalLampBaPeny) row.dokumenMeta.tanggalLampBaPeny = row.dokumenMeta.tanggalBaPeny || "";
+    if (!row.dokumenMeta.lokasiPemeriksaan) row.dokumenMeta.lokasiPemeriksaan = "Kota Batam";
+    if (!row.dokumenMeta.jumlahRangkap) row.dokumenMeta.jumlahRangkap = 3;
+    if (row.dokumenMeta.persentaseSelesai == null || row.dokumenMeta.persentaseSelesai === "") row.dokumenMeta.persentaseSelesai = 100;
+    row.dokumenMeta.jumlahRangkap = Number(row.dokumenMeta.jumlahRangkap) || 3;
+    row.dokumenMeta.persentaseSelesai = Number(row.dokumenMeta.persentaseSelesai) || 0;
+    if (row.id === "ds-seed-internal-hilux") {
+      row.dokumenMeta.nomorPpbj = row.dokumenMeta.nomorPpbj || "046.1/PPBJ/NT/SEKR-DISDIK/IX/2026";
+      row.dokumenMeta.tanggalPpbj = row.dokumenMeta.tanggalPpbj || "2026-09-24";
+      row.dokumenMeta.tanggalBapp = row.dokumenMeta.tanggalBapp || "2026-09-24";
+      row.dokumenMeta.tanggalBast = row.dokumenMeta.tanggalBast || "2026-09-24";
+    }
     row.nilaiBruto = Number(row.nilaiBruto) || 0;
     row.opsiPpnPengurangTransfer = Boolean(row.opsiPpnPengurangTransfer);
     row.sudahInputSipdRi = Boolean(row.sudahInputSipdRi);
@@ -603,6 +665,7 @@ function renderPrintDocument(state, docId, contract, disb) {
   if (docId === "sppbj" && typeof renderSppbj === "function") return renderSppbj(adapted);
   if (docId === "pdn" && typeof renderSuratPdn === "function") return renderSuratPdn(adapted);
   if (docId === "spmk" && typeof renderSpmk === "function") return renderSpmk(adapted);
+  if (typeof renderKlaster2 === "function" && KLASTER2_DOC_IDS.includes(docId)) return renderKlaster2(state, docId, contract, disb);
 
   if (docId === "resume") {
     return `<div class="resume-sheet" data-print-doc="resume">
@@ -721,7 +784,8 @@ function cekIdentitasCetak(html, contract) {
   const id = identitasCetak(contract);
   const box = document.createElement("div");
   box.innerHTML = html;
-  [["ppk", id.ppk], ["pptk", id.pptk], ["bpp", id.bpp], ["barang", id.barang], ["direktur", id.direktur], ["pa", id.pa]].forEach(([peran, nama]) => {
+  const ppkCek = typeof ppkPenyerah === "function" ? (ppkPenyerah(contract).nama || id.ppk) : id.ppk;
+  [["ppk", ppkCek], ["pptk", id.pptk], ["bpp", id.bpp], ["barang", id.barang], ["direktur", id.direktur], ["pa", id.pa]].forEach(([peran, nama]) => {
     if (!nama) return;
     box.querySelectorAll(`[data-id-peran="${peran}"]`).forEach((el) => {
       const teks = (el.textContent || "").trim();
@@ -778,6 +842,9 @@ function draftKosong(state) {
       nilaiKontrak: 0,
       penyedia: { nama: "", direktur: "", jabatan: "Direktur", alamat: "", npwp: "" },
       pejabat,
+      skPptk: defaultSkPptk(),
+      skPaAtauKpa: defaultSkPaAtauKpa(),
+      tampilkanPpkTerpisahBaPeny: false,
       items: []
     },
     disbursement: {
@@ -975,7 +1042,9 @@ function renderDetailPencairan(state) {
   if (!disb || !contract) return `<div class="card"><p>Pencairan tidak ditemukan.</p><button class="btn" data-cair-back-list>Kembali</button></div>`;
   const doc = PRINT_DOCUMENTS.find((item) => item.id === state.ui.cairDocId) || PRINT_DOCUMENTS[0];
   const html = renderPrintDocument(state, doc.id, contract, disb);
-  const issues = guardPencairan(state, { contract, disbursement: disb }, disb.id).concat(cekIdentitasCetak(html, contract));
+  const issues = guardPencairan(state, { contract, disbursement: disb }, disb.id)
+    .concat(cekIdentitasCetak(html, contract))
+    .concat(typeof guardKlaster2 === "function" ? guardKlaster2(state, contract, disb) : []);
   const clusters = [];
   PRINT_DOCUMENTS.forEach((item) => {
     if (!clusters.includes(item.cluster)) clusters.push(item.cluster);
@@ -1000,15 +1069,33 @@ function renderDetailPencairan(state) {
         <div class="field"><label>Nomor BA administratif</label><input data-cair-meta="nomorBaPemAdm" value="${escapeHtml(disb.dokumenMeta.nomorBaPemAdm || "")}" /></div>
         <div class="field"><label>Nomor BA pembayaran</label><input data-cair-meta="nomorBaPemb" value="${escapeHtml(disb.dokumenMeta.nomorBaPemb || "")}" /></div>
         <div class="field"><label>Tanggal lampiran BA penyerahan</label><input data-cair-meta="tanggalLampBaPeny" type="date" value="${escapeHtml(disb.dokumenMeta.tanggalLampBaPeny || "")}" /></div>
+        <div class="field"><label>Lokasi pemeriksaan</label><input data-cair-meta="lokasiPemeriksaan" value="${escapeHtml(disb.dokumenMeta.lokasiPemeriksaan || "Kota Batam")}" /></div>
+        <div class="field"><label>Jumlah rangkap</label><input data-cair-meta="jumlahRangkap" type="number" value="${escapeHtml(disb.dokumenMeta.jumlahRangkap || 3)}" /></div>
+        <div class="field"><label>Persentase selesai</label><input data-cair-meta="persentaseSelesai" type="number" value="${escapeHtml(disb.dokumenMeta.persentaseSelesai == null ? 100 : disb.dokumenMeta.persentaseSelesai)}" /></div>
       </div>
+      <label class="check-line"><input type="checkbox" data-cair-ppk-terpisah ${contract.tampilkanPpkTerpisahBaPeny ? "checked" : ""}/> Tampilkan Pejabat PPK Terpisah di BA PENY</label>
+      ${contract.tampilkanPpkTerpisahBaPeny ? `<div class="grid grid-2">
+        <div class="field"><label>Nama PPK penyerah</label><input data-cair-ppk-menyerahkan="ppkMenyerahkanNama" value="${escapeHtml(contract.pejabat.ppkMenyerahkanNama || "")}" /></div>
+        <div class="field"><label>NIP PPK penyerah</label><input data-cair-ppk-menyerahkan="ppkMenyerahkanNip" value="${escapeHtml(contract.pejabat.ppkMenyerahkanNip || "")}" /></div>
+      </div>` : ""}
     </div>` : `<div class="doc-layout">
       <div class="card doc-list no-print">
         <p class="muted">17 dokumen cetak yang sama untuk setiap sumber.</p>
         ${clusters.map((cluster) => `<div class="cair-cluster">${escapeHtml(cluster)}</div>${PRINT_DOCUMENTS.filter((item) => item.cluster === cluster).map((item) => `<button type="button" class="${item.id === doc.id ? "active" : ""}" data-cair-doc="${item.id}">${escapeHtml(item.title)}<small>${escapeHtml(statusDokumenCetak(contract, disb, item))} · ${item.orientasi}</small></button>`).join("")}`).join("")}
       </div>
       <div>
-        <div class="toolbar no-print"><strong>${escapeHtml(doc.title)}</strong><button type="button" class="btn btn-primary" data-cair-print>Cetak dokumen ini</button></div>
-        <div class="paper-wrap"><div class="paper ${doc.orientasi === "landscape" ? "landscape" : ""}" data-print-orientasi="${doc.orientasi}">${html}</div></div>
+        <div class="toolbar no-print"><strong>${escapeHtml(doc.title)}</strong>
+          <div class="row-actions">
+            <label class="field" style="margin:0"><span class="muted">Kertas</span>
+              <select data-cair-kertas>
+                <option value="A4" ${state.ui.cairUkuranKertas !== "F4" ? "selected" : ""}>A4</option>
+                <option value="F4" ${state.ui.cairUkuranKertas === "F4" ? "selected" : ""}>F4 / Folio</option>
+              </select>
+            </label>
+            <button type="button" class="btn btn-primary" data-cair-print>Cetak dokumen ini</button>
+          </div>
+        </div>
+        <div class="paper-wrap"><div class="paper ${typeof klaster2PaperClass === "function" ? klaster2PaperClass(state) : (doc.orientasi === "landscape" ? "landscape" : "")}" data-print-orientasi="${doc.orientasi}">${html}</div></div>
       </div>
     </div>`}`;
 }
@@ -1129,6 +1216,7 @@ function handlePencairanClick(e, state) {
   if (e.target.closest("[data-cair-print]")) {
     const doc = PRINT_DOCUMENTS.find((item) => item.id === state.ui.cairDocId);
     document.body.classList.toggle("print-landscape", Boolean(doc && doc.orientasi === "landscape"));
+    if (typeof applyKlaster2PrintPage === "function") applyKlaster2PrintPage(state);
     window.print();
     return true;
   }
@@ -1155,7 +1243,20 @@ function handlePencairanInput(e, state) {
       return true;
     }
     if (disb && t.dataset.cairMeta) {
-      disb.dokumenMeta[t.dataset.cairMeta] = t.value;
+      disb.dokumenMeta[t.dataset.cairMeta] = t.type === "number" ? Number(t.value) || 0 : t.value;
+      return true;
+    }
+    const contract = disb ? kontrakById(state, disb.contractId) : null;
+    if (contract && t.dataset.cairPpkTerpisah !== undefined) {
+      contract.tampilkanPpkTerpisahBaPeny = t.checked;
+      return true;
+    }
+    if (contract && t.dataset.cairPpkMenyerahkan) {
+      contract.pejabat[t.dataset.cairPpkMenyerahkan] = t.value;
+      return "quiet";
+    }
+    if (t.dataset.cairKertas) {
+      state.ui.cairUkuranKertas = t.value === "F4" ? "F4" : "A4";
       return true;
     }
     return false;
@@ -1204,5 +1305,22 @@ function ujiMandiriPencairan(state) {
   hasil.push({ ok: PRINT_DOCUMENTS.find((d) => d.id === "kartu_kendali").orientasi === "landscape", nama: "Kartu Kendali landscape" });
   hasil.push({ ok: PRINT_DOCUMENTS.filter((d) => d.id !== "kartu_kendali").every((d) => d.orientasi === "portrait"), nama: "Dokumen lain portrait" });
   hasil.push({ ok: idsA.split(",").length === 17, nama: "Daftar id 17" });
+  if (ca && a && cb && b && typeof renderKlaster2 === "function") {
+    const idsK2 = ["ppbj", "lamp_ppbj", "bapp", "bast", "lamp_bast", "ba_peny", "lamp_ba_peny"];
+    const htmlK2A = idsK2.map((id) => renderKlaster2(state, id, ca, a));
+    const htmlK2B = idsK2.map((id) => renderKlaster2(state, id, cb, b));
+    hasil.push({ ok: htmlK2A.every((html) => html.includes("BERITA ACARA") || html.includes("LAMPIRAN")), nama: "Klaster 2 Mode A render" });
+    hasil.push({ ok: htmlK2B.every((html) => html.includes("BERITA ACARA") || html.includes("LAMPIRAN")), nama: "Klaster 2 Mode B render" });
+    const lampPpbj = htmlK2A[1];
+    const hasilCount = (lampPpbj.match(/Baik \/ Sesuai/g) || []).length;
+    hasil.push({ ok: hasilCount >= 5, nama: "lamp_ppbj Baik / Sesuai di 5 baris" });
+    const lampPeny = htmlK2A[6];
+    hasil.push({ ok: lampPeny.includes("Pengecatan") && lampPeny.includes("Plat Bordes") && lampPeny.includes("Rp16.000.000,00") && !/Nasi Kotak|Snack Box|#REF!/i.test(lampPeny), nama: "lamp_ba_peny Hilux total 16 juta" });
+    const baPeny = htmlK2A[5];
+    hasil.push({ ok: baPeny.includes("046.1/SPK/NT/SEKR-DISDIK/V/2026") && baPeny.includes("18 Mei 2026") && baPeny.includes("menerima pekerjaan ini dari Pihak Kedua") && !baPeny.includes("dari Pihak Pertama"), nama: "ba_peny nomor SPK dan kalimat terima" });
+    hasil.push({ ok: htmlK2B[5].includes("Surat Pesanan") || htmlK2B[3].includes("Surat Pesanan (SP)"), nama: "Mode B memakai label SP" });
+    const tgl = formatTanggalHariIndo("2026-09-24");
+    hasil.push({ ok: tgl.hari === "Kamis" && tgl.tanggalEyd === "Dua Puluh Empat" && tgl.tanggalAngka === "24 - 09 - 2026", nama: "formatTanggalHariIndo 24 September 2026" });
+  }
   return hasil;
 }
