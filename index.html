@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SP dan BA — Dinas Pendidikan Kota Batam</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230f2a5e'/><text x='16' y='21' text-anchor='middle' fill='%23d4a63e' font-size='12' font-family='sans-serif'>SB</text></svg>" />
-  <link rel="stylesheet" href="css/app.css?v=20261226dpa" />
+  <link rel="stylesheet" href="css/app.css?v=20261226login" />
 </head>
 <body>
   <div id="toast" class="toast no-print" hidden></div>
@@ -34,7 +34,32 @@
     </div>
   </aside>
 
-  <div class="shell">
+  <section id="login-screen" class="login-screen no-print">
+    <div class="login-hero">
+      <div class="brand-mark">SB</div>
+      <p class="eyebrow">Dinas Pendidikan Kota Batam</p>
+      <h1>SP dan BA</h1>
+      <p>Masuk untuk menyusun Surat Pesanan dan Berita Acara pencairan sesuai tahun anggaran.</p>
+    </div>
+    <form id="login-form" class="login-card">
+      <h2>Masuk aplikasi</h2>
+      <p class="muted">Isi nama pengguna, kata sandi, dan tahun anggaran.</p>
+      <div class="field"><label for="login-user">Nama pengguna</label><input id="login-user" name="username" autocomplete="username" required /></div>
+      <div class="field"><label for="login-pass">Kata sandi</label><input id="login-pass" name="password" type="password" autocomplete="current-password" required /></div>
+      <div class="field"><label for="login-year">Tahun anggaran</label><select id="login-year" name="year"></select></div>
+      <p id="login-error" class="login-error" hidden></p>
+      <button type="submit" class="btn btn-primary login-submit">Masuk</button>
+      <div class="starter-box">
+        <strong>Akun awal</strong>
+        <p>Admin: admin / Admin#2026</p>
+        <p>Penyusun dokumen: penyusun / Susun#2026</p>
+        <p>Pemeriksa: pemeriksa / Cek#2026</p>
+        <p>Bendahara: bendahara / Bayar#2026</p>
+      </div>
+    </form>
+  </section>
+
+  <div class="shell" id="app-shell" hidden>
     <aside class="sidebar no-print">
       <div class="brand">
         <div class="brand-mark">SB</div>
@@ -54,9 +79,11 @@
         <button type="button" data-nav="input">Input Paket</button>
         <button type="button" data-nav="kontrak">Dokumen Kontrak</button>
         <button type="button" data-nav="pencairan">BA Pencairan</button>
+        <button type="button" data-nav="jejak">Jejak aktivitas</button>
+        <button type="button" data-nav="pengguna">Pengguna & peran</button>
       </nav>
       <div class="sidebar-foot">
-        <button type="button" class="btn btn-ghost" id="btn-reset">Reset data contoh</button>
+        <button type="button" class="btn btn-ghost" id="btn-reset">Reset data tahun ini</button>
         <small>sampan.sakubijak.com · TA <span id="ta-label">2026</span></small>
       </div>
     </aside>
@@ -68,18 +95,25 @@
           <p id="page-sub">Surat Pesanan dan Berita Acara pencairan</p>
         </div>
         <div class="topbar-actions">
+          <label class="year-chip">Tahun <select id="year-switch"></select></label>
+          <div class="user-chip">
+            <strong id="user-name">-</strong>
+            <span id="user-role">-</span>
+          </div>
           <button type="button" class="btn" id="btn-guard">Cek konsistensi <span id="guard-count">0</span></button>
           <button type="button" class="btn btn-primary" id="btn-save">Simpan</button>
+          <button type="button" class="btn" id="btn-logout">Keluar</button>
         </div>
       </header>
       <main id="view"></main>
     </div>
   </div>
 
-  <script src="js/format.js?v=20261226dpa"></script>
-  <script src="js/files.js?v=20261226dpa"></script>
-  <script src="js/store.js?v=20261226dpa"></script>
-  <script src="js/docs.js?v=20261226dpa"></script>
-  <script src="js/app.js?v=20261226dpa"></script>
+  <script src="js/format.js?v=20261226login"></script>
+  <script src="js/files.js?v=20261226login"></script>
+  <script src="js/auth.js?v=20261226login"></script>
+  <script src="js/store.js?v=20261226login"></script>
+  <script src="js/docs.js?v=20261226login"></script>
+  <script src="js/app.js?v=20261226login"></script>
 </body>
 </html>
