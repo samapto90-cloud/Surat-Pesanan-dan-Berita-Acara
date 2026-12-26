@@ -63,6 +63,87 @@ function pencairanDocs() {
   ];
 }
 
+function resumeLine(label, value) {
+  return `<div class="resume-row"><div class="resume-label">${label}</div><div class="resume-colon">:</div><div class="resume-value">${value}</div></div>`;
+}
+
+function resumeMoney(label, amount, zeroDash) {
+  const n = Math.round(Number(amount) || 0);
+  const shown = zeroDash && n === 0 ? "-" : formatRupiah(n, false);
+  const words = n === 0 ? "Nol" : terbilangRupiah(n);
+  return `<div class="resume-row resume-money"><div class="resume-label">${label}</div><div class="resume-colon">:</div><div class="resume-value"><div class="resume-rp"><span>Rp</span><span>${shown}</span></div><div>${escapeHtml(words)}</div></div></div>`;
+}
+
+function resumeBa(title, nomor, tanggal) {
+  return `${resumeLine(title, escapeHtml(nomor || "-"))}
+    ${resumeLine("HARI", escapeHtml(hariIndo(tanggal)))}
+    ${resumeLine("TANGGAL", escapeHtml(formatTanggalIndo(tanggal)))}`;
+}
+
+function renderResumeKontrak(state, term) {
+  const k = state.kontrak, p = state.pejabat, r = state.rekanan, a = state.anggaran;
+  const tot = calcTotals(state);
+  const selected = term || (state.pencairan && state.pencairan[state.ui.selectedTerminIdx]) || (state.pencairan && state.pencairan[0]) || null;
+  const tax = selected ? calcTax(selected) : { pph: 0, pphLabel: "PPh", bersih: tot.totalKontrak };
+  const nilaiPencairan = (state.pencairan || []).reduce((sum, item) => sum + (Number(item.bruto) || 0), 0);
+  const sisa = tot.totalKontrak - nilaiPencairan;
+  const durasi = hitungHariKalender(k.tanggal.mulai, k.tanggal.selesai);
+  const kontrakTitle = k.mode === "SPK" ? "SURAT PERINTAH KERJA" : "SURAT PESANAN";
+  const pajakLabel = "NILAI PAJAK (" + escapeHtml(tax.pphLabel || "PPh") + ")";
+  const tglTtd = selected && selected.tglBaPemb ? selected.tglBaPemb : k.tanggal.spk;
+  const nip = (value) => value ? "NIP. " + escapeHtml(value) : "NIP.";
+  return `<div class="resume-sheet">
+    <h3 class="resume-title">RESUME KONTRAK</h3>
+    ${resumeLine(kontrakTitle, escapeHtml(k.nomor.spk))}
+    ${resumeLine("TANGGAL", "Tanggal " + escapeHtml(formatTanggalIndo(k.tanggal.spk)))}
+    ${resumeLine("MASA PELAKSANAAN", durasi + " Hari Kalender ( " + escapeHtml(formatTanggalIndo(k.tanggal.mulai)) + " s.d " + escapeHtml(formatTanggalIndo(k.tanggal.selesai)) + ")")}
+    ${resumeLine("NAMA PPK", escapeHtml(p.ppk.nama))}
+    ${resumeLine("NIP PPK", escapeHtml(p.ppk.nip || "-"))}
+    ${resumeLine("NAMA PPTK", escapeHtml(p.pptk.nama))}
+    ${resumeLine("NIP PPTK", escapeHtml(p.pptk.nip || "-"))}
+    ${resumeLine("NAMA BENDAHARA PENGELUARAN PEMBANTU", escapeHtml(p.bendahara.nama))}
+    ${resumeLine("NIP BENDAHARA PENGELUARAN PEMBANTU", escapeHtml(p.bendahara.nip || "-"))}
+    ${resumeLine("BENDAHARA BARANG", escapeHtml(p.pengurusBarang.nama))}
+    ${resumeLine("NIP BENDAHARA BARANG", escapeHtml(p.pengurusBarang.nip || "-"))}
+    <div class="resume-gap"></div>
+    ${resumeLine("KEGIATAN", escapeHtml(a.kegiatan))}
+    ${resumeLine("SUB KEGIATAN", escapeHtml(a.subKegiatan))}
+    ${resumeLine("PEKERJAAN", escapeHtml(k.namaPaket) + (selected ? " " + escapeHtml(selected.label) : "") + "<br/>" + escapeHtml(a.kodeRekening) + " " + escapeHtml(a.uraianBelanja || ""))}
+    ${resumeLine("SUMBER DANA", escapeHtml(a.sumberDana))}
+    <div class="resume-gap"></div>
+    ${resumeLine("REKANAN", escapeHtml(r.nama))}
+    ${resumeLine("DIREKTUR", escapeHtml(r.direktur))}
+    ${resumeLine("ALAMAT", escapeHtml(r.alamat || "-"))}
+    ${resumeLine("NPWP", escapeHtml(r.npwp || "-"))}
+    <div class="resume-gap"></div>
+    ${resumeMoney("NILAI PAGU", a.pagu)}
+    ${resumeMoney("NILAI KONTRAK", tot.totalKontrak)}
+    ${resumeMoney("NILAI PENCAIRAN", nilaiPencairan)}
+    ${resumeMoney("SISA PENCAIRAN", sisa, true)}
+    ${resumeMoney(pajakLabel, tax.pph)}
+    ${resumeMoney("NILAI BERSIH", tax.bersih)}
+    <div class="resume-gap"></div>
+    ${selected ? resumeBa("B.A PEMERIKSAAN HASIL PEKERJAAN NOMOR", selected.noPpbj, selected.tglPpbj) : ""}
+    <div class="resume-gap"></div>
+    ${selected ? resumeBa("B.A PENYELESAIAN PEKERJAAN NOMOR", selected.noBapp, selected.tglBapp) : ""}
+    <div class="resume-gap"></div>
+    ${selected ? resumeBa("B.A SERAH TERIMA PEKERJAAN NOMOR", selected.noBast, selected.tglBast) : ""}
+    <div class="resume-gap"></div>
+    ${selected ? resumeBa("B.A HASIL PEMERIKSAAN ADMINISTRATIF NOMOR", selected.noBaPemAdm, selected.tglBaPemAdm) : ""}
+    <div class="resume-gap"></div>
+    ${selected ? resumeBa("B.A PEMBAYARAN", selected.noBaPemb, selected.tglBaPemb) : ""}
+    <div class="resume-sign">
+      <div>Batam, ${escapeHtml(formatTanggalIndo(tglTtd))}</div>
+      <div>MENGETAHUI</div>
+      <div>PEJABAT PEMBUAT KOMITMEN</div>
+      <div>DINAS PENDIDIKAN KOTA BATAM</div>
+      <div class="resume-space"></div>
+      <div class="resume-name">${escapeHtml(p.ppk.nama)}</div>
+      <div>${nip(p.ppk.nip)}</div>
+    </div>
+  </div>`;
+}
+
 function renderKontrakDoc(state, id) {
   const k = state.kontrak, p = state.pejabat, r = state.rekanan, a = state.anggaran;
   const tot = calcTotals(state);
@@ -70,20 +151,7 @@ function renderKontrakDoc(state, id) {
   const modeLabel = k.mode === "SP" ? "Surat Pesanan" : "SPK";
 
   if (id === "resume") {
-    return `${kopSurat(state)}
-      <h3 style="text-align:center;text-decoration:underline">RESUME DATA KONTRAK (${modeLabel.toUpperCase()})</h3>
-      <table class="doc-table">
-        <tr><td style="width:35%">Nama paket</td><td><strong>${escapeHtml(k.namaPaket)}</strong></td></tr>
-        <tr><td>Mode</td><td>${k.mode === "SP" ? "E-Purchasing (Surat Pesanan)" : "Pengadaan Langsung (SPK)"}</td></tr>
-        <tr><td>Sumber dana / rekening</td><td>${escapeHtml(a.sumberDana)} · ${escapeHtml(a.kodeRekening)}</td></tr>
-        <tr><td>Kode RUP / pagu</td><td>${escapeHtml(a.kodeRup)} · ${formatRupiah(a.pagu)}</td></tr>
-        <tr><td>Nomor ${escapeHtml(k.mode)}</td><td>${escapeHtml(k.nomor.spk)} · ${formatTanggalIndo(k.tanggal.spk)}</td></tr>
-        <tr><td>Masa pelaksanaan</td><td>${durasi} hari kalender (${formatTanggalIndo(k.tanggal.mulai)} s.d. ${formatTanggalIndo(k.tanggal.selesai)})</td></tr>
-        <tr><td>Nilai HPS</td><td>${formatRupiah(tot.hps)}</td></tr>
-        <tr><td>Nilai kontrak</td><td><strong>${formatRupiah(tot.totalKontrak)}</strong> (${terbilangRupiah(tot.totalKontrak)})</td></tr>
-        <tr><td>Penyedia</td><td>${escapeHtml(r.nama)}</td></tr>
-        <tr><td>PA / PPK</td><td>${escapeHtml(p.pa.nama)} / ${escapeHtml(p.ppk.nama)}</td></tr>
-      </table>`;
+    return renderResumeKontrak(state);
   }
 
   if (id === "hps" || id === "penawaran") {
@@ -192,16 +260,7 @@ function renderPencairanDoc(state, id, term) {
   const tax = calcTax(term);
 
   if (id === "resume_pencairan") {
-    return `${kopSurat(state)}
-      <h3 style="text-align:center;text-decoration:underline">RESUME KONTRAK DAN PENCAIRAN (${escapeHtml(term.label)})</h3>
-      <table class="doc-table">
-        <tr><td>Paket</td><td>${escapeHtml(k.namaPaket)}</td></tr>
-        <tr><td>Nilai kontrak / bruto</td><td>${formatRupiah(tot.totalKontrak)} / ${formatRupiah(term.bruto)}</td></tr>
-        <tr><td>${escapeHtml(tax.ppnLabel)}</td><td>${formatRupiah(tax.ppn)}</td></tr>
-        <tr><td>${escapeHtml(tax.pphLabel)}</td><td>${formatRupiah(tax.pph)}</td></tr>
-        <tr><td>Nilai bersih dibayar</td><td><strong>${formatRupiah(tax.bersih)}</strong></td></tr>
-        <tr><td>PPBJ / BAST / BA Pembayaran</td><td>${escapeHtml(term.noPpbj)} / ${escapeHtml(term.noBast)} / ${escapeHtml(term.noBaPemb)}</td></tr>
-      </table>`;
+    return renderResumeKontrak(state, term);
   }
 
   if (id === "ppbj") {
