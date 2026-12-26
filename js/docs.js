@@ -373,68 +373,59 @@ function renderPencairanDoc(state, id, term) {
     const nip = (value) => value ? "NIP. " + escapeHtml(value) : "NIP.";
     return `<div class="bpk">
       <h3 class="bpk-title">BUKTI PENGELUARAN KAS</h3>
-      <table class="bpk-table">
-        <colgroup><col class="bpk-col-label" /><col /></colgroup>
-        <tr><td class="bpk-label">Sudah terima dari :</td><td><strong>PENGGUNA ANGGARAN ${escapeHtml(state.opd.namaOpd)} KOTA BATAM</strong></td></tr>
-        <tr><td class="bpk-label">Uang sebesar :</td><td><div class="bpk-amount"><span>Rp</span><strong>${formatRupiah(term.bruto, false)}</strong></div></td></tr>
-        <tr><td class="bpk-label"></td><td><em>Terbilang: ${escapeHtml(terbilangRupiah(term.bruto))}</em></td></tr>
-        <tr><td class="bpk-label">Dibayar kepada :</td><td><strong>${escapeHtml(r.nama)}</strong>${r.alamat ? "<br/>" + escapeHtml(r.alamat) : ""}</td></tr>
-        <tr><td class="bpk-label">Untuk pembayaran :</td><td>${untuk}</td></tr>
-      </table>
-      <table class="bpk-table">
-        <tr>
-          <td class="bpk-sign">
-            <div>Pengguna Anggaran</div>
-            <div>${escapeHtml(state.opd.namaOpd)} Kota Batam</div>
-            <div class="bpk-space"></div>
-            <div class="bpk-name">${escapeHtml(p.pa.nama)}</div>
-            <div>${nip(p.pa.nip)}</div>
-          </td>
-          <td class="bpk-sign">
-            <div>Batam, ${formatTanggalIndo(term.tglBpk)}</div>
-            <div>Yang menerima,</div>
-            <div>${escapeHtml(r.nama)}</div>
-            <div class="bpk-space"><span class="bpk-materai">materai</span></div>
-            <div class="bpk-name">${escapeHtml(r.direktur)}</div>
-            <div>${escapeHtml(r.jabatan || "DIREKTUR")}</div>
-          </td>
-        </tr>
-      </table>
-      <table class="bpk-table">
-        <tr><td class="bpk-lunas" colspan="2">LUNAS DIBAYAR</td></tr>
-        <tr>
-          <td class="bpk-sign">
-            <div>Bendahara Pengeluaran</div>
-            <div class="bpk-space"></div>
-            <div class="bpk-name">${escapeHtml(p.bendahara.nama)}</div>
-            <div>${nip(p.bendahara.nip)}</div>
-          </td>
-          <td class="bpk-sign">
-            <div>Pejabat Pelaksana Teknis Kegiatan (PPTK),</div>
-            <div>${escapeHtml(a.subKegiatan || p.pptk.jabatan)}</div>
-            <div class="bpk-space"></div>
-            <div class="bpk-name">${escapeHtml(p.pptk.nama)}</div>
-            <div>${nip(p.pptk.nip)}</div>
-          </td>
-        </tr>
-      </table>
-      <table class="bpk-table bpk-book">
-        <tr>
-          <td>
-            <div><strong>Telah dibukukan</strong></div>
-            <div class="bpk-tax"><span>PPN</span><span>Rp.</span><span>${taxLine(tax.ppn)}</span></div>
-            ${pphRows.map(([label, amount]) => `<div class="bpk-tax"><span>${label}</span><span>Rp.</span><span>${taxLine(amount)}</span></div>`).join("")}
-            <div class="bpk-tax"><span>JUMLAH</span><span>Rp.</span><span>${taxLine(jumlahPajak)}</span></div>
-          </td>
-          <td>
-            <div><strong>Telah dibukukan BPK :</strong></div>
-            <div class="bpk-meta"><span>Nomor</span><span>:</span><span>${escapeHtml(term.noBpk || "")}</span></div>
-            <div class="bpk-meta"><span>Tanggal</span><span>:</span><span>${escapeHtml(bulanTahun)}</span></div>
-            <div class="bpk-meta"><span>Kode Rekening</span><span>:</span><span>${escapeHtml(a.kodeRekening)}</span></div>
-            <div class="bpk-meta"><span>Tahun Anggaran</span><span>:</span><span>Tahun Anggaran ${escapeHtml(state.opd.tahunAnggaran)}</span></div>
-          </td>
-        </tr>
-      </table>
+      <div class="bpk-row"><div>Sudah terima dari</div><div>:</div><div><strong>PENGGUNA ANGGARAN ${escapeHtml(state.opd.namaOpd)} KOTA BATAM</strong></div></div>
+      <div class="bpk-row"><div>Uang sebesar</div><div>:</div><div class="bpk-amount"><span>Rp</span><strong>${formatRupiah(term.bruto, false)}</strong></div></div>
+      <div class="bpk-row"><div></div><div></div><div><em>Terbilang: ${escapeHtml(terbilangRupiah(term.bruto))}</em></div></div>
+      <div class="bpk-row"><div>Dibayar kepada</div><div>:</div><div><strong>${escapeHtml(r.nama)}</strong>${r.alamat ? "<br/>" + escapeHtml(r.alamat) : ""}</div></div>
+      <div class="bpk-row"><div>Untuk pembayaran</div><div>:</div><div>${untuk}</div></div>
+      <div class="bpk-pair">
+        <div class="bpk-sign">
+          <div>Pengguna Anggaran</div>
+          <div>${escapeHtml(state.opd.namaOpd)} Kota Batam</div>
+          <div class="bpk-space"></div>
+          <div class="bpk-name">${escapeHtml(p.pa.nama)}</div>
+          <div>${nip(p.pa.nip)}</div>
+        </div>
+        <div class="bpk-sign">
+          <div>Batam, ${formatTanggalIndo(term.tglBpk)}</div>
+          <div>Yang menerima,</div>
+          <div>${escapeHtml(r.nama)}</div>
+          <div class="bpk-space"><span class="bpk-materai">materai</span></div>
+          <div class="bpk-name">${escapeHtml(r.direktur)}</div>
+          <div>${escapeHtml(r.jabatan || "DIREKTUR")}</div>
+        </div>
+      </div>
+      <div class="bpk-lunas">LUNAS DIBAYAR</div>
+      <div class="bpk-pair">
+        <div class="bpk-sign">
+          <div>Bendahara Pengeluaran</div>
+          <div class="bpk-space"></div>
+          <div class="bpk-name">${escapeHtml(p.bendahara.nama)}</div>
+          <div>${nip(p.bendahara.nip)}</div>
+        </div>
+        <div class="bpk-sign">
+          <div>Pejabat Pelaksana Teknis Kegiatan (PPTK),</div>
+          <div>${escapeHtml(a.subKegiatan || p.pptk.jabatan)}</div>
+          <div class="bpk-space"></div>
+          <div class="bpk-name">${escapeHtml(p.pptk.nama)}</div>
+          <div>${nip(p.pptk.nip)}</div>
+        </div>
+      </div>
+      <div class="bpk-pair bpk-book">
+        <div>
+          <div><strong>Telah dibukukan</strong></div>
+          <div class="bpk-tax"><span>PPN</span><span>Rp.</span><span>${taxLine(tax.ppn)}</span></div>
+          ${pphRows.map(([label, amount]) => `<div class="bpk-tax"><span>${label}</span><span>Rp.</span><span>${taxLine(amount)}</span></div>`).join("")}
+          <div class="bpk-tax"><span>JUMLAH</span><span>Rp.</span><span>${taxLine(jumlahPajak)}</span></div>
+        </div>
+        <div>
+          <div><strong>Telah dibukukan BPK</strong></div>
+          <div class="bpk-meta"><span>Nomor</span><span>:</span><span>${escapeHtml(term.noBpk || "")}</span></div>
+          <div class="bpk-meta"><span>Tanggal</span><span>:</span><span>${escapeHtml(bulanTahun)}</span></div>
+          <div class="bpk-meta"><span>Kode Rekening</span><span>:</span><span>${escapeHtml(a.kodeRekening)}</span></div>
+          <div class="bpk-meta"><span>Tahun Anggaran</span><span>:</span><span>Tahun Anggaran ${escapeHtml(state.opd.tahunAnggaran)}</span></div>
+        </div>
+      </div>
       <p class="bpk-note">*) sesuaikan dengan penanggung jawab kegiatan</p>
       <p class="bpk-note">**) sesuaikan dengan penerima (Pegawai NIP; atau Masyarakat/Badan Usaha dengan Alamat)</p>
       <p class="bpk-note">***) bendahara kerja</p>
