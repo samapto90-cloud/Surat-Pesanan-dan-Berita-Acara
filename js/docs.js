@@ -163,11 +163,7 @@ function renderKontrakDoc(state, id) {
   }
 
   if (id === "undangan") {
-    return `${kopSurat(state)}
-      <p>Nomor: ${escapeHtml(k.nomor.undangan)}<br/>Batam, ${formatTanggalIndo(k.tanggal.undangan)}</p>
-      <p>Kepada Yth.<br/><strong>${escapeHtml(r.nama)}</strong><br/>${escapeHtml(r.alamat)}</p>
-      <p>Dengan ini kami mengundang Saudara mengikuti Pengadaan Langsung paket <strong>${escapeHtml(k.namaPaket)}</strong> dengan HPS ${formatRupiah(typeof hitungHps === "function" ? hitungHps(buildHpsData(state)).totalHps : tot.hps)}.</p>
-      ${ttdTwo("", "", "", "", "Pejabat Pengadaan", state.opd.namaOpd, p.pp.nama, "NIP. " + p.pp.nip)}`;
+    return renderUndangan(state);
   }
 
   if (id === "koreksi") {

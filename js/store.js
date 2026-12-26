@@ -184,6 +184,26 @@ function defaultSppbjConfig() {
   };
 }
 
+function defaultUndanganConfig() {
+  return {
+    nomorUndangan: "028/UND-PP/DISDIK/V/2026",
+    tanggalUndangan: "2026-05-11",
+    lampiranUndangan: "1 (satu) berkas (Dokumen Pengadaan Langsung & BQ tanpa harga)",
+    teleponLayananPengadaan: "(0778) 327082 / (0778) 324442",
+    tampilkanLampiranJadwalGantt: false,
+    ukuranKertas: "A4",
+    fontCetak: "Times New Roman",
+    jadwalPengadaan: [
+      { id: "tahap-undang", namaTahap: "Undangan & Pengambilan Dokumen", tanggalMulai: "2026-05-11", tanggalSelesai: "2026-05-12", jamMulai: "08:00", jamSelesai: "16:00", tampilDiUndangan: false, keterangan: "Tahap internal" },
+      { id: "tahap-masuk", namaTahap: "Pemasukan Dokumen Penawaran", tanggalMulai: "2026-05-13", tanggalSelesai: "2026-05-13", jamMulai: "09:00", jamSelesai: "16:00", tampilDiUndangan: true, keterangan: "" },
+      { id: "tahap-evaluasi", namaTahap: "Pembukaan dan Evaluasi Dokumen Penawaran", tanggalMulai: "2026-05-14", tanggalSelesai: "2026-05-14", jamMulai: "08:00", jamSelesai: "10:00", tampilDiUndangan: true, keterangan: "" },
+      { id: "tahap-nego", namaTahap: "Klarifikasi dan Negosiasi Teknis dan Harga", tanggalMulai: "2026-05-14", tanggalSelesai: "2026-05-14", jamMulai: "10:00", jamSelesai: "13:00", tampilDiUndangan: true, keterangan: "" },
+      { id: "tahap-bahp", namaTahap: "Berita Acara Hasil Pengadaan Langsung", tanggalMulai: "2026-05-15", tanggalSelesai: "2026-05-15", jamMulai: "09:00", jamSelesai: "11:00", tampilDiUndangan: true, keterangan: "" },
+      { id: "tahap-spk", namaTahap: "Penandatanganan Surat Perintah Kerja (SPK)", tanggalMulai: "2026-05-18", tanggalSelesai: "2026-05-18", jamMulai: "08:30", jamSelesai: "16:00", tampilDiUndangan: true, keterangan: "" }
+    ]
+  };
+}
+
 function defaultHpsConfig() {
   return {
     modeDokumenHps: "HPS",
@@ -352,6 +372,7 @@ function getDefaultState() {
     sppbj: defaultSppbjConfig(),
     penawaran: defaultPenawaranConfig(),
     hps: defaultHpsConfig(),
+    undangan: defaultUndanganConfig(),
     hariLiburNasional: defaultHariLibur("2026"),
     pencairan: [defaultTermin(1, 16000000)],
     paketList: []
@@ -422,6 +443,7 @@ function ensureStateShape(state) {
   ensureSppbjShape(state);
   ensurePenawaranShape(state);
   ensureHpsShape(state);
+  ensureUndanganShape(state);
   if (!Array.isArray(state.paketList) || !state.paketList.length) {
     state.paketList = [{
       id: state.ui.selectedPaketId || "paket-1",
@@ -597,6 +619,33 @@ function ensurePenawaranShape(state) {
   if (state.kontrak && state.kontrak.nomor && !state.kontrak.nomor.penawaran) state.kontrak.nomor.penawaran = "0012/PNW/SIBH/V/2026";
   if (state.kontrak && state.kontrak.tanggal && !state.kontrak.tanggal.penawaran) state.kontrak.tanggal.penawaran = "2026-05-13";
   if (typeof sinkronPenawaranKeModulLain === "function") sinkronPenawaranKeModulLain(state);
+}
+
+function ensureUndanganShape(state) {
+  const cfg = defaultUndanganConfig();
+  if (!state.undangan || typeof state.undangan !== "object") state.undangan = defaultUndanganConfig();
+  if (!state.undangan.lampiranUndangan) state.undangan.lampiranUndangan = cfg.lampiranUndangan;
+  if (!state.undangan.teleponLayananPengadaan) state.undangan.teleponLayananPengadaan = cfg.teleponLayananPengadaan;
+  state.undangan.tampilkanLampiranJadwalGantt = Boolean(state.undangan.tampilkanLampiranJadwalGantt);
+  if (state.undangan.ukuranKertas !== "F4") state.undangan.ukuranKertas = "A4";
+  if (!state.undangan.fontCetak) state.undangan.fontCetak = cfg.fontCetak;
+  if (!Array.isArray(state.undangan.jadwalPengadaan) || !state.undangan.jadwalPengadaan.length) {
+    state.undangan.jadwalPengadaan = cfg.jadwalPengadaan.map((row) => ({ ...row }));
+  }
+  state.undangan.jadwalPengadaan.forEach((row, idx) => {
+    if (!row.id) row.id = "tahap-" + idx;
+    if (!row.tanggalSelesai) row.tanggalSelesai = row.tanggalMulai || "";
+    row.tampilDiUndangan = row.tampilDiUndangan !== false;
+  });
+  if (state.kontrak && state.kontrak.nomor) {
+    state.kontrak.nomor.undangan = String(state.kontrak.nomor.undangan || cfg.nomorUndangan).trim().replace(/\s*\/\s*/g, "/");
+    state.undangan.nomorUndangan = state.kontrak.nomor.undangan;
+  }
+  if (state.kontrak && state.kontrak.tanggal) {
+    if (!state.kontrak.tanggal.undangan) state.kontrak.tanggal.undangan = cfg.tanggalUndangan;
+    state.undangan.tanggalUndangan = state.kontrak.tanggal.undangan;
+  }
+  if (typeof salinJadwalKeKontrak === "function") salinJadwalKeKontrak(state);
 }
 
 function ensureHpsShape(state) {
@@ -824,6 +873,9 @@ function runGuardrails(state) {
   }
   if (typeof guardHps === "function") {
     guardHps(state).forEach((issue) => issues.push(issue));
+  }
+  if (typeof guardUndangan === "function") {
+    guardUndangan(state).forEach((issue) => issues.push(issue));
   }
   if (typeof guardPenawaran === "function") {
     guardPenawaran(state).forEach((issue) => issues.push(issue));
