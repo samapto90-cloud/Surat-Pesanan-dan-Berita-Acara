@@ -312,6 +312,22 @@ table.data th { color: var(--muted); font-weight: 600; }
   .penawaran-lampiran { break-before: page; page-break-before: always; }
 }
 
+.hps-doc { color: #000; background: #fff; font-size: 10pt; line-height: 1.25; }
+.hps-doc .ka-kop { margin-bottom: 6px; padding-bottom: 4px; }
+.hps-sub { text-align: center; font-style: italic; font-size: 8.5pt; margin: 0 0 6px; }
+.hps-spek { font-style: italic; font-size: 8pt; margin-top: 1px; }
+.hps-table th, .hps-table td { border: 1px solid #000; }
+.hps-catatan { margin-top: 6px; font-size: 8.5pt; }
+.hps-catatan ol { margin: 2px 0 0; padding-left: 18px; }
+.hps-ttd { width: 72mm; margin: 8px 0 0 auto; text-align: center; break-inside: avoid; page-break-inside: avoid; }
+.hps-ttd-space { min-height: 2.3cm; }
+.hps-nama { font-weight: 700; text-decoration: underline; }
+.hps-sumber { break-before: page; page-break-before: always; }
+@media print {
+  .hps-ttd { break-inside: avoid; page-break-inside: avoid; }
+  .hps-sumber { break-before: page; page-break-before: always; }
+}
+
 .toast {
   position: fixed; right: 16px; bottom: 16px; background: var(--navy); color: #fff;
   padding: 10px 14px; border-radius: 12px; z-index: 50; font-size: 13px;

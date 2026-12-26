@@ -107,7 +107,7 @@ function hitungKoreksiAritmatik(data) {
     const hsPen = it.hsPenawaran;
     const hsKoreksi = hsPen == null ? 0 : hsPen;
     const volKoreksi = Number(it.volHps) || 0;
-    const jumlahHps = rupiahInt((Number(it.volHps) || 0) * (Number(it.hsHps) || 0));
+    const jumlahHps = typeof jumlahHargaHps === "function" ? jumlahHargaHps(it.volHps, it.hsHps) : rupiahInt((Number(it.volHps) || 0) * (Number(it.hsHps) || 0));
     const jumlahPenawaranHitung = rupiahInt((Number(it.volPenawaran) || 0) * (hsPen == null ? 0 : hsPen));
     const jumlahPenawaranTampil = it.jumlahPenawaranTertulis == null ? jumlahPenawaranHitung : rupiahInt(it.jumlahPenawaranTertulis);
     const jumlahKoreksi = rupiahInt(volKoreksi * hsKoreksi);
@@ -141,13 +141,24 @@ function hitungKoreksiAritmatik(data) {
     };
   });
   const itemRows = rows.filter((row) => !row.header);
-  const subtotalHps = itemRows.reduce((sum, row) => sum + row.jumlahHps, 0);
+  let subtotalHps = itemRows.reduce((sum, row) => sum + row.jumlahHps, 0);
   const subtotalPenawaran = itemRows.reduce((sum, row) => sum + row.jumlahPenawaranTampil, 0);
   const subtotalKoreksi = itemRows.reduce((sum, row) => sum + row.jumlahKoreksi, 0);
-  const ppnHps = ppnTerpisah ? rupiahInt(subtotalHps * tarif / 100) : 0;
+  let ppnHps = ppnTerpisah ? rupiahInt(subtotalHps * tarif / 100) : 0;
   const ppnPenawaran = ppnTerpisah ? rupiahInt(subtotalPenawaran * tarif / 100) : 0;
   const ppnKoreksi = ppnTerpisah ? rupiahInt(subtotalKoreksi * tarif / 100) : 0;
-  const totalHps = subtotalHps + ppnHps;
+  let totalHps = subtotalHps + ppnHps;
+  if (typeof hitungHps === "function") {
+    const resmi = hitungHps({
+      items: data.items,
+      dokumen: { opsiPajak: data.dokumen.opsiPajak, tarifPpnPersen: data.dokumen.tarifPpnPersen, tanggalHps: "", batasAkhirPemasukanPenawaran: "" },
+      paket: { nilaiPagu: data.paket.nilaiPagu },
+      hariLiburNasional: data.hariLiburNasional
+    });
+    subtotalHps = resmi.subtotalHps;
+    ppnHps = resmi.ppnHps;
+    totalHps = resmi.totalHps;
+  }
   const totalPenawaranHitung = subtotalPenawaran + ppnPenawaran;
   const tertulis = data.paket.totalPenawaranTertulis;
   const totalPenawaranTertulis = tertulis == null ? totalPenawaranHitung : rupiahInt(tertulis);

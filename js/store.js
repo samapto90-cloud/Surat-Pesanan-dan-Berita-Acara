@@ -184,6 +184,21 @@ function defaultSppbjConfig() {
   };
 }
 
+function defaultHpsConfig() {
+  return {
+    modeDokumenHps: "HPS",
+    nomorHps: "",
+    tanggalHps: "2026-05-11",
+    batasAkhirPemasukanPenawaran: "2026-05-13",
+    tampilkanCatatanKerahasiaan: true,
+    tampilkanInfoSisaPagu: true,
+    tampilkanLampiranSumberHps: false,
+    ukuranKertas: "A4",
+    fontCetak: "Times New Roman",
+    sumberReferensiHps: []
+  };
+}
+
 function defaultPenawaranConfig() {
   return {
     lampiranPenawaran: "1 (satu) berkas",
@@ -336,6 +351,7 @@ function getDefaultState() {
     evaluasiBa: defaultEvaluasiConfig(),
     sppbj: defaultSppbjConfig(),
     penawaran: defaultPenawaranConfig(),
+    hps: defaultHpsConfig(),
     hariLiburNasional: defaultHariLibur("2026"),
     pencairan: [defaultTermin(1, 16000000)],
     paketList: []
@@ -405,6 +421,7 @@ function ensureStateShape(state) {
   ensureEvaluasiShape(state);
   ensureSppbjShape(state);
   ensurePenawaranShape(state);
+  ensureHpsShape(state);
   if (!Array.isArray(state.paketList) || !state.paketList.length) {
     state.paketList = [{
       id: state.ui.selectedPaketId || "paket-1",
@@ -459,6 +476,7 @@ function ensureKoreksiShape(state) {
     if (!it.jenisItem) it.jenisItem = "HS";
     if (it.jumlahPenawaranTertulis === undefined || it.jumlahPenawaranTertulis === "") it.jumlahPenawaranTertulis = null;
     if (it.hargaPen === "") it.hargaPen = null;
+    if (it.spesifikasiRingkas == null) it.spesifikasiRingkas = "";
   });
   (state.paketList || []).forEach((paket) => {
     if (!paket.kontrak) return;
@@ -581,6 +599,27 @@ function ensurePenawaranShape(state) {
   if (typeof sinkronPenawaranKeModulLain === "function") sinkronPenawaranKeModulLain(state);
 }
 
+function ensureHpsShape(state) {
+  const cfg = defaultHpsConfig();
+  if (!state.hps || typeof state.hps !== "object") state.hps = defaultHpsConfig();
+  state.hps.modeDokumenHps = state.hps.modeDokumenHps === "BQ" ? "BQ" : "HPS";
+  if (state.hps.nomorHps == null) state.hps.nomorHps = "";
+  if (!state.hps.tanggalHps) state.hps.tanggalHps = cfg.tanggalHps;
+  if (!state.hps.batasAkhirPemasukanPenawaran) state.hps.batasAkhirPemasukanPenawaran = cfg.batasAkhirPemasukanPenawaran;
+  if (state.hps.modeDokumenHps === "BQ") {
+    state.hps.tampilkanCatatanKerahasiaan = false;
+    state.hps.tampilkanInfoSisaPagu = false;
+    state.hps.tampilkanLampiranSumberHps = false;
+  } else {
+    state.hps.tampilkanCatatanKerahasiaan = state.hps.tampilkanCatatanKerahasiaan !== false;
+    state.hps.tampilkanInfoSisaPagu = state.hps.tampilkanInfoSisaPagu !== false;
+    state.hps.tampilkanLampiranSumberHps = Boolean(state.hps.tampilkanLampiranSumberHps);
+  }
+  if (state.hps.ukuranKertas !== "F4") state.hps.ukuranKertas = "A4";
+  if (!state.hps.fontCetak) state.hps.fontCetak = cfg.fontCetak;
+  if (!Array.isArray(state.hps.sumberReferensiHps)) state.hps.sumberReferensiHps = [];
+}
+
 function salinHargaKoreksiKeNegosiasi(state) {
   (state.kontrak.items || []).forEach((it) => {
     if (it.jenisBaris === "header") return;
@@ -661,8 +700,11 @@ function calcTotals(state) {
   });
   const totalKontrak = nego + ongkir;
   const totalPencairan = (state.pencairan || []).reduce((acc, t) => acc + (Number(t.bruto) || 0), 0);
+  const hpsResmi = typeof buildHpsData === "function" && typeof hitungHps === "function"
+    ? hitungHps(buildHpsData(state)).totalHps
+    : hps + ongkir;
   return {
-    hps: hps + ongkir,
+    hps: hpsResmi,
     penawaran: penawaran + ongkir,
     nego,
     ongkir,
@@ -709,8 +751,8 @@ function runGuardrails(state) {
   if (!hasDpaFile(state)) {
     issues.push({ level: "warn", title: "DPA rujukan belum diunggah", detail: "Unggah berkas DPA agar pagu, kegiatan, dan kode rekening dapat dicek terhadap dokumen anggaran." });
   }
-  if (tot.nego > (tot.hps - tot.ongkir) && k.mode === "SPK") {
-    issues.push({ level: "error", title: "Nilai negosiasi melebihi HPS", detail: `${formatRupiah(tot.nego)} > ${formatRupiah(tot.hps - tot.ongkir)}` });
+  if (tot.nego > tot.hps && k.mode === "SPK") {
+    issues.push({ level: "error", title: "Nilai negosiasi melebihi HPS", detail: `${formatRupiah(tot.nego)} > ${formatRupiah(tot.hps)}` });
   }
   if (k.mode === "SPK") {
     const limitMap = { BARANG: 200000000, JASA_LAINNYA: 200000000, KONSTRUKSI: 400000000, JASA_KONSULTANSI: 100000000 };
@@ -779,6 +821,9 @@ function runGuardrails(state) {
     const dataEva = buildEvaluasiData(state);
     const koreksiEva = hitungKoreksiAritmatik(buildKoreksiData(state));
     guardEvaluasi(dataEva, hitungEvaluasi(dataEva, koreksiEva)).forEach((issue) => issues.push(issue));
+  }
+  if (typeof guardHps === "function") {
+    guardHps(state).forEach((issue) => issues.push(issue));
   }
   if (typeof guardPenawaran === "function") {
     guardPenawaran(state).forEach((issue) => issues.push(issue));

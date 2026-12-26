@@ -361,12 +361,14 @@ function renderKontrakPage() {
   const evaOpen = active.id === "eva";
   const sppbjOpen = active.id === "sppbj";
   const penawaranOpen = active.id === "penawaran";
-  const paperClass = koreksiOpen ? koreksiPaperClass(state) : negoOpen ? negoPaperClass(state) : evaOpen ? evaPaperClass(state) : sppbjOpen ? sppbjPaperClass(state) : penawaranOpen ? penawaranPaperClass(state) : "";
+  const hpsOpen = active.id === "hps";
+  const paperClass = koreksiOpen ? koreksiPaperClass(state) : negoOpen ? negoPaperClass(state) : evaOpen ? evaPaperClass(state) : sppbjOpen ? sppbjPaperClass(state) : penawaranOpen ? penawaranPaperClass(state) : hpsOpen ? hpsPaperClass(state) : "";
   if (koreksiOpen) applyKoreksiPrintPage(state);
   if (negoOpen) applyNegosiasiPrintPage(state);
   if (evaOpen) applyEvaluasiPrintPage(state);
   if (sppbjOpen) applySppbjPrintPage(state);
   if (penawaranOpen) applyPenawaranPrintPage(state);
+  if (hpsOpen) applyHpsPrintPage(state);
   const sppbjBlocked = sppbjOpen && sppbjTidakLayak(state);
   return `<div class="toolbar no-print" style="margin-bottom:12px">
       <div><strong>${escapeHtml(state.kontrak.nomor.spk || "Nomor kontrak")}</strong><div class="muted">${escapeHtml(state.kontrak.namaPaket)}</div></div>
@@ -384,6 +386,7 @@ function renderKontrakPage() {
       ${evaOpen ? renderEvaluasiToolbar(state) + renderEvaluasiGuardPanel(state) : ""}
       ${sppbjOpen ? renderSppbjToolbar(state) + renderSppbjGuardPanel(state) : ""}
       ${penawaranOpen ? renderPenawaranToolbar(state) + renderPenawaranGuardPanel(state) : ""}
+      ${hpsOpen ? renderHpsToolbar(state) + renderHpsGuardPanel(state) : ""}
       <div class="paper-wrap"><div class="paper ${paperClass}">${renderKontrakDoc(state, active.id)}</div></div>
     </div>
   </div>`;
@@ -570,7 +573,7 @@ document.addEventListener("click", (e) => {
   if (e.target.dataset.doc2) { state.ui.selectedDoc2 = e.target.dataset.doc2; navigate("pencairan"); }
   if (e.target.dataset.termin) { state.ui.selectedTerminIdx = Number(e.target.dataset.termin); navigate("pencairan"); }
   if (e.target.id === "add-item") {
-    state.kontrak.items.push({ id: "it-" + Date.now(), kode: hurufItem(state.kontrak.items.length), jenisBaris: "item", jenisItem: "HS", uraian: "Item baru", spek: "", satuan: "Unit", volHps: 1, hargaHps: 0, volPen: 1, hargaPen: 0, jumlahPenawaranTertulis: null, volNego: 1, hargaNego: 0, hsNegosiasi: 0, ongkir: 0, hasil: "Baik/Cukup/Sesuai" });
+    state.kontrak.items.push({ id: "it-" + Date.now(), kode: hurufItem(state.kontrak.items.length), jenisBaris: "item", jenisItem: "HS", uraian: "Item baru", spek: "", spesifikasiRingkas: "", satuan: "Unit", volHps: 1, hargaHps: 0, volPen: 1, hargaPen: 0, jumlahPenawaranTertulis: null, volNego: 1, hargaNego: 0, hsNegosiasi: 0, ongkir: 0, hasil: "Baik/Cukup/Sesuai" });
     navigate("input");
   }
   if (e.target.dataset.delItem) {
@@ -638,6 +641,31 @@ document.addEventListener("click", (e) => {
   if (e.target.id === "confirm-cancel") { document.getElementById("confirm").hidden = true; confirmCb = null; }
   if (e.target.id === "confirm-ok") { document.getElementById("confirm").hidden = true; if (confirmCb) confirmCb(); confirmCb = null; }
   if (e.target.id === "btn-dpa-open" && dpaUrl) window.open(dpaUrl, "_blank", "noopener");
+  if (e.target.dataset.hpsMode) {
+    if (session && !canEditPage(auth, session, state.ui.page)) return;
+    const mode = e.target.dataset.hpsMode === "BQ" ? "BQ" : "HPS";
+    state.hps.modeDokumenHps = mode;
+    state.hps.tampilkanCatatanKerahasiaan = mode === "HPS";
+    state.hps.tampilkanInfoSisaPagu = mode === "HPS";
+    if (mode === "BQ") state.hps.tampilkanLampiranSumberHps = false;
+    persist();
+    navigate("kontrak");
+    return;
+  }
+  if (e.target.id === "btn-hps-sumber") {
+    if (session && !canEditPage(auth, session, state.ui.page)) return;
+    state.hps.sumberReferensiHps.push({ id: "src-" + Date.now(), jenisSumber: "SURVEI_PASAR", namaSumber: "", tanggalSurvei: "", kontakAtauTautan: "", catatan: "" });
+    persist();
+    navigate("kontrak");
+    return;
+  }
+  if (e.target.dataset.hpsHapusSumber !== undefined) {
+    if (session && !canEditPage(auth, session, state.ui.page)) return;
+    state.hps.sumberReferensiHps.splice(Number(e.target.dataset.hpsHapusSumber), 1);
+    persist();
+    navigate("kontrak");
+    return;
+  }
   if (e.target.dataset.kopPreset) {
     if (session && !canEditPage(auth, session, state.ui.page)) return;
     state.penawaran.kopPenyediaConfig.tinggiRuangKopMm = Number(e.target.dataset.kopPreset) || 40;
