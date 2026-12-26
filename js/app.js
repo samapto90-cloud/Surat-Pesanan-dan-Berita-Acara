@@ -26,6 +26,7 @@ function field(path, label, value, type = "text") {
 }
 
 function navigate(page) {
+  if (!titles[page]) page = "dashboard";
   state.ui.page = page;
   persist();
   document.querySelectorAll("[data-nav]").forEach((btn) => btn.classList.toggle("active", btn.dataset.nav === page));
