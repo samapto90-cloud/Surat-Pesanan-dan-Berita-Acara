@@ -1,0 +1,351 @@
+let state = loadState();
+let confirmCb = null;
+
+const titles = {
+  dashboard: ["Dashboard", "Ringkasan paket, kontrak, dan pencairan"],
+  master: ["Master Data", "OPD, pejabat, penyedia, dan anggaran"],
+  input: ["Input Paket", "Satu sumber data untuk Surat Pesanan dan BA"],
+  kontrak: ["Dokumen Kontrak", "Pratinjau cetak Surat Pesanan atau SPK"],
+  pencairan: ["BA Pencairan", "Berita acara multi-termin"]
+};
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.hidden = false;
+  el.textContent = msg;
+  setTimeout(() => { el.hidden = true; }, 2400);
+}
+
+function persist() { saveState(state); }
+
+function field(path, label, value, type = "text") {
+  return `<div class="field"><label>${label}</label><input data-path="${path}" type="${type}" value="${escapeHtml(value)}" /></div>`;
+}
+
+function navigate(page) {
+  state.ui.page = page;
+  persist();
+  document.querySelectorAll("[data-nav]").forEach((btn) => btn.classList.toggle("active", btn.dataset.nav === page));
+  document.getElementById("page-title").textContent = titles[page][0];
+  document.getElementById("page-sub").textContent = titles[page][1];
+  document.getElementById("mode-badge").textContent = state.kontrak.mode;
+  document.getElementById("pkg-title").textContent = state.kontrak.namaPaket || "Paket belum diisi";
+  document.getElementById("ta-label").textContent = state.opd.tahunAnggaran;
+  const issues = runGuardrails(state);
+  const err = issues.filter((i) => i.level === "error").length;
+  document.getElementById("guard-count").textContent = err || issues.length || "OK";
+  const view = document.getElementById("view");
+  if (page === "dashboard") view.innerHTML = renderDashboard();
+  if (page === "master") view.innerHTML = renderMaster();
+  if (page === "input") view.innerHTML = renderInput();
+  if (page === "kontrak") view.innerHTML = renderKontrakPage();
+  if (page === "pencairan") view.innerHTML = renderPencairanPage();
+}
+
+function renderDashboard() {
+  const tot = calcTotals(state);
+  const issues = runGuardrails(state);
+  const pct = tot.totalKontrak ? Math.min(100, Math.round((tot.totalPencairan / tot.totalKontrak) * 100)) : 0;
+  return `<div class="grid">
+    <div class="hero">
+      <div>
+        <div class="muted" style="color:#d4a63e">${escapeHtml(state.opd.pemda)} · ${escapeHtml(state.opd.namaOpd)}</div>
+        <h2>${escapeHtml(state.kontrak.namaPaket)}</h2>
+        <p>Mode ${escapeHtml(state.kontrak.mode)} · RUP ${escapeHtml(state.anggaran.kodeRup)} · TA ${escapeHtml(state.opd.tahunAnggaran)}</p>
+      </div>
+      <div class="row-actions">
+        <button class="btn" data-nav="kontrak">Dokumen kontrak</button>
+        <button class="btn" data-nav="pencairan">BA pencairan</button>
+      </div>
+    </div>
+    <div class="grid grid-4">
+      <div class="card"><div class="muted">Pagu DPA</div><div class="kpi">${formatRupiah(state.anggaran.pagu)}</div></div>
+      <div class="card"><div class="muted">Nilai kontrak</div><div class="kpi">${formatRupiah(tot.totalKontrak)}</div></div>
+      <div class="card"><div class="muted">Realisasi pencairan</div><div class="kpi">${formatRupiah(tot.totalPencairan)}</div><div class="muted">${pct}% · ${state.pencairan.length} termin</div></div>
+      <div class="card"><div class="muted">Sisa kontrak</div><div class="kpi">${formatRupiah(tot.sisaKontrak)}</div><div class="muted">${issues.length ? issues.length + " catatan konsistensi" : "Siap cetak"}</div></div>
+    </div>
+    <div class="card">
+      <h3>Item pekerjaan</h3>
+      <table class="data"><thead><tr><th>Uraian</th><th>Vol</th><th class="right">HPS</th><th class="right">Negosiasi + ongkir</th></tr></thead>
+      <tbody>${state.kontrak.items.map((it) => `<tr><td>${escapeHtml(it.uraian)}</td><td>${it.volNego} ${escapeHtml(it.satuan)}</td><td class="right">${formatRupiah(lineTotal(it, "volHps", "hargaHps"))}</td><td class="right">${formatRupiah(lineTotal(it, "volNego", "hargaNego"))}</td></tr>`).join("")}</tbody></table>
+    </div>
+  </div>`;
+}
+
+function renderMaster() {
+  const pejabat = Object.entries(state.pejabat).map(([key, p]) => `<div class="card">
+    <h3>${escapeHtml(p.jabatan)}</h3>
+    ${field("pejabat." + key + ".jabatan", "Jabatan", p.jabatan)}
+    ${field("pejabat." + key + ".nama", "Nama", p.nama)}
+    ${field("pejabat." + key + ".nip", "NIP", p.nip)}
+  </div>`).join("");
+  return `<div class="grid">
+    <div class="card"><h3>Identitas OPD</h3><div class="grid grid-3">
+      ${field("opd.pemda", "Pemerintah daerah", state.opd.pemda)}
+      ${field("opd.namaOpd", "Nama OPD", state.opd.namaOpd)}
+      ${field("opd.tahunAnggaran", "Tahun anggaran", state.opd.tahunAnggaran)}
+      ${field("opd.alamat", "Alamat", state.opd.alamat)}
+      ${field("opd.kodePos", "Kode pos", state.opd.kodePos)}
+      ${field("opd.telepon", "Telepon", state.opd.telepon)}
+      ${field("opd.website", "Website", state.opd.website)}
+      ${field("opd.email", "Email", state.opd.email)}
+    </div></div>
+    <div class="grid grid-2">${pejabat}</div>
+    <div class="grid grid-2">
+      <div class="card"><h3>Penyedia</h3>
+        ${field("rekanan.nama", "Nama perusahaan", state.rekanan.nama)}
+        ${field("rekanan.direktur", "Direktur", state.rekanan.direktur)}
+        ${field("rekanan.jabatan", "Jabatan", state.rekanan.jabatan)}
+        ${field("rekanan.alamat", "Alamat", state.rekanan.alamat)}
+        ${field("rekanan.npwp", "NPWP", state.rekanan.npwp)}
+        ${field("rekanan.bank", "Bank", state.rekanan.bank)}
+        ${field("rekanan.noRek", "Nomor rekening", state.rekanan.noRek)}
+      </div>
+      <div class="card"><h3>Anggaran / DPA</h3>
+        ${field("anggaran.sumberDana", "Sumber dana", state.anggaran.sumberDana)}
+        ${field("anggaran.kegiatan", "Kegiatan", state.anggaran.kegiatan)}
+        ${field("anggaran.subKegiatan", "Sub kegiatan", state.anggaran.subKegiatan)}
+        ${field("anggaran.kodeRekening", "Kode rekening", state.anggaran.kodeRekening)}
+        ${field("anggaran.pagu", "Pagu DPA", state.anggaran.pagu, "number")}
+        ${field("anggaran.kodeRup", "Kode RUP", state.anggaran.kodeRup)}
+        ${field("anggaran.noSk", "Nomor SK", state.anggaran.noSk)}
+        ${field("anggaran.tglSk", "Tanggal SK", state.anggaran.tglSk, "date")}
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderInput() {
+  const k = state.kontrak;
+  const tab = state.ui.inputTab;
+  const tabs = [
+    ["umum", "Mode & paket"],
+    ["nomor", "Nomor & tanggal"],
+    ["items", "Item pekerjaan"]
+  ];
+  if (k.mode === "SPK") tabs.push(["jadwal", "Jadwal & evaluasi"]);
+  let body = "";
+  if (tab === "umum") {
+    body = `<div class="grid grid-2">
+      <button class="btn ${k.mode === "SP" ? "btn-primary" : ""}" data-mode="SP">SP — Surat Pesanan</button>
+      <button class="btn ${k.mode === "SPK" ? "btn-primary" : ""}" data-mode="SPK">SPK — Pengadaan Langsung</button>
+    </div>
+    <div class="grid grid-2" style="margin-top:12px">
+      <div class="field"><label>Jenis pengadaan</label>
+        <select data-path="kontrak.jenisPengadaan">
+          ${["BARANG","JASA_LAINNYA","KONSTRUKSI","JASA_KONSULTANSI"].map((v) => `<option ${k.jenisPengadaan === v ? "selected" : ""}>${v}</option>`).join("")}
+        </select>
+      </div>
+      <div class="field"><label>Jenis belanja</label>
+        <select data-path="kontrak.jenisBelanja">
+          <option value="BARANG_JASA" ${k.jenisBelanja === "BARANG_JASA" ? "selected" : ""}>Barang / Jasa</option>
+          <option value="MODAL" ${k.jenisBelanja === "MODAL" ? "selected" : ""}>Modal</option>
+        </select>
+      </div>
+      ${field("kontrak.namaPaket", "Nama paket", k.namaPaket)}
+      ${field("kontrak.lokasi", "Lokasi", k.lokasi)}
+      ${field("kontrak.tkdnPersen", "TKDN (%)", k.tkdnPersen, "number")}
+      ${field("kontrak.syaratKhususSp", "Syarat khusus SP", k.syaratKhususSp)}
+    </div>
+    <label><input type="checkbox" data-path="kontrak.ftzBatamNote" ${k.ftzBatamNote ? "checked" : ""}/> Sertakan klausul FTZ Batam</label>`;
+  }
+  if (tab === "nomor") {
+    const pairs = k.mode === "SPK"
+      ? [["undangan","Undangan"],["penawaran","Penawaran"],["koreksi","Koreksi"],["negosiasi","Negosiasi"],["sppbj","SPPBJ"],["spk", k.mode],["spmk","SPMK"],["tkdn","TKDN"]]
+      : [["sppbj","SPPBJ"],["spk","SP"],["spmk","SPMK"],["tkdn","TKDN"]];
+    body = pairs.map(([key, label]) => `<div class="grid grid-2">${field("kontrak.nomor." + key, "Nomor " + label, k.nomor[key])}${field("kontrak.tanggal." + key, "Tanggal " + label, k.tanggal[key], "date")}</div>`).join("")
+      + `<div class="grid grid-2">${field("kontrak.tanggal.mulai", "Mulai pelaksanaan", k.tanggal.mulai, "date")}${field("kontrak.tanggal.selesai", "Selesai pelaksanaan", k.tanggal.selesai, "date")}</div>`;
+  }
+  if (tab === "items") {
+    body = `<div class="row-actions" style="margin-bottom:10px"><button class="btn btn-primary" id="add-item">Tambah item</button></div>` +
+      k.items.map((it, idx) => `<div class="item-card">
+        <div class="row-actions" style="justify-content:space-between"><strong>Item ${idx + 1}</strong><button class="btn btn-small" data-del-item="${idx}">Hapus</button></div>
+        <div class="grid grid-2">
+          <div class="field"><label>Uraian</label><input data-item="${idx}" data-field="uraian" value="${escapeHtml(it.uraian)}" /></div>
+          <div class="field"><label>Satuan</label><input data-item="${idx}" data-field="satuan" value="${escapeHtml(it.satuan)}" /></div>
+        </div>
+        <div class="field"><label>Spesifikasi</label><textarea data-item="${idx}" data-field="spek">${escapeHtml(it.spek)}</textarea></div>
+        <div class="grid grid-4">
+          <div class="field"><label>Vol HPS</label><input type="number" data-item="${idx}" data-field="volHps" value="${it.volHps}" /></div>
+          <div class="field"><label>Harga HPS</label><input type="number" data-item="${idx}" data-field="hargaHps" value="${it.hargaHps}" /></div>
+          <div class="field"><label>Vol nego</label><input type="number" data-item="${idx}" data-field="volNego" value="${it.volNego}" /></div>
+          <div class="field"><label>Harga nego</label><input type="number" data-item="${idx}" data-field="hargaNego" value="${it.hargaNego}" /></div>
+          <div class="field"><label>Vol penawaran</label><input type="number" data-item="${idx}" data-field="volPen" value="${it.volPen}" /></div>
+          <div class="field"><label>Harga penawaran</label><input type="number" data-item="${idx}" data-field="hargaPen" value="${it.hargaPen}" /></div>
+          <div class="field"><label>Ongkir</label><input type="number" data-item="${idx}" data-field="ongkir" value="${it.ongkir}" /></div>
+          <div class="field"><label>Hasil pemeriksaan</label>
+            <select data-item="${idx}" data-field="hasil">
+              ${["Baik/Cukup/Sesuai","Perlu Perbaikan","Tidak Sesuai"].map((v) => `<option ${it.hasil === v ? "selected" : ""}>${v}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+      </div>`).join("");
+  }
+  if (tab === "jadwal") {
+    body = k.jadwal.map((j, idx) => `<div class="grid grid-4 item-card">
+      <div>${escapeHtml(j.tahap)}</div>
+      <input type="date" data-jadwal="${idx}" data-field="mulai" value="${j.mulai}" />
+      <input type="date" data-jadwal="${idx}" data-field="selesai" value="${j.selesai}" />
+      <input data-jadwal="${idx}" data-field="jam" value="${escapeHtml(j.jam)}" />
+    </div>`).join("") + ["adm","teknis","kualifikasi"].map((key) => `<div class="card"><h3>Evaluasi ${key}</h3>${k.evaluasi[key].map((row, idx) => `<div class="grid grid-3">
+      <div>${escapeHtml(row.label)}</div>
+      <select data-eval="${key}" data-idx="${idx}" data-field="status"><option ${row.status === "MS" ? "selected" : ""}>MS</option><option ${row.status === "TMS" ? "selected" : ""}>TMS</option></select>
+      <input data-eval="${key}" data-idx="${idx}" data-field="ket" value="${escapeHtml(row.ket)}" />
+    </div>`).join("")}</div>`).join("");
+  }
+  return `<div class="tabs">${tabs.map(([id, label]) => `<button class="btn ${tab === id ? "active" : ""}" data-tab="${id}">${label}</button>`).join("")}</div><div class="card">${body}</div>`;
+}
+
+function renderKontrakPage() {
+  const docs = kontrakDocs(state);
+  if (!docs.find((d) => d.id === state.ui.selectedDoc1)) state.ui.selectedDoc1 = docs[0].id;
+  const active = docs.find((d) => d.id === state.ui.selectedDoc1);
+  return `<div class="doc-layout">
+    <div class="card doc-list">${docs.map((d) => `<button class="${d.id === active.id ? "active" : ""}" data-doc1="${d.id}">${escapeHtml(d.title)}</button>`).join("")}</div>
+    <div>
+      <div class="toolbar no-print"><strong>${escapeHtml(active.title)}</strong><button class="btn btn-primary" onclick="window.print()">Cetak dokumen ini</button></div>
+      <div class="paper-wrap"><div class="paper">${renderKontrakDoc(state, active.id)}</div></div>
+    </div>
+  </div>`;
+}
+
+function renderPencairanPage() {
+  const docs = pencairanDocs();
+  const idx = Math.min(state.ui.selectedTerminIdx, state.pencairan.length - 1);
+  state.ui.selectedTerminIdx = Math.max(0, idx);
+  const term = state.pencairan[state.ui.selectedTerminIdx];
+  const active = docs.find((d) => d.id === state.ui.selectedDoc2) || docs[0];
+  const tax = calcTax(term);
+  const termFields = [
+    ["label","Label","text"],["bruto","Nilai bruto","number"],["noPpbj","No. PPBJ","text"],["tglPpbj","Tgl PPBJ","date"],
+    ["noBapp","No. BAPP","text"],["tglBapp","Tgl BAPP","date"],["noBast","No. BAST","text"],["tglBast","Tgl BAST","date"],
+    ["noBaPeny","No. BA Penyerahan","text"],["tglBaPeny","Tgl BA Penyerahan","date"],["noBaPemAdm","No. BA Adm","text"],["tglBaPemAdm","Tgl BA Adm","date"],
+    ["noBaPemb","No. BA Pembayaran","text"],["tglBaPemb","Tgl BA Pembayaran","date"],["noBpk","No. BPK","text"],["tglBpk","Tgl BPK","date"]
+  ];
+  return `<div class="card no-print" style="margin-bottom:16px">
+    <div class="row-actions">${state.pencairan.map((tr, i) => `<button class="btn ${i === state.ui.selectedTerminIdx ? "btn-primary" : ""}" data-termin="${i}">${escapeHtml(tr.label)}</button>`).join("")}
+      <button class="btn" id="add-termin">Tambah termin</button>
+      <button class="btn" id="del-termin">Hapus termin</button>
+    </div>
+    <p class="muted">Nilai bersih: ${formatRupiah(tax.bersih)}</p>
+    <div class="grid grid-4">${termFields.map(([key, label, type]) => `<div class="field"><label>${label}</label><input data-term="${key}" type="${type}" value="${escapeHtml(term[key])}" /></div>`).join("")}
+      <div class="field"><label>PPN</label><select data-term="ppnMode"><option value="FTZ_0" ${term.ppnMode === "FTZ_0" ? "selected" : ""}>FTZ 0%</option><option value="PPN_11" ${term.ppnMode === "PPN_11" ? "selected" : ""}>PPN 11%</option><option value="PPN_12" ${term.ppnMode === "PPN_12" ? "selected" : ""}>PPN 12%</option></select></div>
+      <div class="field"><label>PPh</label><select data-term="pphMode"><option value="PPH23" ${term.pphMode === "PPH23" ? "selected" : ""}>PPh 23</option><option value="UMKM_05" ${term.pphMode === "UMKM_05" ? "selected" : ""}>UMKM 0,5%</option><option value="PPH22" ${term.pphMode === "PPH22" ? "selected" : ""}>PPh 22</option><option value="PPH21" ${term.pphMode === "PPH21" ? "selected" : ""}>PPh 21</option><option value="NONE" ${term.pphMode === "NONE" ? "selected" : ""}>Tanpa PPh</option></select></div>
+      <div class="field"><label>Status SIPD</label><select data-term="sipdStatus"><option value="BELUM_INPUT" ${term.sipdStatus === "BELUM_INPUT" ? "selected" : ""}>Belum diinput</option><option value="SUDAH_INPUT" ${term.sipdStatus === "SUDAH_INPUT" ? "selected" : ""}>Sudah diinput</option></select></div>
+    </div>
+    <h3>Checklist administratif</h3>
+    ${term.checklistAdm.map((c, i) => `<div class="grid grid-3">
+      <div>${escapeHtml(c.label)}</div>
+      <select data-check="${i}" data-field="status"><option value="OK" ${c.status === "OK" ? "selected" : ""}>Lengkap</option><option value="NOK" ${c.status === "NOK" ? "selected" : ""}>Tidak lengkap</option><option value="NA" ${c.status === "NA" ? "selected" : ""}>Tidak perlu</option></select>
+      <input data-check="${i}" data-field="ket" value="${escapeHtml(c.ket)}" />
+    </div>`).join("")}
+  </div>
+  <div class="doc-layout">
+    <div class="card doc-list">${docs.map((d) => `<button class="${d.id === active.id ? "active" : ""}" data-doc2="${d.id}">${escapeHtml(d.title)}</button>`).join("")}</div>
+    <div>
+      <div class="toolbar no-print"><strong>${escapeHtml(active.title)}</strong><button class="btn btn-primary" onclick="window.print()">Cetak dokumen ini</button></div>
+      <div class="paper-wrap"><div class="paper">${renderPencairanDoc(state, active.id, term)}</div></div>
+    </div>
+  </div>`;
+}
+
+function renderGuard() {
+  const issues = runGuardrails(state);
+  const body = document.getElementById("guard-body");
+  body.innerHTML = issues.length
+    ? issues.map((it) => `<div class="issue ${it.level}"><strong>${escapeHtml(it.title)}</strong><div>${escapeHtml(it.detail)}</div></div>`).join("")
+    : `<div class="issue ok"><strong>Semua validasi lolos</strong></div>`;
+}
+
+document.addEventListener("click", (e) => {
+  const nav = e.target.closest("[data-nav]");
+  if (nav) navigate(nav.dataset.nav);
+  if (e.target.dataset.tab) { state.ui.inputTab = e.target.dataset.tab; navigate("input"); }
+  if (e.target.dataset.mode) {
+    state.kontrak.mode = e.target.dataset.mode;
+    if (state.kontrak.mode === "SP") state.kontrak.nomor.spk = state.kontrak.nomor.spk.replace("/SPK/", "/SP/");
+    navigate("input");
+  }
+  if (e.target.dataset.doc1) { state.ui.selectedDoc1 = e.target.dataset.doc1; navigate("kontrak"); }
+  if (e.target.dataset.doc2) { state.ui.selectedDoc2 = e.target.dataset.doc2; navigate("pencairan"); }
+  if (e.target.dataset.termin) { state.ui.selectedTerminIdx = Number(e.target.dataset.termin); navigate("pencairan"); }
+  if (e.target.id === "add-item") {
+    state.kontrak.items.push({ id: "it-" + Date.now(), uraian: "Item baru", spek: "", satuan: "Unit", volHps: 1, hargaHps: 0, volPen: 1, hargaPen: 0, volNego: 1, hargaNego: 0, ongkir: 0, hasil: "Baik/Cukup/Sesuai" });
+    navigate("input");
+  }
+  if (e.target.dataset.delItem) {
+    if (state.kontrak.items.length <= 1) return toast("Minimal satu item.");
+    state.kontrak.items.splice(Number(e.target.dataset.delItem), 1);
+    navigate("input");
+  }
+  if (e.target.id === "add-termin") {
+    const n = state.pencairan.length + 1;
+    const tot = calcTotals(state);
+    const term = defaultTermin(n, Math.max(0, tot.sisaKontrak));
+    term.noPpbj = `00${n}/PPBJ/DISDIK/X/2026`;
+    term.noBapp = `00${n}/BAPP/DISDIK/X/2026`;
+    term.noBast = `00${n}/BAST/DISDIK/X/2026`;
+    term.noBaPeny = `00${n}/BA.PENY/DISDIK/X/2026`;
+    term.noBaPemAdm = `00${n}/PPAD/DISDIK/X/2026`;
+    term.noBaPemb = `00${n}/BAPEMB/DISDIK/X/2026`;
+    term.noBpk = `BPK/2026/X/00${n}`;
+    state.pencairan.push(term);
+    state.ui.selectedTerminIdx = state.pencairan.length - 1;
+    navigate("pencairan");
+  }
+  if (e.target.id === "del-termin") {
+    if (state.pencairan.length <= 1) return toast("Minimal satu termin.");
+    state.pencairan.splice(state.ui.selectedTerminIdx, 1);
+    state.ui.selectedTerminIdx = 0;
+    navigate("pencairan");
+  }
+  if (e.target.id === "btn-save") { persist(); toast("Perubahan disimpan di peramban."); }
+  if (e.target.closest("#btn-guard")) { renderGuard(); document.getElementById("guard").hidden = false; }
+  if (e.target.closest("[data-close-guard]")) document.getElementById("guard").hidden = true;
+  if (e.target.id === "btn-reset") {
+    document.getElementById("confirm").hidden = false;
+    document.getElementById("confirm-title").textContent = "Reset data contoh?";
+    document.getElementById("confirm-desc").textContent = "Semua perubahan lokal akan dikembalikan ke data contoh.";
+    confirmCb = () => { localStorage.removeItem(STORAGE_KEY); state = getDefaultState(); persist(); navigate("dashboard"); toast("Data contoh dipulihkan."); };
+  }
+  if (e.target.id === "confirm-cancel") { document.getElementById("confirm").hidden = true; confirmCb = null; }
+  if (e.target.id === "confirm-ok") { document.getElementById("confirm").hidden = true; if (confirmCb) confirmCb(); confirmCb = null; }
+});
+
+document.addEventListener("change", (e) => {
+  const t = e.target;
+  if (t.dataset.path) {
+    let val = t.type === "checkbox" ? t.checked : t.value;
+    if (t.type === "number") val = Number(t.value);
+    setByPath(state, t.dataset.path, val);
+    persist();
+    setTimeout(() => navigate(state.ui.page), 0);
+  }
+  if (t.dataset.item) {
+    const item = state.kontrak.items[Number(t.dataset.item)];
+    item[t.dataset.field] = t.type === "number" ? Number(t.value) : t.value;
+    persist();
+    setTimeout(() => navigate("input"), 0);
+  }
+  if (t.dataset.jadwal) {
+    state.kontrak.jadwal[Number(t.dataset.jadwal)][t.dataset.field] = t.value;
+    persist();
+  }
+  if (t.dataset.eval) {
+    state.kontrak.evaluasi[t.dataset.eval][Number(t.dataset.idx)][t.dataset.field] = t.value;
+    persist();
+  }
+  if (t.dataset.term) {
+    const term = state.pencairan[state.ui.selectedTerminIdx];
+    term[t.dataset.term] = t.type === "number" ? Number(t.value) : t.value;
+    persist();
+    setTimeout(() => navigate("pencairan"), 0);
+  }
+  if (t.dataset.check) {
+    state.pencairan[state.ui.selectedTerminIdx].checklistAdm[Number(t.dataset.check)][t.dataset.field] = t.value;
+    persist();
+    setTimeout(() => navigate("pencairan"), 0);
+  }
+});
+
+navigate(state.ui.page || "dashboard");
