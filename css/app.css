@@ -380,6 +380,22 @@ table.data th { color: var(--muted); font-weight: 600; }
   .spmk-ttd { break-inside: avoid; page-break-inside: avoid; }
 }
 
+.pdn-doc { color: #000; background: #fff; font-size: 10pt; line-height: 1.25; }
+.pdn-doc .ka-kop { margin-bottom: 6px; padding-bottom: 4px; }
+.pdn-doc .ka-title { margin: 6px 0 1px; }
+.pdn-doc .ka-nomor { margin: 0 0 8px; }
+.pdn-p { margin: 5px 0; text-align: justify; }
+.pdn-id { margin: 2px 0 6px; }
+.pdn-row { display: grid; grid-template-columns: 28mm 4mm minmax(0, 1fr); column-gap: 2px; margin: 1px 0; }
+.pdn-paket { font-size: 9pt; }
+.pdn-paket td:first-child { width: 48mm; font-weight: 700; }
+.pdn-ttd { width: 78mm; margin: 8px 0 0 auto; text-align: center; break-inside: avoid; page-break-inside: avoid; }
+.pdn-space { min-height: 2cm; }
+.pdn-nama { font-weight: 700; text-decoration: underline; }
+@media print {
+  .pdn-ttd { break-inside: avoid; page-break-inside: avoid; }
+}
+
 .toast {
   position: fixed; right: 16px; bottom: 16px; background: var(--navy); color: #fff;
   padding: 10px 14px; border-radius: 12px; z-index: 50; font-size: 13px;
