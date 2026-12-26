@@ -10,7 +10,7 @@ const titles = {
   dpa: ["Rujukan DPA", "Unggah dokumen anggaran untuk dicek saat menyusun SP dan BA"],
   master: ["Master Data", "OPD, pejabat, penyedia, dan anggaran"],
   input: ["Input Paket", "Satu sumber data untuk Surat Pesanan dan BA"],
-  kontrak: ["Dokumen Kontrak", "Pratinjau cetak Surat Pesanan atau SPK"],
+  kontrak: ["Dokumen Kontrak", "Pilih nomor kontrak, lalu buka HPS dan berita acara"],
   pencairan: ["BA Pencairan", "Berita acara multi-termin"],
   jejak: ["Jejak aktivitas", "Catatan siapa mengerjakan apa pada tahun anggaran ini"],
   pengguna: ["Pengguna & peran", "Kelola akun, peran, dan tahun anggaran"]
@@ -73,7 +73,12 @@ function navigate(page) {
   if (page === "dpa") view.innerHTML = renderDpaPage();
   if (page === "master") view.innerHTML = renderMaster();
   if (page === "input") view.innerHTML = renderInput();
-  if (page === "kontrak") view.innerHTML = renderKontrakPage();
+  if (page === "kontrak") {
+    view.innerHTML = renderKontrakPage();
+    document.getElementById("page-sub").textContent = state.ui.kontrakPicked
+      ? "HPS dan berita acara untuk " + (state.kontrak.nomor.spk || "kontrak terpilih")
+      : "Pilih nomor dokumen kontrak terlebih dahulu";
+  }
   if (page === "pencairan") view.innerHTML = renderPencairanPage();
   if (page === "jejak") view.innerHTML = renderActivityPage();
   if (page === "pengguna") view.innerHTML = renderUsersPage();
@@ -294,14 +299,39 @@ function renderInput() {
       <input data-eval="${key}" data-idx="${idx}" data-field="ket" value="${escapeHtml(row.ket)}" />
     </div>`).join("")}</div>`).join("");
   }
-  return `<div class="tabs">${tabs.map(([id, label]) => `<button class="btn ${tab === id ? "active" : ""}" data-tab="${id}">${label}</button>`).join("")}</div><div class="card">${body}</div>`;
+  const paketPick = `<div class="card" style="margin-bottom:14px"><div class="field"><label>Nomor kontrak yang sedang diisi</label><select id="input-paket">${state.paketList.map((p) => `<option value="${escapeHtml(p.id)}" ${p.id === state.ui.selectedPaketId ? "selected" : ""}>${escapeHtml(paketLabel(p))} · ${escapeHtml(p.kontrak.namaPaket)}</option>`).join("")}</select></div></div>`;
+  return `${paketPick}<div class="tabs">${tabs.map(([id, label]) => `<button class="btn ${tab === id ? "active" : ""}" data-tab="${id}">${label}</button>`).join("")}</div><div class="card">${body}</div>`;
+}
+
+function renderKontrakPicker() {
+  const canEdit = canEditPage(auth, session, "kontrak") || canEditPage(auth, session, "input");
+  return `<div class="card">
+    <h3>Pilih nomor dokumen kontrak</h3>
+    <p class="muted">HPS dan berita acara baru muncul setelah nomor kontrak dipilih.</p>
+    <div class="contract-pick">
+      ${state.paketList.map((paket) => `<button type="button" class="contract-card" data-pick-paket="${escapeHtml(paket.id)}">
+        <strong>${escapeHtml(paketLabel(paket))}</strong>
+        <span>${escapeHtml(paket.kontrak.namaPaket || "Paket belum diisi")}</span>
+        <small>${escapeHtml(paket.kontrak.mode)} · ${formatTanggalIndo(paket.kontrak.tanggal.spk)}</small>
+      </button>`).join("")}
+    </div>
+    ${canEdit ? `<div class="row-actions" style="margin-top:14px"><button type="button" class="btn btn-primary" id="btn-add-paket">Tambah nomor kontrak</button></div>` : ""}
+  </div>`;
 }
 
 function renderKontrakPage() {
+  if (!state.ui.kontrakPicked) return renderKontrakPicker();
   const docs = kontrakDocs(state);
   if (!docs.find((d) => d.id === state.ui.selectedDoc1)) state.ui.selectedDoc1 = docs[0].id;
   const active = docs.find((d) => d.id === state.ui.selectedDoc1);
-  return `<div class="doc-layout">
+  return `<div class="toolbar no-print" style="margin-bottom:12px">
+      <div><strong>${escapeHtml(state.kontrak.nomor.spk || "Nomor kontrak")}</strong><div class="muted">${escapeHtml(state.kontrak.namaPaket)}</div></div>
+      <div class="row-actions">
+        <button type="button" class="btn" id="btn-change-paket">Ganti nomor kontrak</button>
+        ${state.paketList.length > 1 && (canEditPage(auth, session, "kontrak") || canEditPage(auth, session, "input")) ? `<button type="button" class="btn btn-danger" id="btn-del-paket">Hapus kontrak ini</button>` : ""}
+      </div>
+    </div>
+    <div class="doc-layout">
     <div class="card doc-list">${docs.map((d) => `<button class="${d.id === active.id ? "active" : ""}" data-doc1="${d.id}">${escapeHtml(d.title)}</button>`).join("")}</div>
     <div>
       <div class="toolbar no-print"><strong>${escapeHtml(active.title)}</strong><button class="btn btn-primary" onclick="window.print()">Cetak dokumen ini</button></div>
@@ -426,7 +456,10 @@ function renderGuard() {
 
 document.addEventListener("click", (e) => {
   const nav = e.target.closest("[data-nav]");
-  if (nav) navigate(nav.dataset.nav);
+  if (nav) {
+    if (nav.dataset.nav === "kontrak") state.ui.kontrakPicked = false;
+    navigate(nav.dataset.nav);
+  }
   if (e.target.dataset.tab) { state.ui.inputTab = e.target.dataset.tab; navigate("input"); }
   if (e.target.dataset.mode) {
     state.kontrak.mode = e.target.dataset.mode;
@@ -434,6 +467,43 @@ document.addEventListener("click", (e) => {
     navigate("input");
   }
   if (e.target.dataset.doc1) { state.ui.selectedDoc1 = e.target.dataset.doc1; navigate("kontrak"); }
+  const pickPaket = e.target.closest("[data-pick-paket]");
+  if (pickPaket) {
+    loadPaket(state, pickPaket.dataset.pickPaket);
+    state.ui.kontrakPicked = true;
+    state.ui.selectedDoc1 = "resume";
+    noteActivity("Pilih kontrak", state.kontrak.nomor.spk || state.kontrak.namaPaket);
+    navigate("kontrak");
+  }
+  if (e.target.id === "btn-change-paket") {
+    state.ui.kontrakPicked = false;
+    navigate("kontrak");
+  }
+  if (e.target.id === "btn-add-paket") {
+    const paket = createPaket(state);
+    state.ui.kontrakPicked = false;
+    noteActivity("Tambah kontrak", paketLabel(paket));
+    navigate("input");
+    toast("Nomor kontrak baru dibuat. Isi datanya di Input Paket.");
+  }
+  if (e.target.id === "btn-del-paket") {
+    if (state.paketList.length <= 1) return toast("Minimal satu nomor kontrak.");
+    document.getElementById("confirm").hidden = false;
+    document.getElementById("confirm-title").textContent = "Hapus kontrak ini?";
+    document.getElementById("confirm-desc").textContent = (state.kontrak.nomor.spk || "Kontrak ini") + " beserta berita acara pencairannya akan dihapus.";
+    confirmCb = () => {
+      const id = state.ui.selectedPaketId;
+      state.paketList = state.paketList.filter((p) => p.id !== id);
+      const next = state.paketList[0];
+      state.ui.selectedPaketId = next.id;
+      state.kontrak = next.kontrak;
+      state.pencairan = next.pencairan;
+      state.ui.kontrakPicked = false;
+      noteActivity("Hapus kontrak", id);
+      navigate("kontrak");
+      toast("Kontrak dihapus.");
+    };
+  }
   if (e.target.dataset.doc2) { state.ui.selectedDoc2 = e.target.dataset.doc2; navigate("pencairan"); }
   if (e.target.dataset.termin) { state.ui.selectedTerminIdx = Number(e.target.dataset.termin); navigate("pencairan"); }
   if (e.target.id === "add-item") {
@@ -493,8 +563,9 @@ document.addEventListener("click", (e) => {
       clearYearState(currentYear());
       try { await deleteDpaRecord(currentYear()); } catch (err) {}
       clearDpaUrl();
-      state = getDefaultState();
+      state = ensureStateShape(getDefaultState());
       state.opd.tahunAnggaran = currentYear();
+      state.ui.kontrakPicked = false;
       persist();
       noteActivity("Reset", "Mengembalikan data tahun " + currentYear() + " ke contoh");
       navigate("dashboard");
@@ -543,6 +614,11 @@ document.addEventListener("change", (e) => {
   }
   if (t.id === "year-switch" && session) {
     switchYear(t.value);
+    return;
+  }
+  if (t.id === "input-paket") {
+    loadPaket(state, t.value);
+    navigate("input");
     return;
   }
   if (session && !canEditPage(auth, session, state.ui.page) && t.id !== "year-switch") return;
