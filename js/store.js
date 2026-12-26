@@ -105,6 +105,66 @@ function defaultNegosiasiConfig() {
   };
 }
 
+function defaultEvaluasiAdm() {
+  return [
+    { id: "adm-1", unsur: "Harga penawaran dicantumkan dalam angka dan huruf", nilaiTampil: "", adaStatus: "A", hasil: "MS", keterangan: "Sesuai" },
+    { id: "adm-2", unsur: "Syarat substansial dokumen penawaran", nilaiTampil: "", adaStatus: "A", hasil: "MS", keterangan: "Sesuai" },
+    { id: "adm-3", unsur: "Penandatangan surat penawaran", nilaiTampil: "", adaStatus: "A", hasil: "MS", keterangan: "Ditandatangani pejabat berwenang" },
+    { id: "adm-4", unsur: "Masa berlaku penawaran", nilaiTampil: "", adaStatus: "A", hasil: "MS", keterangan: "Sesuai" },
+    { id: "adm-5", unsur: "Jangka waktu pelaksanaan", nilaiTampil: "", adaStatus: "A", hasil: "MS", keterangan: "Sesuai" },
+    { id: "adm-6", unsur: "Tanggal surat penawaran", nilaiTampil: "", adaStatus: "A", hasil: "MS", keterangan: "Sesuai" },
+    { id: "adm-7", unsur: "Surat kuasa apabila dikuasakan", nilaiTampil: "", adaStatus: "TD", hasil: "MS", keterangan: "Ditandatangani langsung oleh Direktur/Pimpinan" }
+  ];
+}
+
+function defaultEvaluasiTeknis() {
+  return [
+    { id: "tek-1", unsur: "Spesifikasi teknis / brosur", adaStatus: "A", hasil: "MS", keterangan: "Sesuai" },
+    { id: "tek-2", unsur: "Jadwal pelaksanaan", adaStatus: "A", hasil: "MS", keterangan: "Sesuai" },
+    { id: "tek-3", unsur: "Layanan purna jual", adaStatus: "A", hasil: "MS", keterangan: "Sesuai" },
+    { id: "tek-4", unsur: "Tenaga teknis", adaStatus: "A", hasil: "MS", keterangan: "Sesuai" },
+    { id: "tek-5", unsur: "Subkontrak", adaStatus: "TD", hasil: "MS", keterangan: "Tidak dipersyaratkan" }
+  ];
+}
+
+function defaultEvaluasiKualifikasi() {
+  return [
+    { id: "kua-1", unsur: "Formulir Isian Kualifikasi", dokumenBukti: "Formulir isian kualifikasi", adaStatus: "A", evaluasi: "MS", pembuktian: "SAH", keterangan: "Sesuai" },
+    { id: "kua-2", unsur: "Perizinan Berusaha / NIB dan KBLI sesuai", dokumenBukti: "NIB melalui OSS", adaStatus: "A", evaluasi: "MS", pembuktian: "SAH", keterangan: "NIB/OSS aktif" },
+    { id: "kua-3", unsur: "Surat Pernyataan", dokumenBukti: "Surat pernyataan penyedia", adaStatus: "A", evaluasi: "MS", pembuktian: "SAH", keterangan: "Sesuai" },
+    { id: "kua-4", unsur: "Pernyataan Tidak Masuk Daftar Hitam", dokumenBukti: "Surat pernyataan", adaStatus: "A", evaluasi: "MS", pembuktian: "SAH", keterangan: "Sesuai" },
+    { id: "kua-5", unsur: "NPWP", dokumenBukti: "NPWP", adaStatus: "A", evaluasi: "MS", pembuktian: "SAH", keterangan: "Sesuai" },
+    { id: "kua-6", unsur: "Bukti Kewajiban Pajak / SPT", dokumenBukti: "SPT tahunan", adaStatus: "A", evaluasi: "MS", pembuktian: "SAH", keterangan: "Sesuai" },
+    { id: "kua-7", unsur: "Pengalaman Pekerjaan", dokumenBukti: "Kontrak atau referensi pekerjaan sejenis", adaStatus: "A", evaluasi: "MS", pembuktian: "SAH", keterangan: "Sesuai" }
+  ];
+}
+
+function defaultEvaluasiConfig() {
+  return {
+    jamMulaiEvaluasi: "09.45",
+    jamSelesaiEvaluasi: "10.00",
+    metodeEvaluasi: "Sistem Gugur (Pass/Fail)",
+    masaBerlakuPenawaranHari: 15,
+    satuanMasaBerlakuPenawaran: "HK_KALENDER",
+    menggunakanSuratKuasa: false,
+    ukuranKertas: "A4",
+    orientasi: "portrait",
+    fontCetak: "Times New Roman",
+    evaluasiAdm: defaultEvaluasiAdm(),
+    evaluasiTeknis: defaultEvaluasiTeknis(),
+    evaluasiKualifikasi: defaultEvaluasiKualifikasi()
+  };
+}
+
+function applySuratKuasaRule(state) {
+  if (!state.evaluasiBa || state.evaluasiBa.menggunakanSuratKuasa) return;
+  const row = (state.evaluasiBa.evaluasiAdm || []).find((item) => item.id === "adm-7" || /surat kuasa/i.test(item.unsur || ""));
+  if (!row) return;
+  row.adaStatus = "TD";
+  row.hasil = "MS";
+  row.keterangan = "Ditandatangani langsung oleh Direktur/Pimpinan";
+}
+
 function defaultHariLibur(year) {
   const y = String(year || "2026");
   if (y === "2026") return [{ tanggal: "2026-05-14", nama: "Kenaikan Yesus Kristus" }];
@@ -182,6 +242,7 @@ function getDefaultState() {
         undangan: "028/UND-PP/DISDIK/V/2026",
         penawaran: "0012/PNW/SIBH/V/2026",
         koreksi: "028.1/BA-KA/PP/SEKR-DISDIK/V/2026",
+        evaluasi: "028.1b/BA-EP/PP/SEKR-DISDIK/V/2026",
         negosiasi: "028.2/BA-NTH/PP/SEKR-DISDIK/V/2026",
         sppbj: "001/SPPBJ/DISDIK/V/2026",
         spk: "001/SPK/DISDIK/V/2026",
@@ -192,6 +253,7 @@ function getDefaultState() {
         undangan: "2026-05-11",
         penawaran: "2026-05-13",
         koreksi: "2026-05-14",
+        evaluasi: "2026-05-14",
         negosiasi: "2026-05-14",
         sppbj: "2026-05-18",
         spk: "2026-05-18",
@@ -223,6 +285,7 @@ function getDefaultState() {
     },
     koreksi: defaultKoreksiConfig(),
     negosiasi: defaultNegosiasiConfig(),
+    evaluasiBa: defaultEvaluasiConfig(),
     hariLiburNasional: defaultHariLibur("2026"),
     pencairan: [defaultTermin(1, 16000000)],
     paketList: []
@@ -289,6 +352,7 @@ function ensureStateShape(state) {
   if (!state.ui.negoMode) state.ui.negoMode = "ringkas";
   ensureKoreksiShape(state);
   ensureNegosiasiShape(state);
+  ensureEvaluasiShape(state);
   if (!Array.isArray(state.paketList) || !state.paketList.length) {
     state.paketList = [{
       id: state.ui.selectedPaketId || "paket-1",
@@ -393,6 +457,27 @@ function ensureNegosiasiShape(state) {
   (state.paketList || []).forEach((paket) => {
     if (paket.kontrak && Array.isArray(paket.kontrak.items)) paket.kontrak.items.forEach(syncItemNegosiasi);
   });
+}
+
+function ensureEvaluasiShape(state) {
+  const cfg = defaultEvaluasiConfig();
+  if (!state.evaluasiBa || typeof state.evaluasiBa !== "object") state.evaluasiBa = defaultEvaluasiConfig();
+  ["jamMulaiEvaluasi", "jamSelesaiEvaluasi", "metodeEvaluasi", "satuanMasaBerlakuPenawaran", "ukuranKertas", "orientasi", "fontCetak"].forEach((key) => {
+    if (!state.evaluasiBa[key]) state.evaluasiBa[key] = cfg[key];
+  });
+  if (state.evaluasiBa.masaBerlakuPenawaranHari == null || state.evaluasiBa.masaBerlakuPenawaranHari === "") state.evaluasiBa.masaBerlakuPenawaranHari = 15;
+  state.evaluasiBa.masaBerlakuPenawaranHari = Number(state.evaluasiBa.masaBerlakuPenawaranHari) || 15;
+  state.evaluasiBa.menggunakanSuratKuasa = Boolean(state.evaluasiBa.menggunakanSuratKuasa);
+  if (!Array.isArray(state.evaluasiBa.evaluasiAdm) || state.evaluasiBa.evaluasiAdm.length < 7) state.evaluasiBa.evaluasiAdm = defaultEvaluasiAdm();
+  if (!Array.isArray(state.evaluasiBa.evaluasiTeknis) || state.evaluasiBa.evaluasiTeknis.length < 5) state.evaluasiBa.evaluasiTeknis = defaultEvaluasiTeknis();
+  if (!Array.isArray(state.evaluasiBa.evaluasiKualifikasi) || state.evaluasiBa.evaluasiKualifikasi.length < 7) state.evaluasiBa.evaluasiKualifikasi = defaultEvaluasiKualifikasi();
+  if (state.kontrak) {
+    if (!state.kontrak.nomor) state.kontrak.nomor = {};
+    if (!state.kontrak.tanggal) state.kontrak.tanggal = {};
+    if (!state.kontrak.nomor.evaluasi) state.kontrak.nomor.evaluasi = "028.1b/BA-EP/PP/SEKR-DISDIK/V/2026";
+    if (!state.kontrak.tanggal.evaluasi) state.kontrak.tanggal.evaluasi = state.kontrak.tanggal.koreksi || "2026-05-14";
+  }
+  applySuratKuasaRule(state);
 }
 
 function salinHargaKoreksiKeNegosiasi(state) {
@@ -588,6 +673,11 @@ function runGuardrails(state) {
     const dataNego = buildNegosiasiData(state);
     const koreksi = hitungKoreksiAritmatik(buildKoreksiData(state));
     guardNegosiasi(dataNego, hitungNegosiasi(dataNego, koreksi)).forEach((issue) => issues.push(issue));
+  }
+  if (state.kontrak && state.kontrak.mode === "SPK" && typeof guardEvaluasi === "function") {
+    const dataEva = buildEvaluasiData(state);
+    const koreksiEva = hitungKoreksiAritmatik(buildKoreksiData(state));
+    guardEvaluasi(dataEva, hitungEvaluasi(dataEva, koreksiEva)).forEach((issue) => issues.push(issue));
   }
   return issues;
 }

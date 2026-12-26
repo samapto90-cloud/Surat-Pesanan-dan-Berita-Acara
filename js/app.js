@@ -358,9 +358,11 @@ function renderKontrakPage() {
   const active = docs.find((d) => d.id === state.ui.selectedDoc1);
   const koreksiOpen = active.id === "koreksi";
   const negoOpen = active.id === "negosiasi";
-  const paperClass = koreksiOpen ? koreksiPaperClass(state) : negoOpen ? negoPaperClass(state) : "";
+  const evaOpen = active.id === "eva";
+  const paperClass = koreksiOpen ? koreksiPaperClass(state) : negoOpen ? negoPaperClass(state) : evaOpen ? evaPaperClass(state) : "";
   if (koreksiOpen) applyKoreksiPrintPage(state);
   if (negoOpen) applyNegosiasiPrintPage(state);
+  if (evaOpen) applyEvaluasiPrintPage(state);
   return `<div class="toolbar no-print" style="margin-bottom:12px">
       <div><strong>${escapeHtml(state.kontrak.nomor.spk || "Nomor kontrak")}</strong><div class="muted">${escapeHtml(state.kontrak.namaPaket)}</div></div>
       <div class="row-actions">
@@ -374,6 +376,7 @@ function renderKontrakPage() {
       <div class="toolbar no-print"><strong>${escapeHtml(active.title)}</strong><button class="btn btn-primary" onclick="window.print()">Cetak dokumen ini</button></div>
       ${koreksiOpen ? renderKoreksiToolbar(state) + renderKoreksiGuardPanel(state) : ""}
       ${negoOpen ? renderNegosiasiToolbar(state) + renderNegosiasiGuardPanel(state) : ""}
+      ${evaOpen ? renderEvaluasiToolbar(state) + renderEvaluasiGuardPanel(state) : ""}
       <div class="paper-wrap"><div class="paper ${paperClass}">${renderKontrakDoc(state, active.id)}</div></div>
     </div>
   </div>`;
@@ -505,7 +508,21 @@ document.addEventListener("click", (e) => {
     if (state.kontrak.mode === "SP") state.kontrak.nomor.spk = state.kontrak.nomor.spk.replace("/SPK/", "/SP/");
     navigate("input");
   }
-  if (e.target.dataset.doc1) { state.ui.selectedDoc1 = e.target.dataset.doc1; navigate("kontrak"); }
+  if (e.target.dataset.doc1) {
+    const nextDoc = e.target.dataset.doc1;
+    if (nextDoc === "negosiasi" && evaluasiGugur(state)) {
+      document.getElementById("confirm").hidden = false;
+      document.getElementById("confirm-title").textContent = "Evaluasi dinyatakan GUGUR";
+      document.getElementById("confirm-desc").textContent = "Penyedia tidak lulus evaluasi. Tetap buka BA Klarifikasi dan Negosiasi?";
+      confirmCb = () => {
+        state.ui.selectedDoc1 = "negosiasi";
+        navigate("kontrak");
+      };
+      return;
+    }
+    state.ui.selectedDoc1 = nextDoc;
+    navigate("kontrak");
+  }
   const pickPaket = e.target.closest("[data-pick-paket]");
   if (pickPaket) {
     loadPaket(state, pickPaket.dataset.pickPaket);
@@ -614,6 +631,20 @@ document.addEventListener("click", (e) => {
   if (e.target.id === "confirm-cancel") { document.getElementById("confirm").hidden = true; confirmCb = null; }
   if (e.target.id === "confirm-ok") { document.getElementById("confirm").hidden = true; if (confirmCb) confirmCb(); confirmCb = null; }
   if (e.target.id === "btn-dpa-open" && dpaUrl) window.open(dpaUrl, "_blank", "noopener");
+  if (e.target.id === "btn-lanjut-nego") {
+    if (evaluasiGugur(state)) {
+      document.getElementById("confirm").hidden = false;
+      document.getElementById("confirm-title").textContent = "Evaluasi dinyatakan GUGUR";
+      document.getElementById("confirm-desc").textContent = "Penyedia tidak lulus evaluasi. Tetap buka BA Klarifikasi dan Negosiasi?";
+      confirmCb = () => {
+        state.ui.selectedDoc1 = "negosiasi";
+        navigate("kontrak");
+      };
+      return;
+    }
+    state.ui.selectedDoc1 = "negosiasi";
+    navigate("kontrak");
+  }
   if (e.target.id === "btn-salin-koreksi") {
     salinHargaKoreksiKeNegosiasi(state);
     persist();
@@ -669,6 +700,22 @@ document.addEventListener("change", (e) => {
       toast("Logo kop disimpan.");
     };
     reader.readAsDataURL(file);
+    return;
+  }
+  if (t.dataset.eva) {
+    if (session && !canEditPage(auth, session, state.ui.page)) return;
+    const row = state.evaluasiBa[t.dataset.eva][Number(t.dataset.idx)];
+    row[t.dataset.field] = t.value;
+    persist();
+    setTimeout(() => navigate(state.ui.page), 0);
+    return;
+  }
+  if (t.dataset.path === "evaluasiBa.menggunakanSuratKuasa") {
+    if (session && !canEditPage(auth, session, state.ui.page)) return;
+    state.evaluasiBa.menggunakanSuratKuasa = t.checked;
+    applySuratKuasaRule(state);
+    persist();
+    navigate("kontrak");
     return;
   }
   if (t.dataset.ui === "negoMode") {
