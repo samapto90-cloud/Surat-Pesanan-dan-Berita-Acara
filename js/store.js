@@ -329,7 +329,7 @@ function getDefaultState() {
         negosiasi: "028.2/BA-NTH/PP/SEKR-DISDIK/V/2026",
         sppbj: "046.1/SPPBJ/NT/SEKR-DISDIK/V/2026",
         spk: "046.1/SPK/NT/SEKR-DISDIK/V/2026",
-        spmk: "001/SPMK/DISDIK/V/2026",
+        spmk: "046.1/SPMK/NT/SEKR-DISDIK/V/2026",
         tkdn: "001/TKDN/DISDIK/V/2026"
       },
       tanggal: {
@@ -374,6 +374,7 @@ function getDefaultState() {
     hps: defaultHpsConfig(),
     undangan: defaultUndanganConfig(),
     kontrakCetak: defaultKontrakCetakConfig(),
+    spmk: defaultSpmkConfig(),
     hariLiburNasional: defaultHariLibur("2026"),
     pencairan: [defaultTermin(1, 16000000)],
     paketList: []
@@ -446,6 +447,7 @@ function ensureStateShape(state) {
   ensureHpsShape(state);
   ensureUndanganShape(state);
   ensureKontrakCetakShape(state);
+  ensureSpmkShape(state);
   if (!Array.isArray(state.paketList) || !state.paketList.length) {
     state.paketList = [{
       id: state.ui.selectedPaketId || "paket-1",
@@ -621,6 +623,26 @@ function ensurePenawaranShape(state) {
   if (state.kontrak && state.kontrak.nomor && !state.kontrak.nomor.penawaran) state.kontrak.nomor.penawaran = "0012/PNW/SIBH/V/2026";
   if (state.kontrak && state.kontrak.tanggal && !state.kontrak.tanggal.penawaran) state.kontrak.tanggal.penawaran = "2026-05-13";
   if (typeof sinkronPenawaranKeModulLain === "function") sinkronPenawaranKeModulLain(state);
+}
+
+function ensureSpmkShape(state) {
+  const cfg = defaultSpmkConfig();
+  if (!state.spmk || typeof state.spmk !== "object") state.spmk = defaultSpmkConfig();
+  if (!state.spmk.nomorSpmk) state.spmk.nomorSpmk = (state.kontrak && state.kontrak.nomor && state.kontrak.nomor.spmk) || cfg.nomorSpmk;
+  if (!state.spmk.tanggalSpmk) state.spmk.tanggalSpmk = (state.kontrak && state.kontrak.tanggal && state.kontrak.tanggal.spmk) || cfg.tanggalSpmk;
+  if (!state.spmk.skPengangkatanPaAtauPpk) state.spmk.skPengangkatanPaAtauPpk = { ...cfg.skPengangkatanPaAtauPpk };
+  if (state.spmk.skPengangkatanPaAtauPpk.jenisSk !== "KEPUTUSAN_KEPALA_DINAS") state.spmk.skPengangkatanPaAtauPpk.jenisSk = "KEPUTUSAN_WALI_KOTA";
+  if (!state.spmk.skPengangkatanPaAtauPpk.nomorSk) state.spmk.skPengangkatanPaAtauPpk.nomorSk = cfg.skPengangkatanPaAtauPpk.nomorSk;
+  if (!state.spmk.skPengangkatanPaAtauPpk.tanggalSk) state.spmk.skPengangkatanPaAtauPpk.tanggalSk = cfg.skPengangkatanPaAtauPpk.tanggalSk;
+  if (state.spmk.skPengangkatanPaAtauPpk.jabatanDalamSk !== "PPK") state.spmk.skPengangkatanPaAtauPpk.jabatanDalamSk = "PA_MERANGKAP_PPK";
+  if (!state.spmk.skPptk) state.spmk.skPptk = { nomorSk: "" };
+  state.spmk.batasMulaiKerjaHari = Number(state.spmk.batasMulaiKerjaHari) || 1;
+  if (state.spmk.modeRedaksiIsiSpmk !== "MENUNGGU_TTD_KONTRAK") state.spmk.modeRedaksiIsiSpmk = "PASCA_KONTRAK";
+  if (state.spmk.tampilkanRincianItemDiKetentuan === undefined) state.spmk.tampilkanRincianItemDiKetentuan = true;
+  if (!state.spmk.jabatanDirekturPenyedia) state.spmk.jabatanDirekturPenyedia = (state.rekanan && state.rekanan.jabatan) || "Direktur";
+  if (state.spmk.ukuranKertas !== "F4") state.spmk.ukuranKertas = "A4";
+  if (!state.spmk.fontCetak) state.spmk.fontCetak = cfg.fontCetak;
+  if (typeof sinkronkanSpmk === "function") sinkronkanSpmk(state);
 }
 
 function ensureKontrakCetakShape(state) {
@@ -914,6 +936,9 @@ function runGuardrails(state) {
   }
   if (typeof guardKontrakCetak === "function") {
     guardKontrakCetak(state).forEach((issue) => issues.push(issue));
+  }
+  if (typeof guardSpmk === "function") {
+    guardSpmk(state).forEach((issue) => issues.push(issue));
   }
   if (typeof guardPenawaran === "function") {
     guardPenawaran(state).forEach((issue) => issues.push(issue));

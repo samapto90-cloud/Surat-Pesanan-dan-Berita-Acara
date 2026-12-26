@@ -364,7 +364,8 @@ function renderKontrakPage() {
   const hpsOpen = active.id === "hps";
   const undanganOpen = active.id === "undangan";
   const kontrakOpen = active.id === "sp";
-  const paperClass = koreksiOpen ? koreksiPaperClass(state) : negoOpen ? negoPaperClass(state) : evaOpen ? evaPaperClass(state) : sppbjOpen ? sppbjPaperClass(state) : penawaranOpen ? penawaranPaperClass(state) : hpsOpen ? hpsPaperClass(state) : undanganOpen ? undanganPaperClass(state) : kontrakOpen ? kontrakCetakPaperClass(state) : "";
+  const spmkOpen = active.id === "spmk";
+  const paperClass = koreksiOpen ? koreksiPaperClass(state) : negoOpen ? negoPaperClass(state) : evaOpen ? evaPaperClass(state) : sppbjOpen ? sppbjPaperClass(state) : penawaranOpen ? penawaranPaperClass(state) : hpsOpen ? hpsPaperClass(state) : undanganOpen ? undanganPaperClass(state) : kontrakOpen ? kontrakCetakPaperClass(state) : spmkOpen ? spmkPaperClass(state) : "";
   if (koreksiOpen) applyKoreksiPrintPage(state);
   if (negoOpen) applyNegosiasiPrintPage(state);
   if (evaOpen) applyEvaluasiPrintPage(state);
@@ -373,6 +374,7 @@ function renderKontrakPage() {
   if (hpsOpen) applyHpsPrintPage(state);
   if (undanganOpen) applyUndanganPrintPage(state);
   if (kontrakOpen) applyKontrakCetakPrintPage(state);
+  if (spmkOpen) applySpmkPrintPage(state);
   const sppbjBlocked = sppbjOpen && sppbjTidakLayak(state);
   return `<div class="toolbar no-print" style="margin-bottom:12px">
       <div><strong>${escapeHtml(state.kontrak.nomor.spk || "Nomor kontrak")}</strong><div class="muted">${escapeHtml(state.kontrak.namaPaket)}</div></div>
@@ -393,6 +395,7 @@ function renderKontrakPage() {
       ${hpsOpen ? renderHpsToolbar(state) + renderHpsGuardPanel(state) : ""}
       ${undanganOpen ? renderUndanganToolbar(state) + renderUndanganGuardPanel(state) : ""}
       ${kontrakOpen ? renderKontrakCetakToolbar(state) + renderKontrakCetakGuardPanel(state) : ""}
+      ${spmkOpen ? renderSpmkToolbar(state) + renderSpmkGuardPanel(state) : ""}
       <div class="paper-wrap"><div class="paper ${paperClass}">${renderKontrakDoc(state, active.id)}</div></div>
     </div>
   </div>`;
@@ -524,6 +527,15 @@ document.addEventListener("click", (e) => {
     if (state.kontrakCetak) state.kontrakCetak.jenisKontrak = e.target.dataset.mode === "SP" ? "SP" : "SPK";
     if (typeof sinkronkanKontrakAktif === "function") sinkronkanKontrakAktif(state);
     navigate("input");
+  }
+  if (e.target.id === "btn-spmk-perbaiki-nomor") {
+    if (session && !canEditPage(auth, session, state.ui.page)) return;
+    state.spmk.nomorSpmk = saranNomorSpmk(state.spmk.nomorSpmk);
+    sinkronkanSpmk(state);
+    persist();
+    navigate("kontrak");
+    toast("Nomor SPMK diperbaiki.");
+    return;
   }
   if (e.target.dataset.jenisKontrak) {
     if (session && !canEditPage(auth, session, state.ui.page)) return;
@@ -913,6 +925,7 @@ document.addEventListener("change", (e) => {
     if (t.dataset.path === "kontrak.nomor.undangan") state.kontrak.nomor.undangan = rapikanNomorUndangan(state.kontrak.nomor.undangan);
     if (String(t.dataset.path || "").indexOf("undangan.jadwalPengadaan.") === 0) salinJadwalKeKontrak(state);
     if (String(t.dataset.path || "").indexOf("kontrakCetak.") === 0 && typeof sinkronkanKontrakAktif === "function") sinkronkanKontrakAktif(state);
+    if (String(t.dataset.path || "").indexOf("spmk.") === 0 && typeof sinkronkanSpmk === "function") sinkronkanSpmk(state);
     persist();
     setTimeout(() => navigate(state.ui.page), 0);
   }

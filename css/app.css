@@ -365,6 +365,21 @@ table.data th { color: var(--muted); font-weight: 600; }
   .spk-lampiran { break-before: page; page-break-before: always; break-inside: auto; }
 }
 
+.spmk-doc { color: #000; background: #fff; font-size: 9pt; line-height: 1.22; }
+.spmk-doc .ka-kop { margin-bottom: 4px; padding-bottom: 3px; }
+.spmk-id { margin: 4px 0; }
+.spmk-row { display: grid; grid-template-columns: 42mm 4mm minmax(0, 1fr); column-gap: 2px; margin: 1px 0; }
+.spmk-ketentuan { margin-top: 4px; }
+.spmk-ketentuan ol { margin: 2px 0 0 16px; padding: 0; }
+.spmk-items { margin: 2px 0 2px 14px; padding: 0; }
+.spmk-tutup { margin: 4px 0; }
+.spmk-ttd { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; text-align: center; break-inside: avoid; page-break-inside: avoid; }
+.spmk-space { min-height: 2.3cm; }
+.spmk-nama { font-weight: 700; text-decoration: underline; }
+@media print {
+  .spmk-ttd { break-inside: avoid; page-break-inside: avoid; }
+}
+
 .toast {
   position: fixed; right: 16px; bottom: 16px; background: var(--navy); color: #fff;
   padding: 10px 14px; border-radius: 12px; z-index: 50; font-size: 13px;
