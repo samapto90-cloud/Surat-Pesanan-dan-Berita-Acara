@@ -47,18 +47,85 @@ function kontrakDocs(state) {
 }
 
 function pencairanDocs() {
+  return pembayaranDocs().filter((doc) => doc.kelompok === "kontrak");
+}
+
+function pembayaranDocs() {
   return [
-    { id: "resume_pencairan", title: "Resume Kontrak & Pencairan" },
-    { id: "ppbj", title: "BA Pemeriksaan Pekerjaan (PPBJ)" },
-    { id: "bapp", title: "BA Penyelesaian Pekerjaan (BAPP)" },
-    { id: "bast", title: "BA Serah Terima (BAST)" },
-    { id: "ba_peny", title: "BA Penyerahan" },
-    { id: "ba_pem_adm", title: "BA Pemeriksaan Administratif" },
-    { id: "ba_pemb", title: "BA Pembayaran" },
-    { id: "lembar", title: "Lembar Penyerahan Dokumen" },
-    { id: "kartu", title: "Kartu Kendali" },
-    { id: "bpk", title: "Bukti Pengeluaran Kas" }
+    { id: "resume_pencairan", title: "Resume Kontrak & Pencairan", kelompok: "kontrak", ket: "Ringkasan nilai kontrak dan termin pembayaran.", cari: "resume pencairan" },
+    { id: "ppbj", title: "BA Pemeriksaan Pekerjaan (PPBJ)", kelompok: "kontrak", ket: "Pemeriksaan hasil pekerjaan per termin.", cari: "ppbj pemeriksaan" },
+    { id: "bapp", title: "BA Penyelesaian Pekerjaan (BAPP)", kelompok: "kontrak", ket: "Pernyataan pekerjaan selesai sesuai kontrak.", cari: "bapp penyelesaian" },
+    { id: "bast", title: "BA Serah Terima (BAST)", kelompok: "kontrak", ket: "Serah terima hasil pekerjaan dari penyedia.", cari: "bast serah terima" },
+    { id: "ba_peny", title: "BA Penyerahan", kelompok: "kontrak", ket: "Penyerahan hasil pekerjaan kepada Pengguna Anggaran.", cari: "penyerahan" },
+    { id: "ba_pem_adm", title: "BA Pemeriksaan Administratif", kelompok: "kontrak", ket: "Pemeriksaan kelengkapan administrasi pembayaran.", cari: "administratif" },
+    { id: "ba_pemb", title: "BA Pembayaran", kelompok: "kontrak", ket: "Berita acara pembayaran termin.", cari: "ba pembayaran" },
+    { id: "lembar", title: "Lembar Penyerahan Dokumen", kelompok: "kontrak", ket: "Daftar dokumen pencairan yang diserahkan.", cari: "lembar" },
+    { id: "kartu", title: "Kartu Kendali", kelompok: "kontrak", ket: "Kendali nilai kontrak dan sisa pembayaran.", cari: "kartu kendali" },
+    { id: "bpk", title: "Bukti Pengeluaran Kas", kelompok: "kontrak", ket: "Bukti kas keluar untuk pembayaran penyedia.", cari: "bpk kuitansi kas" },
+    { id: "rekap_pembayaran", title: "Rekap Pembayaran Tahun Anggaran", kelompok: "umum", ket: "Rekap seluruh kontrak dan realisasi pembayaran tahun ini.", cari: "rekap" },
+    { id: "daftar_status_bayar", title: "Daftar Status Pembayaran", kelompok: "umum", ket: "Status termin dan SIPD tanpa membuka satu kontrak.", cari: "status sipd" }
   ];
+}
+
+function nilaiPaketRingkas(paket) {
+  const kontrak = (paket && paket.kontrak) || {};
+  const items = kontrak.items || [];
+  let nego = 0;
+  let ongkir = 0;
+  items.forEach((it) => {
+    const hsNego = it.hsNegosiasi == null || it.hsNegosiasi === "" ? (Number(it.hargaNego) || 0) : (Number(it.hsNegosiasi) || 0);
+    const volNego = kontrak.mode === "SPK" ? (Number(it.volHps) || 0) : (Number(it.volNego) || 0);
+    nego += volNego * hsNego;
+    ongkir += Number(it.ongkir) || 0;
+  });
+  const dibayar = (paket.pencairan || []).reduce((acc, term) => acc + (Number(term.bruto) || 0), 0);
+  const nilai = nego + ongkir;
+  return { nilai, dibayar, sisa: nilai - dibayar };
+}
+
+function renderPembayaranUmumDoc(state, id) {
+  const paketList = state.paketList || [];
+  const rows = paketList.map((paket, idx) => {
+    const ringkas = nilaiPaketRingkas(paket);
+    const nomor = (paket.kontrak && paket.kontrak.nomor && paket.kontrak.nomor.spk) || "-";
+    return { idx, paket, ringkas, nomor };
+  });
+  if (id === "daftar_status_bayar") {
+    const body = rows.map((row) => (row.paket.pencairan || []).map((term, tIdx) => `<tr>
+      <td>${row.idx + 1}.${tIdx + 1}</td>
+      <td>${escapeHtml(row.nomor)}</td>
+      <td>${escapeHtml((row.paket.kontrak && row.paket.kontrak.namaPaket) || "-")}</td>
+      <td>${escapeHtml(term.label || ("Termin " + (tIdx + 1)))}</td>
+      <td style="text-align:right">${formatRupiah(term.bruto)}</td>
+      <td>${term.sipdStatus === "SUDAH_INPUT" ? "Sudah diinput" : "Belum diinput"}</td>
+    </tr>`).join("")).join("");
+    return `${kopSurat(state)}
+      <h3 style="text-align:center;text-decoration:underline">DAFTAR STATUS PEMBAYARAN</h3>
+      <p style="text-align:center">${escapeHtml(state.opd.namaOpd)} · Tahun Anggaran ${escapeHtml(state.opd.tahunAnggaran)}</p>
+      <table class="doc-table">
+        <thead><tr><th>No</th><th>Nomor kontrak</th><th>Paket</th><th>Termin</th><th>Nilai</th><th>SIPD</th></tr></thead>
+        <tbody>${body || `<tr><td colspan="6">Belum ada data pembayaran.</td></tr>`}</tbody>
+      </table>
+      ${ttdTwo("", "", "", "", "Bendahara Pengeluaran", state.opd.namaOpd, state.pejabat.bendahara.nama, state.pejabat.bendahara.nip ? "NIP. " + state.pejabat.bendahara.nip : "")}`;
+  }
+  const totalNilai = rows.reduce((acc, row) => acc + row.ringkas.nilai, 0);
+  const totalBayar = rows.reduce((acc, row) => acc + row.ringkas.dibayar, 0);
+  return `${kopSurat(state)}
+    <h3 style="text-align:center;text-decoration:underline">REKAP PEMBAYARAN TAHUN ANGGARAN</h3>
+    <p style="text-align:center">${escapeHtml(state.opd.namaOpd)} · Tahun Anggaran ${escapeHtml(state.opd.tahunAnggaran)}</p>
+    <table class="doc-table">
+      <thead><tr><th>No</th><th>Nomor kontrak</th><th>Paket</th><th>Nilai kontrak</th><th>Dibayar</th><th>Sisa</th></tr></thead>
+      <tbody>${rows.map((row) => `<tr>
+        <td>${row.idx + 1}</td>
+        <td>${escapeHtml(row.nomor)}</td>
+        <td>${escapeHtml((row.paket.kontrak && row.paket.kontrak.namaPaket) || "-")}</td>
+        <td style="text-align:right">${formatRupiah(row.ringkas.nilai)}</td>
+        <td style="text-align:right">${formatRupiah(row.ringkas.dibayar)}</td>
+        <td style="text-align:right">${formatRupiah(row.ringkas.sisa)}</td>
+      </tr>`).join("")}</tbody>
+      <tfoot><tr><td colspan="3"><strong>Jumlah</strong></td><td style="text-align:right"><strong>${formatRupiah(totalNilai)}</strong></td><td style="text-align:right"><strong>${formatRupiah(totalBayar)}</strong></td><td style="text-align:right"><strong>${formatRupiah(totalNilai - totalBayar)}</strong></td></tr></tfoot>
+    </table>
+    ${ttdTwo("", "", "", "", "Bendahara Pengeluaran", state.opd.namaOpd, state.pejabat.bendahara.nama, state.pejabat.bendahara.nip ? "NIP. " + state.pejabat.bendahara.nip : "")}`;
 }
 
 function resumeLine(label, value) {

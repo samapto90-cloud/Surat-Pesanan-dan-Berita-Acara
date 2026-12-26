@@ -11,7 +11,7 @@ const titles = {
   master: ["Master Data", "OPD, pejabat, penyedia, dan anggaran"],
   input: ["Input Paket", "Satu sumber data untuk Surat Pesanan dan BA"],
   kontrak: ["Dokumen Kontrak", "Pilih nomor kontrak, lalu buka HPS dan berita acara"],
-  pencairan: ["BA Pencairan", "Berita acara multi-termin"],
+  pencairan: ["Dokumen Pembayaran", "Pilih dokumen terkait kontrak atau tanpa kontrak"],
   jejak: ["Jejak aktivitas", "Catatan siapa mengerjakan apa pada tahun anggaran ini"],
   pengguna: ["Pengguna & peran", "Kelola akun, peran, dan tahun anggaran"]
 };
@@ -86,7 +86,16 @@ function navigate(page) {
       ? "HPS dan berita acara untuk " + (state.kontrak.nomor.spk || "kontrak terpilih")
       : "Pilih nomor dokumen kontrak terlebih dahulu";
   }
-  if (page === "pencairan") view.innerHTML = renderPencairanPage();
+  if (page === "pencairan") {
+    view.innerHTML = renderPencairanPage();
+    document.getElementById("page-sub").textContent = state.ui.pembayaranView === "kontrak"
+      ? "Dokumen pembayaran untuk " + (state.kontrak.nomor.spk || "kontrak terpilih")
+      : state.ui.pembayaranView === "umum"
+        ? "Dokumen pembayaran tanpa membuka satu kontrak"
+        : state.ui.pembayaranView === "pilih_kontrak"
+          ? "Pilih nomor kontrak untuk dokumen pembayaran ini"
+          : "Saring dokumen terkait kontrak atau tanpa kontrak";
+  }
   if (page === "jejak") view.innerHTML = renderActivityPage();
   if (page === "pengguna") view.innerHTML = renderUsersPage();
 }
@@ -105,7 +114,7 @@ function renderDashboard() {
       <div class="row-actions">
         <button class="btn" data-nav="dpa">Rujukan DPA</button>
         <button class="btn" data-nav="kontrak">Dokumen kontrak</button>
-        <button class="btn" data-nav="pencairan">BA pencairan</button>
+        <button class="btn" data-nav="pencairan">Dokumen pembayaran</button>
       </div>
     </div>
     <div class="grid grid-4">
@@ -405,7 +414,83 @@ function renderKontrakPage() {
   </div>`;
 }
 
+function cocokCariBayar(teks, cari) {
+  const q = String(cari || "").trim().toLowerCase();
+  return !q || String(teks || "").toLowerCase().includes(q);
+}
+
+function renderPembayaranHub() {
+  const filter = state.ui.pembayaranFilter || "semua";
+  const cari = state.ui.pembayaranCari || "";
+  const docs = pembayaranDocs().filter((doc) => (filter === "semua" || doc.kelompok === filter) && cocokCariBayar([doc.title, doc.ket, doc.cari, doc.id].join(" "), cari));
+  const kontrakDocsBayar = docs.filter((doc) => doc.kelompok === "kontrak");
+  const umumDocs = docs.filter((doc) => doc.kelompok === "umum");
+  const kartu = (doc) => `<button type="button" class="bayar-card" data-bayar-doc="${escapeHtml(doc.id)}" data-bayar-kelompok="${escapeHtml(doc.kelompok)}">
+    <span class="bayar-tag">${doc.kelompok === "kontrak" ? "Terkait kontrak" : "Tanpa kontrak"}</span>
+    <strong>${escapeHtml(doc.title)}</strong>
+    <span>${escapeHtml(doc.ket)}</span>
+  </button>`;
+  return `<div class="bayar-hub">
+    <div class="card">
+      <h3>Dokumen Pembayaran</h3>
+      <p class="muted">Pilih dokumen yang terkait langsung dengan dokumen kontrak, atau dokumen pembayaran yang berdiri sendiri. Gunakan saringan agar daftar tetap ringkas.</p>
+      <div class="bayar-filters">
+        <div class="field"><label for="bayar-cari">Cari dokumen</label><input id="bayar-cari" data-bayar-cari value="${escapeHtml(cari)}" placeholder="Contoh: BPK, rekap, BAST" /></div>
+        <div class="bayar-chips">
+          <button type="button" class="btn ${filter === "semua" ? "active" : ""}" data-bayar-filter="semua">Semua</button>
+          <button type="button" class="btn ${filter === "kontrak" ? "active" : ""}" data-bayar-filter="kontrak">Terkait kontrak</button>
+          <button type="button" class="btn ${filter === "umum" ? "active" : ""}" data-bayar-filter="umum">Tanpa kontrak</button>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:10px">${docs.length} dokumen tampil</p>
+    </div>
+    ${kontrakDocsBayar.length ? `<div class="card bayar-group"><h3>Terkait dokumen kontrak</h3><p class="muted">Dokumen ini memakai nomor kontrak, paket, dan termin.</p><div class="bayar-grid">${kontrakDocsBayar.map(kartu).join("")}</div></div>` : ""}
+    ${umumDocs.length ? `<div class="card bayar-group"><h3>Tanpa dokumen kontrak</h3><p class="muted">Dokumen ini bisa dibuka langsung untuk seluruh tahun anggaran.</p><div class="bayar-grid">${umumDocs.map(kartu).join("")}</div></div>` : ""}
+    ${docs.length ? "" : `<div class="card"><p class="muted">Tidak ada dokumen yang cocok dengan saringan ini.</p></div>`}
+  </div>`;
+}
+
+function renderPembayaranKontrakPicker() {
+  const cari = state.ui.pembayaranCari || "";
+  const paketTampil = state.paketList.filter((paket) => cocokCariBayar([paketLabel(paket), paket.kontrak.namaPaket, paket.kontrak.mode].join(" "), cari));
+  const doc = pembayaranDocs().find((item) => item.id === state.ui.selectedDoc2);
+  return `<div class="card">
+    <div class="toolbar">
+      <div><h3>Pilih nomor dokumen kontrak</h3><p class="muted">${escapeHtml((doc && doc.title) || "Dokumen pembayaran")} baru dibuka setelah nomor kontrak dipilih.</p></div>
+      <button type="button" class="btn" id="btn-bayar-hub">Kembali ke daftar dokumen</button>
+    </div>
+    <div class="field"><label for="bayar-cari-kontrak">Cari nomor kontrak atau nama paket</label><input id="bayar-cari-kontrak" data-bayar-cari value="${escapeHtml(cari)}" placeholder="Nomor SPK, SP, atau nama paket" /></div>
+    <div class="contract-pick">
+      ${paketTampil.map((paket) => `<button type="button" class="contract-card" data-pick-bayar-paket="${escapeHtml(paket.id)}">
+        <strong>${escapeHtml(paketLabel(paket))}</strong>
+        <span>${escapeHtml(paket.kontrak.namaPaket || "Paket belum diisi")}</span>
+        <small>${escapeHtml(paket.kontrak.mode)} · ${formatTanggalIndo(paket.kontrak.tanggal.spk)}</small>
+      </button>`).join("")}
+    </div>
+    ${paketTampil.length ? "" : `<p class="muted">Tidak ada kontrak yang cocok.</p>`}
+  </div>`;
+}
+
+function renderPembayaranUmumPage() {
+  const docs = pembayaranDocs().filter((doc) => doc.kelompok === "umum");
+  const active = docs.find((doc) => doc.id === state.ui.selectedDocUmum) || docs[0];
+  return `<div class="toolbar no-print">
+      <div><strong>${escapeHtml(active.title)}</strong><div class="muted">Tanpa dokumen kontrak</div></div>
+      <div class="row-actions">
+        <button type="button" class="btn" id="btn-bayar-hub">Kembali ke daftar dokumen</button>
+        <button type="button" class="btn btn-primary" onclick="window.print()">Cetak dokumen ini</button>
+      </div>
+    </div>
+    <div class="doc-layout">
+      <div class="card doc-list no-print">${docs.map((doc) => `<button class="${doc.id === active.id ? "active" : ""}" data-bayar-umum="${doc.id}">${escapeHtml(doc.title)}</button>`).join("")}</div>
+      <div class="paper-wrap"><div class="paper">${renderPembayaranUmumDoc(state, active.id)}</div></div>
+    </div>`;
+}
+
 function renderPencairanPage() {
+  if (state.ui.pembayaranView === "pilih_kontrak") return renderPembayaranKontrakPicker();
+  if (state.ui.pembayaranView === "umum") return renderPembayaranUmumPage();
+  if (state.ui.pembayaranView !== "kontrak" || !state.ui.pembayaranKontrakPicked) return renderPembayaranHub();
   const docs = pencairanDocs();
   const idx = Math.min(state.ui.selectedTerminIdx, state.pencairan.length - 1);
   state.ui.selectedTerminIdx = Math.max(0, idx);
@@ -418,7 +503,14 @@ function renderPencairanPage() {
     ["noBaPeny","No. BA Penyerahan","text"],["tglBaPeny","Tgl BA Penyerahan","date"],["noBaPemAdm","No. BA Adm","text"],["tglBaPemAdm","Tgl BA Adm","date"],
     ["noBaPemb","No. BA Pembayaran","text"],["tglBaPemb","Tgl BA Pembayaran","date"],["noBpk","No. BPK","text"],["tglBpk","Tgl BPK","date"]
   ];
-  return `<div class="card no-print" style="margin-bottom:16px">
+  return `<div class="toolbar no-print" style="margin-bottom:12px">
+      <div><strong>${escapeHtml(state.kontrak.nomor.spk || "Nomor kontrak")}</strong><div class="muted">${escapeHtml(state.kontrak.namaPaket)}</div></div>
+      <div class="row-actions">
+        <button type="button" class="btn" id="btn-bayar-hub">Kembali ke daftar dokumen</button>
+        <button type="button" class="btn" id="btn-ganti-bayar-paket">Ganti nomor kontrak</button>
+      </div>
+    </div>
+    <div class="card no-print" style="margin-bottom:16px">
     <div class="row-actions">${state.pencairan.map((tr, i) => `<button class="btn ${i === state.ui.selectedTerminIdx ? "btn-primary" : ""}" data-termin="${i}">${escapeHtml(tr.label)}</button>`).join("")}
       <button class="btn" id="add-termin">Tambah termin</button>
       <button class="btn" id="del-termin">Hapus termin</button>
@@ -523,6 +615,10 @@ document.addEventListener("click", (e) => {
   const nav = e.target.closest("[data-nav]");
   if (nav) {
     if (nav.dataset.nav === "kontrak") state.ui.kontrakPicked = false;
+    if (nav.dataset.nav === "pencairan") {
+      state.ui.pembayaranView = "hub";
+      state.ui.pembayaranKontrakPicked = false;
+    }
     navigate(nav.dataset.nav);
   }
   if (e.target.dataset.tab) { state.ui.inputTab = e.target.dataset.tab; navigate("input"); }
@@ -600,6 +696,52 @@ document.addEventListener("click", (e) => {
       navigate("kontrak");
       toast("Kontrak dihapus.");
     };
+  }
+  const bayarFilter = e.target.closest("[data-bayar-filter]");
+  if (bayarFilter) {
+    state.ui.pembayaranFilter = bayarFilter.dataset.bayarFilter;
+    navigate("pencairan");
+    return;
+  }
+  const bayarDoc = e.target.closest("[data-bayar-doc]");
+  if (bayarDoc) {
+    if (bayarDoc.dataset.bayarKelompok === "umum") {
+      state.ui.selectedDocUmum = bayarDoc.dataset.bayarDoc;
+      state.ui.pembayaranView = "umum";
+    } else {
+      state.ui.selectedDoc2 = bayarDoc.dataset.bayarDoc;
+      state.ui.pembayaranCari = "";
+      state.ui.pembayaranView = state.ui.pembayaranKontrakPicked ? "kontrak" : "pilih_kontrak";
+    }
+    navigate("pencairan");
+    return;
+  }
+  const pickBayar = e.target.closest("[data-pick-bayar-paket]");
+  if (pickBayar) {
+    loadPaket(state, pickBayar.dataset.pickBayarPaket);
+    state.ui.pembayaranKontrakPicked = true;
+    state.ui.pembayaranView = "kontrak";
+    noteActivity("Pilih kontrak pembayaran", state.kontrak.nomor.spk || state.kontrak.namaPaket);
+    navigate("pencairan");
+    return;
+  }
+  if (e.target.id === "btn-bayar-hub") {
+    state.ui.pembayaranView = "hub";
+    state.ui.pembayaranCari = "";
+    navigate("pencairan");
+    return;
+  }
+  if (e.target.id === "btn-ganti-bayar-paket") {
+    state.ui.pembayaranKontrakPicked = false;
+    state.ui.pembayaranView = "pilih_kontrak";
+    state.ui.pembayaranCari = "";
+    navigate("pencairan");
+    return;
+  }
+  if (e.target.dataset.bayarUmum) {
+    state.ui.selectedDocUmum = e.target.dataset.bayarUmum;
+    navigate("pencairan");
+    return;
   }
   if (e.target.dataset.doc2) { state.ui.selectedDoc2 = e.target.dataset.doc2; navigate("pencairan"); }
   if (e.target.dataset.termin) { state.ui.selectedTerminIdx = Number(e.target.dataset.termin); navigate("pencairan"); }
@@ -817,6 +959,21 @@ document.addEventListener("drop", (e) => {
   zone.classList.remove("drag");
   const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
   if (file && canEditPage(auth, session, "dpa")) handleDpaFile(file);
+});
+
+document.addEventListener("input", (e) => {
+  const t = e.target;
+  if (!t || t.dataset.bayarCari === undefined) return;
+  state.ui.pembayaranCari = t.value;
+  persist();
+  const caret = t.selectionStart;
+  const id = t.id;
+  navigate("pencairan");
+  const again = document.getElementById(id);
+  if (again) {
+    again.focus();
+    if (caret != null) again.setSelectionRange(caret, caret);
+  }
 });
 
 document.addEventListener("change", (e) => {
