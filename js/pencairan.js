@@ -35,6 +35,34 @@ const SUMBER_LABEL = {
   EXTERNAL_OTHER: "Lainnya"
 };
 
+const BAGIAN_RINCIAN_CAIR = [
+  ["pembayaran", "Pembayaran dan status"],
+  ["pajak", "Pajak dan denda"],
+  ["dokumen", "Nomor dan tanggal dokumen"],
+  ["kontrak", "Kontrak dan pejabat"],
+  ["item", "Item pekerjaan"],
+  ["lokasi", "Lokasi serah terima"],
+  ["verifikasi", "Verifikasi dan bukti kas"],
+  ["hardcopy", "Unggah hard copy"]
+];
+const BAGIAN_KONTRAK_CAIR = [
+  ["paket", "Paket dan kontrak"],
+  ["penyedia", "Penyedia"],
+  ["pejabat", "Pejabat penandatangan"],
+  ["sk", "SK PPTK"]
+];
+const DOKUMEN_NOMOR_CAIR = [
+  ["sppbj", "SPPBJ", "nomorSppbj", "tanggalSppbj"],
+  ["ppbj", "PPBJ", "nomorPpbj", "tanggalPpbj"],
+  ["bapp", "BAPP", "nomorBapp", "tanggalBapp"],
+  ["bast", "BAST", "nomorBast", "tanggalBast"],
+  ["ba_peny", "BA Penyerahan", "nomorBaPeny", "tanggalBaPeny"],
+  ["lamp_peny", "Lampiran BA penyerahan", "", "tanggalLampBaPeny"],
+  ["ba_adm", "BA Pemeriksaan Administratif", "nomorBaPemAdm", "tanggalBaPemAdm"],
+  ["ba_pemb", "BA Pembayaran", "nomorBaPemb", "tanggalBaPemb"],
+  ["bpk", "Bukti kas", "nomorBuktiKas", "tanggalBuktiKas"]
+];
+
 let pencairanDraft = null;
 
 function sumberBadge(sourceType) {
@@ -435,6 +463,9 @@ function ensurePencairanShape(state) {
   if (!state.ui.cairDetailId) state.ui.cairDetailId = "";
   if (!state.ui.cairDocId || !PRINT_DOCUMENTS.some((doc) => doc.id === state.ui.cairDocId)) state.ui.cairDocId = "resume";
   if (!state.ui.cairDetailTab) state.ui.cairDetailTab = "rincian";
+  if (!BAGIAN_RINCIAN_CAIR.some((row) => row[0] === state.ui.cairRincianBagian)) state.ui.cairRincianBagian = "pembayaran";
+  if (!BAGIAN_KONTRAK_CAIR.some((row) => row[0] === state.ui.cairKontrakBagian)) state.ui.cairKontrakBagian = "paket";
+  if (!DOKUMEN_NOMOR_CAIR.some((row) => row[0] === state.ui.cairDokumenPilih)) state.ui.cairDokumenPilih = "bast";
   if (state.ui.cairUkuranKertas !== "F4") state.ui.cairUkuranKertas = "A4";
   if (state.ui.cairBundleOpen == null) state.ui.cairBundleOpen = false;
   if (state.ui.cairBundleActive == null) state.ui.cairBundleActive = false;
@@ -1082,19 +1113,22 @@ function renderRiwayatTab(state) {
           <button type="button" class="btn btn-primary" data-cair-add>+ Tambah Pencairan</button>
         </div>
       </div>
-      <div class="cair-filters">
-        <div class="field"><label>Pencarian</label><input data-cair-filter="cari" value="${escapeHtml(f.cari)}" placeholder="Uraian, penyedia, nomor kontrak, SP2D" /></div>
-        <div class="field"><label>Sumber</label><select data-cair-filter="sumber">
-          ${[["semua","Semua"],["INTERNAL","Internal"],["INAPROC","INAPROC"],["SPSE","SPSE"],["LAINNYA","Lainnya"]].map(([v,l]) => `<option value="${v}" ${f.sumber === v ? "selected" : ""}>${l}</option>`).join("")}
-        </select></div>
-        <div class="field"><label>Status bayar</label><select data-cair-filter="status">
-          <option value="semua">Semua</option>
-          ${Object.keys(STATUS_LABEL).map((key) => `<option value="${key}" ${f.status === key ? "selected" : ""}>${STATUS_LABEL[key]}</option>`).join("")}
-        </select></div>
-        <div class="field"><label>Kode rekening</label><select data-cair-filter="rekening"><option value="">Semua</option>${rekeningOpts.map((rek) => `<option value="${escapeHtml(rek)}" ${f.rekening === rek ? "selected" : ""}>${escapeHtml(rek)}</option>`).join("")}</select></div>
-        <div class="field"><label>Bulan bayar</label><input data-cair-filter="bulan" type="month" value="${escapeHtml(f.bulan)}" /></div>
-        <div class="field"><label>Tanggal bayar</label><input data-cair-filter="tanggal" type="date" value="${escapeHtml(f.tanggal)}" /></div>
-      </div>
+      <details class="cair-saringan"${f.cari || f.sumber !== "semua" || f.status !== "semua" || f.rekening || f.bulan || f.tanggal ? " open" : ""}>
+        <summary>Saringan riwayat</summary>
+        <div class="cair-filters">
+          <div class="field"><label>Pencarian</label><input data-cair-filter="cari" value="${escapeHtml(f.cari)}" placeholder="Uraian, penyedia, nomor kontrak, SP2D" /></div>
+          <div class="field"><label>Sumber</label><select data-cair-filter="sumber">
+            ${[["semua","Semua"],["INTERNAL","Internal"],["INAPROC","INAPROC"],["SPSE","SPSE"],["LAINNYA","Lainnya"]].map(([v,l]) => `<option value="${v}" ${f.sumber === v ? "selected" : ""}>${l}</option>`).join("")}
+          </select></div>
+          <div class="field"><label>Status bayar</label><select data-cair-filter="status">
+            <option value="semua">Semua</option>
+            ${Object.keys(STATUS_LABEL).map((key) => `<option value="${key}" ${f.status === key ? "selected" : ""}>${STATUS_LABEL[key]}</option>`).join("")}
+          </select></div>
+          <div class="field"><label>Kode rekening</label><select data-cair-filter="rekening"><option value="">Semua</option>${rekeningOpts.map((rek) => `<option value="${escapeHtml(rek)}" ${f.rekening === rek ? "selected" : ""}>${escapeHtml(rek)}</option>`).join("")}</select></div>
+          <div class="field"><label>Bulan bayar</label><input data-cair-filter="bulan" type="month" value="${escapeHtml(f.bulan)}" /></div>
+          <div class="field"><label>Tanggal bayar</label><input data-cair-filter="tanggal" type="date" value="${escapeHtml(f.tanggal)}" /></div>
+        </div>
+      </details>
       <div class="cair-table-wrap"><table class="data">
         <thead><tr><th>No</th><th>Tgl Bayar / Input</th><th>Sumber</th><th>Penyedia & Paket</th><th>No. Kontrak</th><th>Kode Rekening</th><th>Bruto</th><th>Pajak</th><th>Bersih</th><th>Status</th><th>Aksi</th></tr></thead>
         <tbody>${rows.map((disb, idx) => {
@@ -1162,33 +1196,91 @@ function fieldCair(label, attr, value, type) {
   return `<div class="field"><label>${escapeHtml(label)}</label><input ${attr} ${type ? `type="${type}"` : ""} value="${escapeHtml(value == null ? "" : value)}" /></div>`;
 }
 
-function renderKelengkapanPencairan(contract, disb, state) {
+function htmlCatatanPencairan(issues) {
+  if (!issues.length) return "";
+  const adaError = issues.some((it) => it.level === "error");
+  return `<details class="cair-catatan no-print"${adaError ? " open" : ""}>
+    <summary>${issues.length} catatan pemeriksaan</summary>
+    ${issues.map((it) => `<div class="issue ${it.level}"><strong>${escapeHtml(it.title)}</strong><div>${escapeHtml(it.detail)}</div></div>`).join("")}
+  </details>`;
+}
+
+function renderBagianPembayaran(contract, disb) {
+  return `<div class="card no-print">
+      <h3>Pembayaran dan status</h3>
+      <div class="grid grid-2">
+        <div class="field"><label>Status</label><select data-cair-edit="status">${Object.keys(STATUS_LABEL).map((key) => `<option value="${key}" ${disb.status === key ? "selected" : ""}>${STATUS_LABEL[key]}</option>`).join("")}</select></div>
+        <div class="field"><label>Tanggal bayar</label><input data-cair-edit="tanggalBayar" type="date" value="${escapeHtml(disb.tanggalBayar || "")}" /></div>
+        <div class="field"><label>Nomor SP2D</label><input data-cair-edit="nomorSp2dAtauRefCms" value="${escapeHtml(disb.nomorSp2dAtauRefCms || "")}" /></div>
+        ${fieldCair("Nilai bruto", 'data-cair-nilai="nilaiBruto"', disb.nilaiBruto, "number")}
+        <div class="field"><label>Lokasi pemeriksaan</label><input data-cair-meta="lokasiPemeriksaan" value="${escapeHtml(disb.dokumenMeta.lokasiPemeriksaan || "Kota Batam")}" />${typeof tautanGoogleMaps === "function" ? tautanGoogleMaps(disb.dokumenMeta.lokasiPemeriksaan || "Kota Batam") : ""}</div>
+        <div class="field"><label>Jumlah rangkap</label><input data-cair-meta="jumlahRangkap" type="number" value="${escapeHtml(disb.dokumenMeta.jumlahRangkap || 3)}" /></div>
+        <div class="field"><label>Persentase selesai</label><input data-cair-meta="persentaseSelesai" type="number" value="${escapeHtml(disb.dokumenMeta.persentaseSelesai == null ? 100 : disb.dokumenMeta.persentaseSelesai)}" /></div>
+      </div>
+      <label class="check-line"><input type="checkbox" data-cair-ppk-terpisah ${contract.tampilkanPpkTerpisahBaPeny ? "checked" : ""}/> Tampilkan Pejabat PPK Terpisah di BA PENY</label>
+      ${contract.tampilkanPpkTerpisahBaPeny ? `<div class="grid grid-2">
+        <div class="field"><label>Nama PPK penyerah</label><input data-cair-ppk-menyerahkan="ppkMenyerahkanNama" value="${escapeHtml(contract.pejabat.ppkMenyerahkanNama || "")}" /></div>
+        <div class="field"><label>NIP PPK penyerah</label><input data-cair-ppk-menyerahkan="ppkMenyerahkanNip" value="${escapeHtml(contract.pejabat.ppkMenyerahkanNip || "")}" /></div>
+      </div>` : ""}
+    </div>`;
+}
+
+function renderBagianPajak(contract, disb, state) {
+  return `<div class="card no-print">
+      <h3>Pajak dan denda</h3>
+      <p class="muted">Pilih jenis pajak atau potongan. Hanya baris yang dipilih yang dihitung dan ditampilkan.</p>
+      ${typeof htmlPilihanPajakDisb === "function" ? htmlPilihanPajakDisb(disb, contract, state, true) : ""}
+    </div>`;
+}
+
+function renderBagianDokumen(disb, state) {
+  const meta = disb.dokumenMeta || {};
+  const dipilih = DOKUMEN_NOMOR_CAIR.find((row) => row[0] === state.ui.cairDokumenPilih) || DOKUMEN_NOMOR_CAIR[3];
+  const [, label, nomor, tanggal] = dipilih;
+  return `<div class="card no-print">
+      <h3>Nomor dan tanggal dokumen</h3>
+      <p class="muted">Pilih satu dokumen. Nomor dokumen lain tetap tersimpan.</p>
+      <div class="field"><label>Dokumen</label>
+        <select data-cair-dokumen-pilih>
+          ${DOKUMEN_NOMOR_CAIR.map(([id, nama]) => `<option value="${id}" ${id === dipilih[0] ? "selected" : ""}>${escapeHtml(nama)}</option>`).join("")}
+        </select>
+      </div>
+      <div class="grid grid-2">
+        ${nomor ? fieldCair("Nomor " + label, `data-cair-meta="${nomor}"`, meta[nomor]) : ""}
+        ${fieldCair("Tanggal " + label, `data-cair-meta="${tanggal}"`, meta[tanggal], "date")}
+      </div>
+    </div>`;
+}
+
+function renderBagianKontrak(contract, state) {
   const p = contract.pejabat || {};
   const s = contract.penyedia || {};
-  const meta = disb.dokumenMeta || {};
   const sk = contract.skPptk || {};
-  const itemRows = (contract.items || []).map((it, idx) => `<tr>
-    <td>${idx + 1}</td>
-    <td><input data-cair-item="${idx}" data-cair-item-field="uraian" value="${escapeHtml(it.uraian || "")}" /></td>
-    <td><input data-cair-item="${idx}" data-cair-item-field="spesifikasiTeknis" value="${escapeHtml(it.spesifikasiTeknis || "")}" /></td>
-    <td><input data-cair-item="${idx}" data-cair-item-field="vol" type="number" value="${escapeHtml(it.vol == null ? "" : it.vol)}" /></td>
-    <td><input data-cair-item="${idx}" data-cair-item-field="satuan" value="${escapeHtml(it.satuan || "")}" /></td>
-    <td><input data-cair-item="${idx}" data-cair-item-field="hargaSatuan" type="number" value="${escapeHtml(it.hargaSatuan == null ? "" : it.hargaSatuan)}" /></td>
-    <td><button type="button" class="btn btn-small" data-cair-item-del="${idx}">Hapus</button></td>
-  </tr>`).join("");
-  const dok = [
-    ["SPPBJ", "nomorSppbj", "tanggalSppbj"],
-    ["PPBJ", "nomorPpbj", "tanggalPpbj"],
-    ["BAPP", "nomorBapp", "tanggalBapp"],
-    ["BAST", "nomorBast", "tanggalBast"],
-    ["BA Penyerahan", "nomorBaPeny", "tanggalBaPeny"],
-    ["BA Pemeriksaan Administratif", "nomorBaPemAdm", "tanggalBaPemAdm"],
-    ["BA Pembayaran", "nomorBaPemb", "tanggalBaPemb"]
-  ];
-  return `<div class="card no-print" style="margin-top:12px">
-      <h3>Data kontrak dan pejabat</h3>
-      <p class="muted">Isi di sini agar Resume dan dokumen cetak tidak memakai nama contoh.</p>
-      <div class="grid grid-2">
+  const bagian = state.ui.cairKontrakBagian || "paket";
+  const isi = bagian === "penyedia" ? `<div class="grid grid-2">
+        ${fieldCair("Penyedia", 'data-cair-penyedia-edit="nama"', s.nama)}
+        ${fieldCair("Direktur", 'data-cair-penyedia-edit="direktur"', s.direktur)}
+        ${fieldCair("Alamat penyedia", 'data-cair-penyedia-edit="alamat"', s.alamat)}
+        ${fieldCair("NPWP penyedia", 'data-cair-penyedia-edit="npwp"', s.npwp)}
+      </div>`
+    : bagian === "pejabat" ? `<div class="grid grid-2">
+        ${fieldCair("Nama PA", 'data-cair-pejabat="paNama"', p.paNama)}
+        ${fieldCair("NIP PA", 'data-cair-pejabat="paNip"', p.paNip)}
+        ${fieldCair("Nama PPK", 'data-cair-pejabat="ppkNama"', p.ppkNama)}
+        ${fieldCair("NIP PPK", 'data-cair-pejabat="ppkNip"', p.ppkNip)}
+        ${fieldCair("Nama PPTK", 'data-cair-pejabat="pptkNama"', p.pptkNama)}
+        ${fieldCair("NIP PPTK", 'data-cair-pejabat="pptkNip"', p.pptkNip)}
+        ${fieldCair("Nama BPP", 'data-cair-pejabat="bppNama"', p.bppNama)}
+        ${fieldCair("NIP BPP", 'data-cair-pejabat="bppNip"', p.bppNip)}
+        ${fieldCair("Nama pengurus barang", 'data-cair-pejabat="pengurusBarangNama"', p.pengurusBarangNama)}
+        ${fieldCair("NIP pengurus barang", 'data-cair-pejabat="pengurusBarangNip"', p.pengurusBarangNip)}
+      </div>`
+    : bagian === "sk" ? `<div class="grid grid-2">
+        ${fieldCair("Nomor SK PPTK", 'data-cair-sk="nomorSk"', sk.nomorSk)}
+        ${fieldCair("Tanggal SK PPTK", 'data-cair-sk="tanggalSk"', sk.tanggalSk, "date")}
+      </div>
+      <div class="field"><label>Tentang SK PPTK</label><input data-cair-sk="tentang" value="${escapeHtml(sk.tentang || "")}" /></div>`
+    : `<div class="grid grid-2">
         ${fieldCair("Nama paket", 'data-cair-kontrak="namaPaket"', contract.namaPaket)}
         ${fieldCair("Nomor kontrak", 'data-cair-kontrak="nomorKontrak"', contract.nomorKontrak)}
         <div class="field"><label>Jenis kontrak</label><select data-cair-kontrak="jenisKontrak"><option value="SPK" ${contract.jenisKontrak !== "SP" ? "selected" : ""}>SPK</option><option value="SP" ${contract.jenisKontrak === "SP" ? "selected" : ""}>Surat Pesanan</option></select></div>
@@ -1201,38 +1293,63 @@ function renderKelengkapanPencairan(contract, disb, state) {
         ${fieldCair("Sumber dana", 'data-cair-kontrak="sumberDana"', contract.sumberDana)}
         ${fieldCair("Nilai pagu", 'data-cair-kontrak="nilaiPagu"', contract.nilaiPagu, "number")}
         ${fieldCair("Nilai kontrak", 'data-cair-kontrak="nilaiKontrak"', contract.nilaiKontrak, "number")}
-        ${fieldCair("Penyedia", 'data-cair-penyedia-edit="nama"', s.nama)}
-        ${fieldCair("Direktur", 'data-cair-penyedia-edit="direktur"', s.direktur)}
-        ${fieldCair("Alamat penyedia", 'data-cair-penyedia-edit="alamat"', s.alamat)}
-        ${fieldCair("NPWP penyedia", 'data-cair-penyedia-edit="npwp"', s.npwp)}
-        ${fieldCair("Nama PA", 'data-cair-pejabat="paNama"', p.paNama)}
-        ${fieldCair("NIP PA", 'data-cair-pejabat="paNip"', p.paNip)}
-        ${fieldCair("Nama PPK", 'data-cair-pejabat="ppkNama"', p.ppkNama)}
-        ${fieldCair("NIP PPK", 'data-cair-pejabat="ppkNip"', p.ppkNip)}
-        ${fieldCair("Nama PPTK", 'data-cair-pejabat="pptkNama"', p.pptkNama)}
-        ${fieldCair("NIP PPTK", 'data-cair-pejabat="pptkNip"', p.pptkNip)}
-        ${fieldCair("Nama BPP", 'data-cair-pejabat="bppNama"', p.bppNama)}
-        ${fieldCair("NIP BPP", 'data-cair-pejabat="bppNip"', p.bppNip)}
-        ${fieldCair("Nama pengurus barang", 'data-cair-pejabat="pengurusBarangNama"', p.pengurusBarangNama)}
-        ${fieldCair("NIP pengurus barang", 'data-cair-pejabat="pengurusBarangNip"', p.pengurusBarangNip)}
-        ${fieldCair("Nomor SK PPTK", 'data-cair-sk="nomorSk"', sk.nomorSk)}
-        ${fieldCair("Tanggal SK PPTK", 'data-cair-sk="tanggalSk"', sk.tanggalSk, "date")}
+      </div>`;
+  return `<div class="card no-print">
+      <h3>Kontrak dan pejabat</h3>
+      <p class="muted">Pilih kelompok data agar isian cetak tidak menumpuk ke bawah.</p>
+      <div class="field"><label>Kelompok data</label>
+        <select data-cair-kontrak-bagian>
+          ${BAGIAN_KONTRAK_CAIR.map(([id, nama]) => `<option value="${id}" ${id === bagian ? "selected" : ""}>${escapeHtml(nama)}</option>`).join("")}
+        </select>
       </div>
-      <div class="field"><label>Tentang SK PPTK</label><input data-cair-sk="tentang" value="${escapeHtml(sk.tentang || "")}" /></div>
-    </div>
-    <div class="card no-print" style="margin-top:12px">
+      ${isi}
+    </div>`;
+}
+
+function renderBagianItem(contract) {
+  const itemRows = (contract.items || []).map((it, idx) => `<tr>
+    <td>${idx + 1}</td>
+    <td><input data-cair-item="${idx}" data-cair-item-field="uraian" value="${escapeHtml(it.uraian || "")}" /></td>
+    <td><input data-cair-item="${idx}" data-cair-item-field="spesifikasiTeknis" value="${escapeHtml(it.spesifikasiTeknis || "")}" /></td>
+    <td><input data-cair-item="${idx}" data-cair-item-field="vol" type="number" value="${escapeHtml(it.vol == null ? "" : it.vol)}" /></td>
+    <td><input data-cair-item="${idx}" data-cair-item-field="satuan" value="${escapeHtml(it.satuan || "")}" /></td>
+    <td><input data-cair-item="${idx}" data-cair-item-field="hargaSatuan" type="number" value="${escapeHtml(it.hargaSatuan == null ? "" : it.hargaSatuan)}" /></td>
+    <td><button type="button" class="btn btn-small" data-cair-item-del="${idx}">Hapus</button></td>
+  </tr>`).join("");
+  return `<div class="card no-print">
       <div class="toolbar"><h3>Item pekerjaan</h3><button type="button" class="btn" data-cair-item-add>Tambah item</button></div>
       <table class="data"><thead><tr><th>No</th><th>Uraian</th><th>Spesifikasi</th><th>Vol</th><th>Satuan</th><th>Harga satuan</th><th></th></tr></thead>
       <tbody>${itemRows || `<tr><td colspan="7">Belum ada item. Tambahkan agar lampiran tidak hanya menampilkan ringkasan paket.</td></tr>`}</tbody></table>
-    </div>
-    <div class="card no-print" style="margin-top:12px">
-      <h3>Nilai pencairan dan nomor dokumen</h3>
-      <div class="grid grid-2">
-        ${fieldCair("Nilai bruto", 'data-cair-nilai="nilaiBruto"', disb.nilaiBruto, "number")}
-        ${dok.map(([label, nomor, tanggal]) => fieldCair("Nomor " + label, `data-cair-meta="${nomor}"`, meta[nomor]) + fieldCair("Tanggal " + label, `data-cair-meta="${tanggal}"`, meta[tanggal], "date")).join("")}
-      </div>
-      ${typeof htmlPilihanPajakDisb === "function" ? htmlPilihanPajakDisb(disb, contract, state, true) : ""}
     </div>`;
+}
+
+function renderBagianHardcopy() {
+  return `<div class="card no-print">
+      <h3>Unggah hard copy</h3>
+      <div class="grid grid-2">
+        <div class="field"><label>Unggah scan bukti</label><input type="file" id="hardcopy-file" accept=".pdf,.jpg,.jpeg,.png" /></div>
+        <div class="field"><label>Jenis bukti</label><select id="hardcopy-kategori">
+          <option value="SCAN_BA_TTD">Scan BA bertanda tangan</option>
+          <option value="SCAN_SPK_TTD">Scan SPK bertanda tangan</option>
+          <option value="SCAN_BUKTI_KAS_TTD">Scan bukti kas bertanda tangan</option>
+          <option value="BUKTI_TRANSFER_SP2D">Bukti transfer SP2D</option>
+          <option value="BUKTI_SIPD_RI">Bukti SIPD-RI</option>
+        </select></div>
+      </div>
+      <p class="muted">PPTK, PPK, PA, BPP, dan Pengurus Barang meninjau serta menandatangani di kertas. Mereka tidak masuk ke aplikasi.</p>
+    </div>`;
+}
+
+function renderKelengkapanPencairan(contract, disb, state) {
+  const bagian = state.ui.cairRincianBagian || "pembayaran";
+  if (bagian === "pajak") return renderBagianPajak(contract, disb, state);
+  if (bagian === "dokumen") return renderBagianDokumen(disb, state);
+  if (bagian === "kontrak") return renderBagianKontrak(contract, state);
+  if (bagian === "item") return renderBagianItem(contract);
+  if (bagian === "lokasi") return typeof renderEditorLokasiPencairan === "function" ? renderEditorLokasiPencairan(state, contract, disb) : "";
+  if (bagian === "verifikasi") return typeof renderTahap2bRincian === "function" ? renderTahap2bRincian(contract, disb) : "";
+  if (bagian === "hardcopy") return renderBagianHardcopy();
+  return renderBagianPembayaran(contract, disb);
 }
 
 function renderDetailPencairan(state) {
@@ -1259,7 +1376,8 @@ function renderDetailPencairan(state) {
   PRINT_DOCUMENTS.forEach((item) => {
     if (!clusters.includes(item.cluster)) clusters.push(item.cluster);
   });
-  return `${typeof renderHardcopyPanel === "function" ? renderHardcopyPanel(state, contract, disb) : ""}<div class="toolbar no-print">
+  const siapDoc = typeof kesiapanDokumenCetak === "function" ? kesiapanDokumenCetak(state, contract, disb, doc) : { label: statusDokumenCetak(contract, disb, doc), kelas: "" };
+  return `${typeof renderHardcopyPanel === "function" ? renderHardcopyPanel(state, contract, disb, { unggah: false }) : ""}<div class="toolbar no-print">
       <div><strong>${escapeHtml(contract.namaPaket)}</strong><div class="muted">${escapeHtml(contract.nomorKontrak)} · ${escapeHtml(sumberBadge(contract.sourceType))}${contract.contoh ? " · data contoh" : ""}</div></div>
       <button type="button" class="btn" data-cair-back-list>Kembali ke riwayat</button>
     </div>
@@ -1267,37 +1385,27 @@ function renderDetailPencairan(state) {
       <button type="button" class="btn ${state.ui.cairDetailTab === "rincian" ? "active" : ""}" data-cair-detail-tab="rincian">Rincian</button>
       <button type="button" class="btn ${state.ui.cairDetailTab === "cetak" ? "active" : ""}" data-cair-detail-tab="cetak">Cetak Dokumen (${PRINT_DOCUMENTS.length})</button>
     </div>
-    <div class="print-hidden no-print">${issues.map((it) => `<div class="issue ${it.level}"><strong>${escapeHtml(it.title)}</strong><div>${escapeHtml(it.detail)}</div></div>`).join("")}</div>
-    ${state.ui.cairDetailTab !== "cetak" ? `<div class="card no-print">
-      <p>Bruto ${formatRupiah(disb.nilaiBruto)}${pajakPemotong(disb) ? " · Pajak " + formatRupiah(pajakPemotong(disb)) : ""}${Number(disb.denda) ? " · Denda " + formatRupiah(disb.denda) : ""} · Bersih ${formatRupiah(nilaiBersihDisb(disb))}</p>
-      <p>${escapeHtml(terbilangRupiah(nilaiBersihDisb(disb)))}</p>
-      <p>Status ${escapeHtml(STATUS_LABEL[disb.status] || disb.status)} · ${escapeHtml(disb.labelPembayaran)}</p>
-      <div class="grid grid-2">
-        <div class="field"><label>Status</label><select data-cair-edit="status">${Object.keys(STATUS_LABEL).map((key) => `<option value="${key}" ${disb.status === key ? "selected" : ""}>${STATUS_LABEL[key]}</option>`).join("")}</select></div>
-        <div class="field"><label>Tanggal bayar</label><input data-cair-edit="tanggalBayar" type="date" value="${escapeHtml(disb.tanggalBayar || "")}" /></div>
-        <div class="field"><label>Nomor SP2D</label><input data-cair-edit="nomorSp2dAtauRefCms" value="${escapeHtml(disb.nomorSp2dAtauRefCms || "")}" /></div>
-        <div class="field"><label>Nomor BA administratif</label><input data-cair-meta="nomorBaPemAdm" value="${escapeHtml(disb.dokumenMeta.nomorBaPemAdm || "")}" /></div>
-        <div class="field"><label>Nomor BA pembayaran</label><input data-cair-meta="nomorBaPemb" value="${escapeHtml(disb.dokumenMeta.nomorBaPemb || "")}" /></div>
-        <div class="field"><label>Tanggal lampiran BA penyerahan</label><input data-cair-meta="tanggalLampBaPeny" type="date" value="${escapeHtml(disb.dokumenMeta.tanggalLampBaPeny || "")}" /></div>
-        <div class="field"><label>Lokasi pemeriksaan</label><input data-cair-meta="lokasiPemeriksaan" value="${escapeHtml(disb.dokumenMeta.lokasiPemeriksaan || "Kota Batam")}" />${typeof tautanGoogleMaps === "function" ? tautanGoogleMaps(disb.dokumenMeta.lokasiPemeriksaan || "Kota Batam") : ""}</div>
-        <div class="field"><label>Jumlah rangkap</label><input data-cair-meta="jumlahRangkap" type="number" value="${escapeHtml(disb.dokumenMeta.jumlahRangkap || 3)}" /></div>
-        <div class="field"><label>Persentase selesai</label><input data-cair-meta="persentaseSelesai" type="number" value="${escapeHtml(disb.dokumenMeta.persentaseSelesai == null ? 100 : disb.dokumenMeta.persentaseSelesai)}" /></div>
+    ${htmlCatatanPencairan(issues)}
+    ${state.ui.cairDetailTab !== "cetak" ? `<div class="card cair-bagian-bar no-print">
+      <div class="cair-ringkas-tetap">
+        <strong>Bruto ${formatRupiah(disb.nilaiBruto)}${pajakPemotong(disb) ? " · Pajak " + formatRupiah(pajakPemotong(disb)) : ""}${Number(disb.denda) ? " · Denda " + formatRupiah(disb.denda) : ""} · Bersih ${formatRupiah(nilaiBersihDisb(disb))}</strong>
+        <div class="muted">${escapeHtml(terbilangRupiah(nilaiBersihDisb(disb)))}</div>
+        <div class="muted">Status ${escapeHtml(STATUS_LABEL[disb.status] || disb.status)} · ${escapeHtml(disb.labelPembayaran)}</div>
       </div>
-      <label class="check-line"><input type="checkbox" data-cair-ppk-terpisah ${contract.tampilkanPpkTerpisahBaPeny ? "checked" : ""}/> Tampilkan Pejabat PPK Terpisah di BA PENY</label>
-      ${contract.tampilkanPpkTerpisahBaPeny ? `<div class="grid grid-2">
-        <div class="field"><label>Nama PPK penyerah</label><input data-cair-ppk-menyerahkan="ppkMenyerahkanNama" value="${escapeHtml(contract.pejabat.ppkMenyerahkanNama || "")}" /></div>
-        <div class="field"><label>NIP PPK penyerah</label><input data-cair-ppk-menyerahkan="ppkMenyerahkanNip" value="${escapeHtml(contract.pejabat.ppkMenyerahkanNip || "")}" /></div>
-      </div>` : ""}
+      <div class="field"><label>Bagian rincian</label>
+        <select data-cair-rincian-bagian>
+          ${BAGIAN_RINCIAN_CAIR.map(([id, nama]) => `<option value="${id}" ${state.ui.cairRincianBagian === id ? "selected" : ""}>${escapeHtml(nama)}</option>`).join("")}
+        </select>
+      </div>
     </div>
-    ${typeof renderEditorLokasiPencairan === "function" ? renderEditorLokasiPencairan(state, contract, disb) : ""}
-    ${renderKelengkapanPencairan(contract, disb, state)}
-    ${typeof renderTahap2bRincian === "function" ? renderTahap2bRincian(contract, disb) : ""}` : `<div class="doc-layout">
+    ${renderKelengkapanPencairan(contract, disb, state)}` : `<div class="doc-layout doc-layout-ringkas">
       <div class="card doc-list no-print">
-        <p class="muted">${PRINT_DOCUMENTS.length} dokumen cetak yang sama untuk setiap sumber.</p>
-        ${clusters.map((cluster) => `<div class="cair-cluster">${escapeHtml(cluster)}</div>${PRINT_DOCUMENTS.filter((item) => item.cluster === cluster).map((item) => {
-          const siap = typeof kesiapanDokumenCetak === "function" ? kesiapanDokumenCetak(state, contract, disb, item) : { label: statusDokumenCetak(contract, disb, item), kelas: "" };
-          return `<button type="button" class="${item.id === doc.id ? "active" : ""}" data-cair-doc="${item.id}">${escapeHtml(item.title)}<small class="${siap.kelas}">${escapeHtml(siap.label)} · ${item.orientasi}</small></button>`;
-        }).join("")}`).join("")}
+        <div class="field"><label>Dokumen cetak</label>
+          <select data-cair-doc-pilih>
+            ${clusters.map((cluster) => `<optgroup label="${escapeHtml(cluster)}">${PRINT_DOCUMENTS.filter((item) => item.cluster === cluster).map((item) => `<option value="${item.id}" ${item.id === doc.id ? "selected" : ""}>${escapeHtml(item.title)}</option>`).join("")}</optgroup>`).join("")}
+          </select>
+        </div>
+        <p class="muted"><span class="${siapDoc.kelas}">${escapeHtml(siapDoc.label)}</span> · ${escapeHtml(doc.orientasi)}</p>
       </div>
       <div>
         <div class="toolbar no-print"><strong>${state.ui.cairBundleActive ? "Bundel cetak" : escapeHtml(doc.title)}</strong>
@@ -1447,7 +1555,7 @@ function handlePencairanClick(e, state) {
     return true;
   }
   const detail = e.target.closest("[data-cair-detail]");
-  if (detail) { state.ui.cairDetailId = detail.dataset.cairDetail; state.ui.cairDetailTab = "rincian"; state.ui.cairBundleActive = false; state.ui.cairBundleOpen = false; return true; }
+  if (detail) { state.ui.cairDetailId = detail.dataset.cairDetail; state.ui.cairDetailTab = "rincian"; state.ui.cairRincianBagian = "pembayaran"; state.ui.cairBundleActive = false; state.ui.cairBundleOpen = false; return true; }
   const docs = e.target.closest("[data-cair-docs]");
   if (docs) { state.ui.cairDetailId = docs.dataset.cairDocs; state.ui.cairDetailTab = "cetak"; state.ui.cairDocId = "resume"; state.ui.cairBundleActive = false; state.ui.cairBundleOpen = false; return true; }
   if (e.target.closest("[data-cair-back-list]")) { state.ui.cairDetailId = ""; state.ui.cairBundleActive = false; state.ui.cairBundleOpen = false; return true; }
@@ -1489,6 +1597,22 @@ function handlePencairanInput(e, state) {
   if (t.dataset.cairFilter) {
     state.ui.cairFilter[t.dataset.cairFilter] = t.value;
     return t.dataset.cairFilter === "cari" ? "cari" : true;
+  }
+  if (t.dataset.cairRincianBagian !== undefined) {
+    state.ui.cairRincianBagian = BAGIAN_RINCIAN_CAIR.some((row) => row[0] === t.value) ? t.value : "pembayaran";
+    return true;
+  }
+  if (t.dataset.cairKontrakBagian !== undefined) {
+    state.ui.cairKontrakBagian = BAGIAN_KONTRAK_CAIR.some((row) => row[0] === t.value) ? t.value : "paket";
+    return true;
+  }
+  if (t.dataset.cairDokumenPilih !== undefined) {
+    state.ui.cairDokumenPilih = DOKUMEN_NOMOR_CAIR.some((row) => row[0] === t.value) ? t.value : "bast";
+    return true;
+  }
+  if (t.dataset.cairDocPilih !== undefined) {
+    if (PRINT_DOCUMENTS.some((doc) => doc.id === t.value)) state.ui.cairDocId = t.value;
+    return true;
   }
   if (!pencairanDraft) {
     const disb = disbursementById(state, state.ui.cairDetailId);
@@ -1634,5 +1758,30 @@ function ujiMandiriPencairan(state) {
     hasil.push({ ok: tgl.hari === "Kamis" && tgl.tanggalEyd === "Dua Puluh Empat" && tgl.tanggalAngka === "24 - 09 - 2026", nama: "formatTanggalHariIndo 24 September 2026" });
   }
   if (typeof ujiTahap2b === "function") hasil.push.apply(hasil, ujiTahap2b(state));
+  if (ca && a) {
+    const uiLama = { id: state.ui.cairDetailId, tab: state.ui.cairDetailTab, bagian: state.ui.cairRincianBagian, kontrak: state.ui.cairKontrakBagian, dok: state.ui.cairDokumenPilih };
+    state.ui.cairDetailId = a.id;
+    state.ui.cairDetailTab = "rincian";
+    state.ui.cairRincianBagian = "pembayaran";
+    const htmlBayar = renderDetailPencairan(state);
+    hasil.push({ ok: htmlBayar.includes("data-cair-rincian-bagian") && htmlBayar.includes("Pembayaran dan status") && !htmlBayar.includes("Nama paket") && !htmlBayar.includes("Checklist lampiran"), nama: "Rincian pembayaran hanya menampilkan bagian terpilih" });
+    state.ui.cairRincianBagian = "pajak";
+    hasil.push({ ok: renderDetailPencairan(state).includes("data-cair-mode-pajak-edit") && renderDetailPencairan(state).includes("<h3>Pajak dan denda</h3>") && !renderDetailPencairan(state).includes("<h3>Pembayaran dan status</h3>"), nama: "Bagian pajak memakai dropdown" });
+    state.ui.cairRincianBagian = "dokumen";
+    state.ui.cairDokumenPilih = "bast";
+    const htmlDok = renderDetailPencairan(state);
+    hasil.push({ ok: htmlDok.includes("data-cair-dokumen-pilih") && htmlDok.includes("Nomor BAST") && !htmlDok.includes("Nomor SPPBJ"), nama: "Nomor dokumen dipilih lewat dropdown" });
+    state.ui.cairRincianBagian = "kontrak";
+    state.ui.cairKontrakBagian = "pejabat";
+    const htmlPejabat = renderDetailPencairan(state);
+    hasil.push({ ok: htmlPejabat.includes("data-cair-kontrak-bagian") && htmlPejabat.includes("Nama PA") && !htmlPejabat.includes("Nama paket"), nama: "Data kontrak dipilih per kelompok" });
+    state.ui.cairDetailTab = "cetak";
+    hasil.push({ ok: renderDetailPencairan(state).includes("data-cair-doc-pilih") && !renderDetailPencairan(state).includes('data-cair-doc="'), nama: "Dokumen cetak dipilih lewat dropdown" });
+    state.ui.cairDetailId = uiLama.id;
+    state.ui.cairDetailTab = uiLama.tab;
+    state.ui.cairRincianBagian = uiLama.bagian;
+    state.ui.cairKontrakBagian = uiLama.kontrak;
+    state.ui.cairDokumenPilih = uiLama.dok;
+  }
   return hasil;
 }

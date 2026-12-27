@@ -267,6 +267,12 @@ body::before {
 .bayar-tag { display: inline-block; width: fit-content; padding: 2px 8px; border-radius: 999px; background: #eef4ff; color: var(--navy); font-size: 11px; font-weight: 700; }
 .cair-kpi { margin-bottom: 16px; }
 .cair-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
+.cair-saringan, .cair-catatan { margin: 8px 0 12px; }
+.cair-saringan summary, .cair-catatan summary { cursor: pointer; font-weight: 700; }
+.cair-bagian-bar { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(220px, .8fr); gap: 12px; align-items: end; margin-bottom: 12px; }
+.cair-bagian-bar .field { margin: 0; }
+.cair-ringkas-tetap { display: grid; gap: 2px; }
+.doc-layout-ringkas { grid-template-columns: 260px minmax(0, 1fr); }
 .cair-table-wrap { overflow: auto; }
 .cair-mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
 .cair-mode { display: grid; gap: 4px; border: 1px solid var(--line); border-radius: 14px; padding: 12px; cursor: pointer; }
@@ -998,7 +1004,7 @@ body.sidebar-collapsed .sidebar-foot .btn-ghost::after { content: "↺"; font-si
 }
 
 @media (max-width: 1100px) {
-  .grid-4, .grid-3, .grid-2, .doc-layout, .dpa-layout, .contract-pick, .bayar-grid, .cair-filters, .cair-mode-grid, .sumber-grid, .input-paket-kpi { grid-template-columns: minmax(0, 1fr); }
+  .grid-4, .grid-3, .grid-2, .doc-layout, .doc-layout-ringkas, .dpa-layout, .contract-pick, .bayar-grid, .cair-filters, .cair-bagian-bar, .cair-mode-grid, .sumber-grid, .input-paket-kpi { grid-template-columns: minmax(0, 1fr); }
   .input-paket-head-row { flex-direction: column; align-items: stretch; }
   .paper { padding: 12px; min-height: auto; }
   .topbar { flex-wrap: wrap; }

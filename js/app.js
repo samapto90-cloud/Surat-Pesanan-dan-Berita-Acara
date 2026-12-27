@@ -98,7 +98,10 @@ function navigate(page) {
       : "Riwayat pembayaran, kontrak siap cair, dan kartu kendali pagu";
     const disb = typeof disbursementById === "function" ? disbursementById(state, state.ui.cairDetailId) : null;
     if (disb && ["TTD_TERUPLOAD", "INPUT_SIPD_RI", "SUDAH_DIBAYAR", "DIARSIPKAN"].includes(disb.status)) {
-      view.querySelectorAll(".card input, .card select, .card textarea").forEach((el) => { el.disabled = true; });
+      view.querySelectorAll(".card input, .card select, .card textarea").forEach((el) => {
+        if (el.matches("[data-cair-rincian-bagian], [data-cair-kontrak-bagian], [data-cair-dokumen-pilih], [data-cair-doc-pilih]")) return;
+        el.disabled = true;
+      });
     }
   }
   if (page === "admin") {
