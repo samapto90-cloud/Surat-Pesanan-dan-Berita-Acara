@@ -15,9 +15,10 @@ function hardcopyStatus(disb) {
   return "DRAFT";
 }
 
-function renderHardcopyPanel(state, contract, disb) {
+function renderHardcopyPanel(state, contract, disb, opsi) {
   const status = hardcopyStatus(disb);
   const locked = ["TTD_TERUPLOAD", "INPUT_SIPD_RI", "SUDAH_DIBAYAR", "DIARSIPKAN"].includes(status);
+  const unggah = !opsi || opsi.unggah !== false;
   const missing = [];
   if (status === "MENUNGGU_TTD_HARDCOPY") missing.push("Scan BA atau SPK bertanda tangan");
   if (status === "INPUT_SIPD_RI") missing.push("Tanggal bayar, nomor SP2D, dan scan bukti kas atau transfer");
@@ -31,7 +32,7 @@ function renderHardcopyPanel(state, contract, disb) {
       ${!locked ? `<button type="button" class="btn" data-hardcopy-next="${status}">Lanjut alur</button>` : ""}
       ${locked && session && session.roleId === "OPERATOR" ? `<button type="button" class="btn" data-unlock-request>Ajukan Koreksi</button>` : ""}
     </div>
-    <div class="grid grid-2" style="margin-top:12px">
+    ${unggah ? `<div class="grid grid-2" style="margin-top:12px">
       <div class="field"><label>Unggah scan bukti</label><input type="file" id="hardcopy-file" accept=".pdf,.jpg,.jpeg,.png" /></div>
       <div class="field"><label>Jenis bukti</label><select id="hardcopy-kategori">
         <option value="SCAN_BA_TTD">Scan BA bertanda tangan</option>
@@ -41,7 +42,7 @@ function renderHardcopyPanel(state, contract, disb) {
         <option value="BUKTI_SIPD_RI">Bukti SIPD-RI</option>
       </select></div>
     </div>
-    <p class="muted">PPTK, PPK, PA, BPP, dan Pengurus Barang meninjau serta menandatangani di kertas. Mereka tidak masuk ke aplikasi.</p>
+    <p class="muted">PPTK, PPK, PA, BPP, dan Pengurus Barang meninjau serta menandatangani di kertas. Mereka tidak masuk ke aplikasi.</p>` : `<p class="muted">Unggah scan ada di bagian Unggah hard copy.</p>`}
   </section>`;
 }
 

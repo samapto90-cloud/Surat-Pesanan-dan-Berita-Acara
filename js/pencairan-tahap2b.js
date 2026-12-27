@@ -642,10 +642,11 @@ function renderTahap2bRincian(contract, disb) {
   return `<div class="card no-print" style="margin-top:12px">
     <h3>Verifikasi administratif dan bukti kas</h3>
     <div class="grid grid-2">
-      <div>
-        <div class="muted">Hasil verifikasi administratif</div>
-        <label class="check-line"><input type="radio" name="hasil-verifikasi-adm" data-cair-hasil-adm="LENGKAP_SESUAI" ${disb.hasilVerifikasiAdm !== "TIDAK_SESUAI" ? "checked" : ""}/> Lengkap sesuai</label>
-        <label class="check-line"><input type="radio" name="hasil-verifikasi-adm" data-cair-hasil-adm="TIDAK_SESUAI" ${disb.hasilVerifikasiAdm === "TIDAK_SESUAI" ? "checked" : ""}/> Tidak sesuai / tidak lengkap</label>
+      <div class="field"><label>Hasil verifikasi administratif</label>
+        <select data-cair-hasil-adm-pilih>
+          <option value="LENGKAP_SESUAI" ${disb.hasilVerifikasiAdm !== "TIDAK_SESUAI" ? "selected" : ""}>Lengkap sesuai</option>
+          <option value="TIDAK_SESUAI" ${disb.hasilVerifikasiAdm === "TIDAK_SESUAI" ? "selected" : ""}>Tidak sesuai / tidak lengkap</option>
+        </select>
       </div>
       <div class="field"><label>Jenis belanja</label>
         <select data-cair-jenis-belanja>
@@ -732,6 +733,10 @@ function handleTahap2bInput(e, state) {
   const t = e.target;
   const disb = disbursementById(state, state.ui.cairDetailId);
   if (!disb) return false;
+  if (t.dataset.cairHasilAdmPilih !== undefined) {
+    disb.hasilVerifikasiAdm = t.value === "TIDAK_SESUAI" ? "TIDAK_SESUAI" : "LENGKAP_SESUAI";
+    return true;
+  }
   if (t.dataset.cairHasilAdm) {
     disb.hasilVerifikasiAdm = t.dataset.cairHasilAdm === "TIDAK_SESUAI" ? "TIDAK_SESUAI" : "LENGKAP_SESUAI";
     return true;
