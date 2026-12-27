@@ -146,7 +146,7 @@ function applyPrintMode(mode) {
 
 async function renderAdminPage() {
   if (typeof apiAvailable === "function" && !(await apiAvailable())) {
-    return `<div class="card"><h3>Admin & Keamanan</h3><p>Panel akun, sesi, dan audit server aktif setelah API produksi berjalan. Di hosting statis, masuk memakai akun lokal dan data paket tersimpan di peramban.</p></div>`;
+    return `<div class="card"><h3>Admin & Keamanan</h3><p>Panel akun, sesi, dan audit server aktif setelah API produksi berjalan. Di host ini, masuk memakai akun lokal dan data paket tersimpan di database serta folder OneDrive.</p></div>`;
   }
   const [users, sessions, pejabat, pagu, logs, unlocks, integrity] = await Promise.all([
     api("/api/admin/users"),
