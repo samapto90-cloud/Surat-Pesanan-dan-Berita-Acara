@@ -378,38 +378,26 @@ function renderPencairanDoc(state, id, term) {
       <div class="bpk-row"><div></div><div></div><div><em>Terbilang: ${escapeHtml(terbilangRupiah(term.bruto))}</em></div></div>
       <div class="bpk-row"><div>Dibayar kepada</div><div>:</div><div><strong>${escapeHtml(r.nama)}</strong>${r.alamat ? "<br/>" + escapeHtml(r.alamat) : ""}</div></div>
       <div class="bpk-row"><div>Untuk pembayaran</div><div>:</div><div>${untuk}</div></div>
-      <div class="bpk-pair">
-        <div class="bpk-sign">
-          <div>Pengguna Anggaran</div>
-          <div>${escapeHtml(state.opd.namaOpd)} Kota Batam</div>
-          <div class="bpk-space"></div>
-          <div class="bpk-name">${escapeHtml(p.pa.nama)}</div>
-          <div>${nip(p.pa.nip)}</div>
-        </div>
-        <div class="bpk-sign">
-          <div>Batam, ${formatTanggalIndo(term.tglBpk)}</div>
-          <div>Yang menerima,</div>
-          <div>${escapeHtml(r.nama)}</div>
-          <div class="bpk-space"><span class="bpk-materai">materai</span></div>
-          <div class="bpk-name">${escapeHtml(r.direktur)}</div>
-          <div>${escapeHtml(r.jabatan || "DIREKTUR")}</div>
-        </div>
+      <div class="bpk-pair bpk-sign-grid">
+        <div class="bpk-role"><div>Pengguna Anggaran</div><div>${escapeHtml(state.opd.namaOpd)} Kota Batam</div></div>
+        <div class="bpk-role"><div>Batam, ${formatTanggalIndo(term.tglBpk)}</div><div>Yang menerima,</div><div>${escapeHtml(r.nama)}</div></div>
+        <div class="bpk-space"></div>
+        <div class="bpk-space"><span class="bpk-materai">materai</span></div>
+        <div class="bpk-name">${escapeHtml(p.pa.nama)}</div>
+        <div class="bpk-name">${escapeHtml(r.direktur)}</div>
+        <div>${nip(p.pa.nip)}</div>
+        <div>${escapeHtml(r.jabatan || "DIREKTUR")}</div>
       </div>
       <div class="bpk-lunas">LUNAS DIBAYAR</div>
-      <div class="bpk-pair">
-        <div class="bpk-sign">
-          <div>Bendahara Pengeluaran</div>
-          <div class="bpk-space"></div>
-          <div class="bpk-name">${escapeHtml(p.bendahara.nama)}</div>
-          <div>${nip(p.bendahara.nip)}</div>
-        </div>
-        <div class="bpk-sign">
-          <div>Pejabat Pelaksana Teknis Kegiatan (PPTK),</div>
-          <div>${escapeHtml(a.subKegiatan || p.pptk.jabatan)}</div>
-          <div class="bpk-space"></div>
-          <div class="bpk-name">${escapeHtml(p.pptk.nama)}</div>
-          <div>${nip(p.pptk.nip)}</div>
-        </div>
+      <div class="bpk-pair bpk-sign-grid">
+        <div class="bpk-role"><div>Bendahara Pengeluaran</div></div>
+        <div class="bpk-role"><div>Pejabat Pelaksana Teknis Kegiatan (PPTK),</div><div>${escapeHtml(a.subKegiatan || p.pptk.jabatan)}</div></div>
+        <div class="bpk-space"></div>
+        <div class="bpk-space"></div>
+        <div class="bpk-name">${escapeHtml(p.bendahara.nama)}</div>
+        <div class="bpk-name">${escapeHtml(p.pptk.nama)}</div>
+        <div>${nip(p.bendahara.nip)}</div>
+        <div>${nip(p.pptk.nip)}</div>
       </div>
       <div class="bpk-pair bpk-book">
         <div>

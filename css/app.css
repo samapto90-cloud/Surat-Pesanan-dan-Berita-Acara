@@ -189,7 +189,10 @@ table.data th { color: var(--muted); font-weight: 600; }
 .bpk-row { display: grid; grid-template-columns: 38mm 4mm 1fr; gap: 2px 0; margin: 0 0 6px; }
 .bpk-amount { display: flex; justify-content: space-between; gap: 12px; max-width: 78mm; font-weight: 700; }
 .bpk-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12mm; margin-top: 12px; }
+.bpk-sign-grid { align-items: start; row-gap: 0; }
+.bpk-role { text-align: center; min-height: 16mm; }
 .bpk-sign { text-align: center; }
+.bpk-sign-grid > div { text-align: center; }
 .bpk-space { height: 22mm; display: grid; place-items: center; }
 .bpk-materai { border: 1px dashed #64748b; padding: 1px 8px; font-size: 8pt; color: #475569; }
 .bpk-name { font-weight: 700; text-decoration: underline; }
