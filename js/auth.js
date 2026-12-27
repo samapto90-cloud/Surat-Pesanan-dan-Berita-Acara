@@ -41,6 +41,19 @@ function mapLegacyRole(roleId) {
   return LEGACY_ROLE_MAP[roleId] || roleId;
 }
 
+function tahunAnggaranBawaan() {
+  return ["2026", "2027"];
+}
+
+function pastikanTahunAnggaran(auth) {
+  const years = Array.isArray(auth.years) ? auth.years.map((year) => String(year)).filter(Boolean) : [];
+  tahunAnggaranBawaan().forEach((year) => {
+    if (!years.includes(year)) years.push(year);
+  });
+  auth.years = [...new Set(years)].sort();
+  return auth;
+}
+
 function migrateLegacyAuth(auth) {
   builtinRoles().forEach((role) => {
     const current = auth.roles.find((r) => r.id === role.id);
@@ -57,7 +70,7 @@ function migrateLegacyAuth(auth) {
   (auth.users || []).forEach((user) => {
     user.roleId = mapLegacyRole(user.roleId);
   });
-  return auth;
+  return pastikanTahunAnggaran(auth);
 }
 
 function randomSalt() {
@@ -73,7 +86,7 @@ async function hashPassword(password, salt) {
 }
 
 function emptyAuth() {
-  return { users: [], roles: builtinRoles(), years: ["2026"], activity: [] };
+  return { users: [], roles: builtinRoles(), years: tahunAnggaranBawaan(), activity: [] };
 }
 
 function loadAuth() {
@@ -82,9 +95,12 @@ function loadAuth() {
     if (!raw) return emptyAuth();
     const parsed = JSON.parse(raw);
     if (!parsed || !Array.isArray(parsed.users) || !Array.isArray(parsed.roles)) return emptyAuth();
-    if (!Array.isArray(parsed.years) || !parsed.years.length) parsed.years = ["2026"];
+    if (!Array.isArray(parsed.years) || !parsed.years.length) parsed.years = tahunAnggaranBawaan();
     if (!Array.isArray(parsed.activity)) parsed.activity = [];
-    return migrateLegacyAuth(parsed);
+    const sebelum = JSON.stringify(parsed.years || []);
+    const next = migrateLegacyAuth(parsed);
+    if (sebelum !== JSON.stringify(next.years)) saveAuth(next);
+    return next;
   } catch (e) {
     return emptyAuth();
   }

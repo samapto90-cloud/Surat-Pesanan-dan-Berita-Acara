@@ -693,7 +693,7 @@ function renderUsersPage() {
       </div>
       <div class="card">
         <h3>Tahun anggaran</h3>
-        <p class="muted">Setiap tahun menyimpan paket, DPA, dan jejaknya sendiri.</p>
+        <p class="muted">Setiap tahun menyimpan paket, DPA, dan jejaknya sendiri. Tahun 2026 dan 2027 sudah tersedia.</p>
         ${auth.years.map((y) => `<div class="activity-item" style="display:flex;justify-content:space-between;gap:8px;align-items:center">
           <strong>${escapeHtml(y)}</strong>
           <button type="button" class="btn btn-small btn-danger" data-del-year="${escapeHtml(y)}">Hapus tahun</button>
@@ -1050,7 +1050,7 @@ document.addEventListener("click", (e) => {
       clearYearState(currentYear());
       try { await deleteAllDpaRecords(currentYear(), daftarDpa(state).map((row) => row.id)); } catch (err) {}
       clearDpaUrl();
-      state = ensureStateShape(getDefaultState());
+      state = typeof freshState === "function" ? freshState(currentYear()) : ensureStateShape(getDefaultState());
       state.opd.tahunAnggaran = currentYear();
       state.ui.kontrakPicked = false;
       persist();

@@ -1241,9 +1241,46 @@ function syncDpaChecklist(state) {
 
 const memoryState = {};
 
+function siapkanTahunBaru(state, year) {
+  const y = String(year || "2026");
+  const fresh = getDefaultState();
+  state.opd.tahunAnggaran = y;
+  state.anggaran = salinAnggaran({
+    sumberDana: "APBD Kota Batam Tahun Anggaran " + y
+  });
+  state.dpa = emptyDpa();
+  state.rekanan = { nama: "", direktur: "", jabatan: "Direktur", alamat: "", npwp: "", statusPkp: "", bank: "", noRek: "" };
+  fresh.kontrak.namaPaket = "Paket baru 1";
+  fresh.kontrak.objekPekerjaan = "";
+  fresh.kontrak.items = [];
+  fresh.kontrak.nomorPencatatan = "";
+  fresh.kontrak.kodePaketSistem = "";
+  fresh.kontrak.nomorPesananSistem = "";
+  fresh.kontrak.nomor.spk = "001/SP/DISDIK/I/" + y;
+  fresh.kontrak.nomor.sppbj = "001/SPPBJ/DISDIK/I/" + y;
+  fresh.kontrak.nomor.spmk = "001/SPMK/DISDIK/I/" + y;
+  fresh.kontrak.nomor.tkdn = "001/TKDN/DISDIK/I/" + y;
+  state.kontrak = fresh.kontrak;
+  state.pencairan = [defaultTermin(1, 0)];
+  state.paketList = [{
+    id: "paket-1",
+    kontrak: state.kontrak,
+    pencairan: state.pencairan,
+    anggaran: salinAnggaran(state.anggaran)
+  }];
+  if (state.ui) state.ui.selectedPaketId = "paket-1";
+  state.unifiedContracts = [];
+  state.disbursements = [];
+  state.pencairanSeeded = true;
+  state.hariLiburNasional = defaultHariLibur(y);
+  return state;
+}
+
 function freshState(year) {
+  const y = String(year || "2026");
   const fresh = ensureStateShape(getDefaultState());
-  fresh.opd.tahunAnggaran = String(year || "2026");
+  fresh.opd.tahunAnggaran = y;
+  if (y !== "2026") siapkanTahunBaru(fresh, y);
   return fresh;
 }
 

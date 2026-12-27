@@ -198,6 +198,16 @@ function renderAccountAdminPanel(users, opsi) {
       <table class="data"><thead><tr><th>Nama</th><th>Pengguna</th><th>Peran</th><th></th></tr></thead>
       <tbody>${rows || `<tr><td colspan="4" class="muted">Belum ada akun.</td></tr>`}</tbody></table>
     </div>
+    <div class="card">
+      <h3>Tahun anggaran</h3>
+      <p class="muted">Setiap tahun menyimpan paket, DPA, dan jejaknya sendiri. Tahun 2026 dan 2027 sudah tersedia.</p>
+      ${((typeof auth !== "undefined" && auth.years) || ["2026", "2027"]).map((y) => `<div class="activity-item" style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+        <strong>${escapeHtml(y)}</strong>
+        <button type="button" class="btn btn-small btn-danger" data-del-year="${escapeHtml(y)}">Hapus tahun</button>
+      </div>`).join("")}
+      <div class="field" style="margin-top:12px"><label>Tambah tahun</label><input id="new-year" type="number" placeholder="2028" /></div>
+      <button type="button" class="btn btn-primary" id="btn-add-year">Simpan tahun</button>
+    </div>
   </div>`;
 }
 
