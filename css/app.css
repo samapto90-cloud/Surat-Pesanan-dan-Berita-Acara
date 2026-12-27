@@ -244,6 +244,7 @@ table.data th { color: var(--muted); font-weight: 600; }
 .ka-ttd-space { min-height: 2.3cm; }
 .ka-ttd-nama { font-weight: 700; text-decoration: underline; }
 .ka-ttd-nego { break-inside: avoid; page-break-inside: avoid; }
+.ka-eval-block { break-inside: avoid; page-break-inside: avoid; margin-bottom: 8px; }
 .ka-sign-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12mm; margin-top: 12px; text-align: center; }
 .ka-sign-grid > div { text-align: center; }
 

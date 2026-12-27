@@ -39,8 +39,8 @@ function kontrakDocs(state) {
     { id: "hps", title: "HPS" },
     { id: "penawaran", title: "RAB / Penawaran Penyedia" },
     { id: "koreksi", title: "BA Koreksi Aritmatik" },
+    { id: "eva", title: "BA Evaluasi Penawaran" },
     { id: "negosiasi", title: "BA Klarifikasi dan Negosiasi" },
-    { id: "eva", title: "BA Evaluasi" },
     { id: "sppbj", title: "SPPBJ" },
     { id: "sp", title: "SPK" },
     { id: "spmk", title: "SPMK" },
@@ -186,15 +186,7 @@ function renderKontrakDoc(state, id) {
   }
 
   if (id === "eva") {
-    const rows = [...k.evaluasi.adm, ...k.evaluasi.teknis, ...k.evaluasi.kualifikasi];
-    return `${kopSurat(state)}
-      <h3 style="text-align:center;text-decoration:underline">BERITA ACARA EVALUASI</h3>
-      <p>Paket: ${escapeHtml(k.namaPaket)} · Penyedia: ${escapeHtml(r.nama)}</p>
-      <table class="doc-table">
-        <thead><tr><th>No</th><th>Kriteria</th><th>A/TA</th><th>MS/TMS</th><th>Keterangan</th></tr></thead>
-        <tbody>${rows.map((row, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(row.label)}</td><td>${escapeHtml(row.ada)}</td><td>${escapeHtml(row.status)}</td><td>${escapeHtml(row.ket)}</td></tr>`).join("")}</tbody>
-      </table>
-      ${ttdTwo("", "", "", "", "Pejabat Pengadaan", state.opd.namaOpd, p.pp.nama, "NIP. " + p.pp.nip)}`;
+    return renderEvaluasi(state);
   }
 
   if (id === "sppbj") {
