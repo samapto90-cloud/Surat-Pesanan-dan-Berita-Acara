@@ -295,7 +295,7 @@ function renderDashboard() {
 
 function renderDpaPreview() {
   if (!hasDpaFile(state)) {
-    return `<div class="dpa-preview"><div class="dpa-empty">Belum ada berkas DPA. Unggah PDF atau gambar agar dapat dibuka sebagai rujukan saat mengisi pagu, kegiatan, dan kode rekening.</div></div>`;
+    return `<div class="dpa-preview"><div class="dpa-empty">Belum ada berkas DPA. Unggah PDF atau gambar tiap sub kegiatan, termasuk pergeseran dan perubahan, agar pagu dapat dicek saat menyusun SP dan BA.</div></div>`;
   }
   if (!dpaUrl) {
     return `<div class="dpa-preview"><div class="dpa-empty">${dpaReady ? "Berkas DPA tidak ditemukan di peramban ini. Unggah ulang dokumennya." : "Memuat rujukan DPA..."}</div></div>`;
@@ -307,29 +307,61 @@ function renderDpaPreview() {
   return `<div class="dpa-preview">${media}</div>`;
 }
 
+function renderDpaDocCard(row) {
+  const selected = row.id === state.dpa.selectedId;
+  return `<article class="dpa-doc${selected ? " active" : ""}">
+    <div class="dpa-doc-head">
+      <strong>${escapeHtml(row.subKegiatan || row.fileName)}</strong>
+      <span class="dpa-jenis">${escapeHtml(dpaJenisLabel(row.jenis))}${row.aktif === false ? "" : " · berlaku"}</span>
+    </div>
+    <div class="muted">${escapeHtml(row.fileName)} · ${escapeHtml(formatFileSize(row.size))}</div>
+    <div class="grid grid-2">
+      <div class="field"><label>Jenis dokumen</label><select data-dpa-id="${escapeHtml(row.id)}" data-dpa-field="jenis">
+        <option value="DPA" ${row.jenis === "DPA" ? "selected" : ""}>DPA murni</option>
+        <option value="PERGESERAN" ${row.jenis === "PERGESERAN" ? "selected" : ""}>Pergeseran</option>
+        <option value="PERUBAHAN" ${row.jenis === "PERUBAHAN" ? "selected" : ""}>Perubahan</option>
+      </select></div>
+      <div class="field"><label>Pagu sub kegiatan</label><input data-dpa-id="${escapeHtml(row.id)}" data-dpa-field="pagu" type="number" value="${escapeHtml(row.pagu || "")}" /></div>
+    </div>
+    <div class="field"><label>Sub kegiatan</label><input data-dpa-id="${escapeHtml(row.id)}" data-dpa-field="subKegiatan" value="${escapeHtml(row.subKegiatan || "")}" /></div>
+    <div class="field"><label>Nomor DPA, DPPA, atau perubahan</label><input data-dpa-id="${escapeHtml(row.id)}" data-dpa-field="nomorDokumen" value="${escapeHtml(row.nomorDokumen || "")}" /></div>
+    <div class="row-actions">
+      <button type="button" class="btn btn-small" data-dpa-lihat="${escapeHtml(row.id)}">Lihat</button>
+      <button type="button" class="btn btn-small" data-dpa-pakai="${escapeHtml(row.id)}">Pakai untuk paket</button>
+      ${row.aktif === false ? `<button type="button" class="btn btn-small" data-dpa-aktif="${escapeHtml(row.id)}">Jadikan berlaku</button>` : `<span class="dpa-berlaku">Berlaku</span>`}
+      <button type="button" class="btn btn-small btn-danger" data-dpa-hapus="${escapeHtml(row.id)}">Hapus</button>
+    </div>
+  </article>`;
+}
+
 function renderDpaPage() {
   const a = state.anggaran;
-  const uploaded = hasDpaFile(state);
+  const docs = daftarDpa(state);
   return `<div class="dpa-layout">
     <div class="grid">
       <div class="card">
         <h3>Unggah DPA</h3>
+        <p class="muted">Satu tahun bisa punya beberapa sub kegiatan. Unggah tiap berkas, tandai DPA murni, pergeseran, atau perubahan, lalu isi pagu dari dokumen. Berkas lama tetap tersimpan.</p>
+        <div class="grid grid-2">
+          <div class="field"><label for="dpa-jenis">Jenis dokumen</label><select id="dpa-jenis">
+            <option value="DPA">DPA murni</option>
+            <option value="PERGESERAN">Pergeseran</option>
+            <option value="PERUBAHAN" selected>Perubahan</option>
+          </select></div>
+          <div class="field"><label for="dpa-nomor">Nomor dokumen</label><input id="dpa-nomor" placeholder="Contoh: DPPA/A.4/..." /></div>
+        </div>
         <div class="dropzone" id="dpa-drop">
           <strong>Letakkan berkas DPA di sini</strong>
-          <p class="muted">PDF, JPG, PNG, atau WEBP. Maksimal 20 MB. Berkas hanya tersimpan di peramban ini.</p>
+          <p class="muted">Bisa lebih dari satu berkas. PDF, JPG, PNG, atau WEBP. Maksimal 20 MB per berkas. Berkas hanya tersimpan di peramban ini.</p>
           <div class="row-actions" style="justify-content:center;margin-top:12px">
             <label class="btn btn-primary" for="dpa-file">Pilih berkas DPA</label>
-            <input id="dpa-file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" hidden />
+            <input id="dpa-file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" multiple hidden />
           </div>
         </div>
-        ${uploaded ? `<div class="dpa-meta">
-          <div><strong>${escapeHtml(state.dpa.fileName)}</strong></div>
-          <div class="muted">${escapeHtml(formatFileSize(state.dpa.size))} · ${escapeHtml(state.dpa.mimeType || "berkas")} · ${escapeHtml(state.dpa.uploadedAt || "-")}</div>
-        </div>
-        <div class="row-actions">
+        ${docs.length ? `<div class="dpa-list">${docs.map(renderDpaDocCard).join("")}</div>` : `<p class="muted" style="margin-top:12px">Belum ada DPA rujukan.</p>`}
+        ${docs.length ? `<div class="row-actions">
           <button type="button" class="btn" id="btn-dpa-open" ${dpaUrl ? "" : "disabled"}>Buka di tab baru</button>
-          <button type="button" class="btn btn-danger" id="btn-dpa-remove">Hapus DPA</button>
-        </div>` : `<p class="muted" style="margin-top:12px">Belum ada DPA rujukan.</p>`}
+        </div>` : ""}
       </div>
       <div class="card">
         <h3>Nilai yang dicek ke DPA</h3>
@@ -391,7 +423,7 @@ function renderMaster() {
         ${field("rekanan.noRek", "Nomor rekening", state.rekanan.noRek)}
       </div>
       <div class="card"><h3>Anggaran / DPA</h3>
-        <p class="muted">${hasDpaFile(state) ? "Rujukan terunggah: " + escapeHtml(state.dpa.fileName) : "Belum ada berkas DPA rujukan."}</p>
+        <p class="muted">${hasDpaFile(state) ? "Rujukan terunggah: " + daftarDpa(state).length + " berkas" : "Belum ada berkas DPA rujukan."}</p>
         <div class="row-actions" style="margin-bottom:12px"><button type="button" class="btn" data-nav="dpa">${hasDpaFile(state) ? "Buka rujukan DPA" : "Unggah DPA"}</button></div>
         ${field("anggaran.sumberDana", "Sumber dana", state.anggaran.sumberDana)}
         ${field("anggaran.kegiatan", "Kegiatan", state.anggaran.kegiatan)}
@@ -1014,7 +1046,7 @@ document.addEventListener("click", (e) => {
     document.getElementById("confirm-desc").textContent = "Semua perubahan lokal, termasuk berkas DPA rujukan, akan dikembalikan ke data contoh.";
     confirmCb = async () => {
       clearYearState(currentYear());
-      try { await deleteDpaRecord(currentYear()); } catch (err) {}
+      try { await deleteAllDpaRecords(currentYear(), daftarDpa(state).map((row) => row.id)); } catch (err) {}
       clearDpaUrl();
       state = ensureStateShape(getDefaultState());
       state.opd.tahunAnggaran = currentYear();
@@ -1028,6 +1060,29 @@ document.addEventListener("click", (e) => {
   if (e.target.id === "confirm-cancel") { document.getElementById("confirm").hidden = true; confirmCb = null; }
   if (e.target.id === "confirm-ok") { document.getElementById("confirm").hidden = true; if (confirmCb) confirmCb(); confirmCb = null; }
   if (e.target.id === "btn-dpa-open" && dpaUrl) window.open(dpaUrl, "_blank", "noopener");
+  if (e.target.closest("[data-dpa-lihat]")) {
+    pilihDpaDoc(e.target.closest("[data-dpa-lihat]").getAttribute("data-dpa-lihat")).catch((err) => toast(err.message));
+    return;
+  }
+  if (e.target.closest("[data-dpa-pakai]")) {
+    if (session && !canEditPage(auth, session, "dpa")) return;
+    pakaiDpaDoc(e.target.closest("[data-dpa-pakai]").getAttribute("data-dpa-pakai"));
+    return;
+  }
+  if (e.target.closest("[data-dpa-aktif]")) {
+    if (session && !canEditPage(auth, session, "dpa")) return;
+    jadikanDpaBerlaku(e.target.closest("[data-dpa-aktif]").getAttribute("data-dpa-aktif"));
+    return;
+  }
+  if (e.target.closest("[data-dpa-hapus]")) {
+    if (session && !canEditPage(auth, session, "dpa")) return;
+    const id = e.target.closest("[data-dpa-hapus]").getAttribute("data-dpa-hapus");
+    document.getElementById("confirm").hidden = false;
+    document.getElementById("confirm-title").textContent = "Hapus rujukan DPA?";
+    document.getElementById("confirm-desc").textContent = "Berkas ini dihapus dari daftar rujukan. Berkas sub kegiatan lain tetap ada.";
+    confirmCb = async () => { await hapusDpaDoc(id); toast("Rujukan DPA dihapus."); };
+    return;
+  }
   if (e.target.id === "btn-undangan-sinkron") {
     if (session && !canEditPage(auth, session, state.ui.page)) return;
     confirmCb = () => {
@@ -1146,12 +1201,6 @@ document.addEventListener("click", (e) => {
     persist();
     navigate("master");
   }
-  if (e.target.id === "btn-dpa-remove") {
-    document.getElementById("confirm").hidden = false;
-    document.getElementById("confirm-title").textContent = "Hapus rujukan DPA?";
-    document.getElementById("confirm-desc").textContent = "Berkas DPA akan dihapus dari peramban ini. Data pagu dan rekening tetap ada.";
-    confirmCb = async () => { await removeDpaFile(); toast("Rujukan DPA dihapus."); };
-  }
 });
 
 document.addEventListener("dragover", (e) => {
@@ -1171,12 +1220,20 @@ document.addEventListener("drop", (e) => {
   if (!zone) return;
   e.preventDefault();
   zone.classList.remove("drag");
-  const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-  if (file && canEditPage(auth, session, "dpa")) handleDpaFile(file);
+  const files = e.dataTransfer && e.dataTransfer.files;
+  if (files && files.length && canEditPage(auth, session, "dpa")) handleDpaFiles(files);
 });
 
 document.addEventListener("input", (e) => {
   const t = e.target;
+  if (t && t.dataset && t.dataset.dpaId && t.dataset.dpaField) {
+    if (session && !canEditPage(auth, session, "dpa")) return;
+    const row = daftarDpa(state).find((item) => item.id === t.dataset.dpaId);
+    if (!row) return;
+    row[t.dataset.dpaField] = t.dataset.dpaField === "pagu" ? Number(t.value) || 0 : t.value;
+    persist();
+    return;
+  }
   if (t && typeof handleLokasiInput === "function" && handleLokasiInput(t, state)) {
     persist();
     return;
@@ -1321,9 +1378,18 @@ document.addEventListener("change", (e) => {
     return;
   }
   if (t.id === "dpa-file") {
-    const file = t.files && t.files[0];
+    const files = Array.from(t.files || []);
     t.value = "";
-    if (file && canEditPage(auth, session, "dpa")) handleDpaFile(file);
+    if (files.length && canEditPage(auth, session, "dpa")) handleDpaFiles(files);
+    return;
+  }
+  if (t.dataset.dpaId && t.dataset.dpaField) {
+    if (session && !canEditPage(auth, session, "dpa")) return;
+    const row = daftarDpa(state).find((item) => item.id === t.dataset.dpaId);
+    if (!row) return;
+    row[t.dataset.dpaField] = t.dataset.dpaField === "pagu" ? Number(t.value) || 0 : t.value;
+    persist();
+    if (t.dataset.dpaField === "jenis" || t.dataset.dpaField === "subKegiatan") navigate("dpa");
     return;
   }
   if (t.id === "year-switch" && session) {
@@ -1411,17 +1477,42 @@ function setDpaUrl(blob) {
 async function restoreDpaFile() {
   dpaReady = false;
   try {
-    const record = await loadDpaRecord(currentYear());
-    if (record && record.blob) {
-      state.dpa.fileName = record.fileName || state.dpa.fileName;
-      state.dpa.mimeType = record.mimeType || record.blob.type || state.dpa.mimeType;
-      state.dpa.size = record.size || record.blob.size || state.dpa.size;
-      state.dpa.uploadedAt = record.uploadedAt || state.dpa.uploadedAt;
-      setDpaUrl(record.blob);
-      persist();
-    } else if (hasDpaFile(state)) {
-      state.dpa = { ...emptyDpa(), catatan: state.dpa.catatan || "" };
-      persist();
+    ensureStateShape(state);
+    if (!daftarDpa(state).length) {
+      const legacy = await loadDpaRecord(currentYear());
+      if (legacy && legacy.blob) {
+        const id = "dpa-lama";
+        await saveDpaDocRecord(legacy, currentYear(), id);
+        state.dpa.dokumen = [{
+          id,
+          fileName: legacy.fileName || state.dpa.fileName || "DPA",
+          mimeType: legacy.mimeType || legacy.blob.type || "application/pdf",
+          size: legacy.size || legacy.blob.size || 0,
+          uploadedAt: legacy.uploadedAt || "",
+          jenis: "DPA",
+          subKegiatan: state.anggaran.subKegiatan || "",
+          nomorDokumen: "",
+          pagu: Number(state.anggaran.pagu) || 0,
+          catatan: state.dpa.catatan || "",
+          aktif: true
+        }];
+        state.dpa.selectedId = id;
+      }
+    }
+    const selected = daftarDpa(state).find((row) => row.id === state.dpa.selectedId) || daftarDpa(state)[0];
+    if (selected) {
+      let record = await loadDpaDocRecord(currentYear(), selected.id);
+      if ((!record || !record.blob) && selected.id === "dpa-lama") record = await loadDpaRecord(currentYear());
+      if (record && record.blob) {
+        state.dpa.selectedId = selected.id;
+        sinkronDpaAktif(state);
+        setDpaUrl(record.blob);
+      } else {
+        clearDpaUrl();
+      }
+    } else {
+      clearDpaUrl();
+      sinkronDpaAktif(state);
     }
   } catch (err) {
     toast("Rujukan DPA tidak dapat dimuat dari peramban.");
@@ -1431,36 +1522,127 @@ async function restoreDpaFile() {
   persist();
 }
 
-async function handleDpaFile(file) {
-  const problem = isAllowedDpaFile(file);
-  if (problem) return toast(problem);
+function jenisDpaUnggah() {
+  const el = document.getElementById("dpa-jenis");
+  const jenis = el ? el.value : "PERUBAHAN";
+  return ["DPA", "PERGESERAN", "PERUBAHAN"].includes(jenis) ? jenis : "PERUBAHAN";
+}
+
+function nomorDpaUnggah() {
+  const el = document.getElementById("dpa-nomor");
+  return el ? String(el.value || "").trim() : "";
+}
+
+async function handleDpaFiles(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return toast("Pilih berkas DPA terlebih dahulu.");
+  const jenis = jenisDpaUnggah();
+  const nomorDokumen = nomorDpaUnggah();
   const uploadedAt = new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) + " WIB";
-  const record = {
-    blob: file,
-    fileName: file.name,
-    mimeType: file.type || (String(file.name).toLowerCase().endsWith(".pdf") ? "application/pdf" : "application/octet-stream"),
-    size: file.size,
-    uploadedAt
-  };
+  let lastId = "";
   try {
-    await saveDpaRecord(record, currentYear());
-    state.dpa.fileName = record.fileName;
-    state.dpa.mimeType = record.mimeType;
-    state.dpa.size = record.size;
-    state.dpa.uploadedAt = record.uploadedAt;
-    setDpaUrl(file);
+    for (const file of files) {
+      const problem = isAllowedDpaFile(file);
+      if (problem) {
+        toast(problem);
+        continue;
+      }
+      const id = "dpa-" + Date.now() + "-" + Math.random().toString(16).slice(2, 8);
+      const subKegiatan = subKegiatanDariNamaBerkas(file.name);
+      const record = {
+        blob: file,
+        fileName: file.name,
+        mimeType: file.type || (String(file.name).toLowerCase().endsWith(".pdf") ? "application/pdf" : "application/octet-stream"),
+        size: file.size,
+        uploadedAt
+      };
+      await saveDpaDocRecord(record, currentYear(), id);
+      if (subKegiatan) {
+        daftarDpa(state).forEach((row) => {
+          if (String(row.subKegiatan || "").trim().toLowerCase() === subKegiatan.toLowerCase()) row.aktif = false;
+        });
+      }
+      state.dpa.dokumen.push({
+        id,
+        fileName: record.fileName,
+        mimeType: record.mimeType,
+        size: record.size,
+        uploadedAt,
+        jenis,
+        subKegiatan,
+        nomorDokumen,
+        pagu: 0,
+        catatan: "",
+        aktif: true
+      });
+      lastId = id;
+      noteActivity("Unggah DPA", dpaJenisLabel(jenis) + " · " + record.fileName);
+    }
+    if (lastId) {
+      state.dpa.selectedId = lastId;
+      await pilihDpaDoc(lastId, true);
+    }
     syncDpaChecklist(state);
     persist();
-    noteActivity("Unggah DPA", record.fileName);
     navigate("dpa");
-    toast("DPA tersimpan sebagai rujukan.");
+    toast(files.length > 1 ? files.length + " berkas DPA tersimpan." : "DPA tersimpan sebagai rujukan.");
   } catch (err) {
     toast("DPA gagal disimpan di peramban.");
   }
 }
 
+async function pilihDpaDoc(id, quiet) {
+  const row = daftarDpa(state).find((item) => item.id === id);
+  if (!row) return;
+  state.dpa.selectedId = id;
+  sinkronDpaAktif(state);
+  const record = await loadDpaDocRecord(currentYear(), id);
+  if (record && record.blob) setDpaUrl(record.blob);
+  else clearDpaUrl();
+  persist();
+  if (!quiet) navigate("dpa");
+}
+
+function pakaiDpaDoc(id) {
+  const row = daftarDpa(state).find((item) => item.id === id);
+  if (!row) return;
+  if (row.subKegiatan) state.anggaran.subKegiatan = row.subKegiatan;
+  if (Number(row.pagu) > 0) state.anggaran.pagu = Number(row.pagu);
+  state.dpa.selectedId = id;
+  persist();
+  pilihDpaDoc(id, true).then(() => {
+    navigate("dpa");
+    toast("Sub kegiatan dan pagu diambil dari rujukan DPA.");
+  }).catch(() => {
+    navigate("dpa");
+    toast("Sub kegiatan dan pagu diambil dari rujukan DPA.");
+  });
+}
+
+function jadikanDpaBerlaku(id) {
+  const row = daftarDpa(state).find((item) => item.id === id);
+  if (!row) return;
+  const sub = String(row.subKegiatan || "").trim().toLowerCase();
+  daftarDpa(state).forEach((item) => {
+    if (!sub || String(item.subKegiatan || "").trim().toLowerCase() === sub) item.aktif = item.id === id;
+  });
+  persist();
+  navigate("dpa");
+  toast("Dokumen ini menjadi rujukan yang berlaku.");
+}
+
+async function hapusDpaDoc(id) {
+  try { await deleteDpaDocRecord(currentYear(), id); } catch (err) {}
+  state.dpa.dokumen = daftarDpa(state).filter((row) => row.id !== id);
+  if (state.dpa.selectedId === id) state.dpa.selectedId = (state.dpa.dokumen[0] && state.dpa.dokumen[0].id) || "";
+  sinkronDpaAktif(state);
+  await restoreDpaFile();
+  noteActivity("Hapus DPA", "Menghapus satu rujukan DPA tahun " + currentYear());
+  navigate("dpa");
+}
+
 async function removeDpaFile() {
-  try { await deleteDpaRecord(currentYear()); } catch (err) {}
+  try { await deleteAllDpaRecords(currentYear(), daftarDpa(state).map((row) => row.id)); } catch (err) {}
   clearDpaUrl();
   const catatan = state.dpa.catatan || "";
   state.dpa = { ...emptyDpa(), catatan };
@@ -1656,7 +1838,7 @@ function deleteYear(year) {
     auth.years = auth.years.filter((y) => y !== year);
     saveAuth(auth);
     clearYearState(year);
-    try { await deleteDpaRecord(year); } catch (err) {}
+    try { await deleteAllDpaRecords(year, []); } catch (err) {}
     noteActivity("Hapus tahun", year);
     navigate("pengguna");
     toast("Tahun anggaran dihapus.");

@@ -3,6 +3,9 @@ const DPA_STORE = "files";
 function dpaStorageKey(year) {
   return "dpa:" + String(year || "2026");
 }
+function dpaDocStorageKey(year, id) {
+  return "dpa:" + String(year || "2026") + ":" + String(id || "");
+}
 const DPA_MAX_BYTES = 20 * 1024 * 1024;
 const DPA_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
 
@@ -52,6 +55,37 @@ function deleteDpaRecord(year) {
     if (String(year) === "2026") store.delete("dpa");
     return store.get(dpaStorageKey(year));
   });
+}
+
+function saveDpaDocRecord(record, year, id) {
+  return idbRequest("readwrite", (store) => store.put(record, dpaDocStorageKey(year, id)));
+}
+
+function loadDpaDocRecord(year, id) {
+  return idbRequest("readonly", (store) => store.get(dpaDocStorageKey(year, id)));
+}
+
+function deleteDpaDocRecord(year, id) {
+  return idbRequest("readwrite", (store) => store.delete(dpaDocStorageKey(year, id)));
+}
+
+function deleteAllDpaRecords(year, ids) {
+  return openDpaDb().then((db) => new Promise((resolve, reject) => {
+    const tx = db.transaction(DPA_STORE, "readwrite");
+    const store = tx.objectStore(DPA_STORE);
+    const prefix = "dpa:" + String(year || "2026") + ":";
+    store.delete(dpaStorageKey(year));
+    if (String(year) === "2026") store.delete("dpa");
+    (ids || []).forEach((id) => store.delete(dpaDocStorageKey(year, id)));
+    const keysReq = store.getAllKeys();
+    keysReq.onsuccess = () => {
+      (keysReq.result || []).forEach((key) => {
+        if (String(key).indexOf(prefix) === 0) store.delete(key);
+      });
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  }));
 }
 
 function isAllowedDpaFile(file) {
