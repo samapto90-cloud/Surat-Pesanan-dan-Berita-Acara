@@ -570,8 +570,7 @@ function renderPencairanPage() {
     </div>
     <p class="muted">Nilai bersih: ${formatRupiah(tax.bersih)}</p>
     <div class="grid grid-4">${termFields.map(([key, label, type]) => `<div class="field"><label>${label}</label><input data-term="${key}" type="${type}" value="${escapeHtml(term[key])}" /></div>`).join("")}
-      <div class="field"><label>PPN</label><select data-term="ppnMode"><option value="FTZ_0" ${term.ppnMode === "FTZ_0" ? "selected" : ""}>FTZ 0%</option><option value="PPN_11" ${term.ppnMode === "PPN_11" ? "selected" : ""}>PPN 11%</option><option value="PPN_12" ${term.ppnMode === "PPN_12" ? "selected" : ""}>PPN 12%</option></select></div>
-      <div class="field"><label>PPh</label><select data-term="pphMode"><option value="PPH23" ${term.pphMode === "PPH23" ? "selected" : ""}>PPh 23</option><option value="UMKM_05" ${term.pphMode === "UMKM_05" ? "selected" : ""}>UMKM 0,5%</option><option value="PPH22" ${term.pphMode === "PPH22" ? "selected" : ""}>PPh 22</option><option value="PPH21" ${term.pphMode === "PPH21" ? "selected" : ""}>PPh 21</option><option value="NONE" ${term.pphMode === "NONE" ? "selected" : ""}>Tanpa PPh</option></select></div>
+      ${typeof htmlPilihanPajakTermin === "function" ? htmlPilihanPajakTermin(term, state) : ""}
       <div class="field"><label>Status SIPD</label><select data-term="sipdStatus"><option value="BELUM_INPUT" ${term.sipdStatus === "BELUM_INPUT" ? "selected" : ""}>Belum diinput</option><option value="SUDAH_INPUT" ${term.sipdStatus === "SUDAH_INPUT" ? "selected" : ""}>Sudah diinput</option></select></div>
     </div>
     <h3>Checklist administratif</h3>
