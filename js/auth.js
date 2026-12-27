@@ -13,7 +13,7 @@ const MENU_OPTIONS = [
 
 function builtinRoles() {
   return [
-    { id: "ADMIN", label: "Admin", desc: "Mengelola akun operator, master pejabat, pagu, dan keamanan.", builtin: true, canEdit: true, pages: MENU_OPTIONS.map((m) => m[0]) },
+    { id: "ADMIN", label: "Admin", desc: "Mengelola akun, serta menghapus atau mengoreksi dokumen kontrak dan pembayaran.", builtin: true, canEdit: true, pages: MENU_OPTIONS.map((m) => m[0]) },
     { id: "OPERATOR", label: "Operator", desc: "Menyusun paket, mencetak dokumen, dan menjalankan alur hard copy.", builtin: true, canEdit: true, pages: ["dashboard", "dpa", "master", "input", "kontrak", "pencairan"] },
     { id: "PEMERIKSA", label: "Pemeriksa", desc: "Melihat pekerjaan dan mengecek kelengkapan dokumen.", builtin: true, canEdit: false, pages: ["dashboard", "dpa", "kontrak", "pencairan"] }
   ];
@@ -43,7 +43,16 @@ function mapLegacyRole(roleId) {
 
 function migrateLegacyAuth(auth) {
   builtinRoles().forEach((role) => {
-    if (!auth.roles.find((r) => r.id === role.id)) auth.roles.push(role);
+    const current = auth.roles.find((r) => r.id === role.id);
+    if (!current) {
+      auth.roles.push(role);
+      return;
+    }
+    current.label = role.label;
+    current.desc = role.desc;
+    current.builtin = true;
+    current.canEdit = role.canEdit;
+    current.pages = role.pages.slice();
   });
   (auth.users || []).forEach((user) => {
     user.roleId = mapLegacyRole(user.roleId);
@@ -108,16 +117,26 @@ function roleLabel(auth, roleId) {
   return role ? role.label : roleId;
 }
 
+function peranSesi(session) {
+  return session ? mapLegacyRole(session.roleId) : "";
+}
+
+function akunAdmin(session) {
+  return peranSesi(session) === "ADMIN";
+}
+
 function canOpenPage(auth, session, page) {
   if (!session) return false;
-  const role = findRole(auth, session.roleId);
+  if (akunAdmin(session)) return MENU_OPTIONS.some((item) => item[0] === page);
+  const role = findRole(auth, peranSesi(session));
   return Boolean(role && role.pages && role.pages.includes(page));
 }
 
 function canEditPage(auth, session, page) {
   if (!session) return false;
-  if (page === "admin") return session.roleId === "ADMIN";
-  const role = findRole(auth, session.roleId);
+  if (page === "admin") return akunAdmin(session);
+  if (akunAdmin(session)) return canOpenPage(auth, session, page);
+  const role = findRole(auth, peranSesi(session));
   if (role && role.canEdit === false) return false;
   return canOpenPage(auth, session, page);
 }

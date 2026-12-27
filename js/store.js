@@ -417,25 +417,42 @@ function loadPaket(state, id) {
   state.ui.selectedTerminIdx = 0;
 }
 
-function hapusPaketAktif(state) {
-  syncActivePaket(state);
-  if (!state.paketList || state.paketList.length <= 1) return null;
-  const id = state.ui.selectedPaketId;
-  const paket = state.paketList.find((row) => row.id === id);
-  if (!paket) return null;
+function lepaskanPaketTerkait(state, id) {
   const linked = (state.unifiedContracts || []).filter((row) => row.internalContractId === id || row.id === "uc-" + id);
   const linkedIds = new Set(linked.map((row) => row.id));
   state.unifiedContracts = (state.unifiedContracts || []).filter((row) => !linkedIds.has(row.id) && row.internalContractId !== id);
   state.disbursements = (state.disbursements || []).filter((row) => !linkedIds.has(row.contractId));
+}
+
+function hapusPaketById(state, id, opsi) {
+  syncActivePaket(state);
+  if (!state.paketList || !state.paketList.length) return null;
+  const paket = state.paketList.find((row) => row.id === id);
+  if (!paket) return null;
+  const terakhir = state.paketList.length <= 1;
+  if (terakhir && !(opsi && opsi.kosongkanTerakhir)) return null;
+  lepaskanPaketTerkait(state, id);
   state.paketList = state.paketList.filter((row) => row.id !== id);
+  state.ui.kontrakPicked = false;
+  state.ui.cairDetailId = "";
+  if (!state.paketList.length) {
+    state.ui.selectedPaketId = "";
+    createPaket(state);
+    state.kontrak.namaPaket = "";
+    if (state.kontrak.nomor) state.kontrak.nomor.spk = "";
+    syncActivePaket(state);
+    return paket;
+  }
   const next = state.paketList[0];
   state.ui.selectedPaketId = next.id;
   state.kontrak = next.kontrak;
   state.pencairan = next.pencairan;
   state.ui.selectedTerminIdx = 0;
-  state.ui.kontrakPicked = false;
-  state.ui.cairDetailId = "";
   return paket;
+}
+
+function hapusPaketAktif(state, opsi) {
+  return hapusPaketById(state, state.ui.selectedPaketId, opsi);
 }
 
 function createPaket(state) {

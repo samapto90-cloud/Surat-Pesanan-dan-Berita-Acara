@@ -1144,7 +1144,7 @@ function renderRiwayatTab(state) {
             <td>${formatRupiah(pajakPemotong(disb))}</td>
             <td>${formatRupiah(nilaiBersihDisb(disb))}</td>
             <td>${escapeHtml(STATUS_LABEL[disb.status] || disb.status)}</td>
-            <td><button type="button" class="btn btn-small" data-cair-detail="${escapeHtml(disb.id)}">Detail</button> <button type="button" class="btn btn-small" data-cair-docs="${escapeHtml(disb.id)}">${PRINT_DOCUMENTS.length} Dokumen</button></td>
+            <td><button type="button" class="btn btn-small" data-cair-detail="${escapeHtml(disb.id)}">Detail</button> <button type="button" class="btn btn-small" data-cair-docs="${escapeHtml(disb.id)}">${PRINT_DOCUMENTS.length} Dokumen</button>${typeof akunAdmin === "function" && akunAdmin(typeof session !== "undefined" ? session : null) ? ` <button type="button" class="btn btn-small btn-danger" data-cair-hapus="${escapeHtml(disb.id)}">Hapus</button>` : ""}</td>
           </tr>`;
         }).join("") || `<tr><td colspan="11">Tidak ada pembayaran pada saringan ini.</td></tr>`}</tbody>
       </table></div>
@@ -1379,7 +1379,10 @@ function renderDetailPencairan(state) {
   const siapDoc = typeof kesiapanDokumenCetak === "function" ? kesiapanDokumenCetak(state, contract, disb, doc) : { label: statusDokumenCetak(contract, disb, doc), kelas: "" };
   return `${typeof renderHardcopyPanel === "function" ? renderHardcopyPanel(state, contract, disb, { unggah: false }) : ""}<div class="toolbar no-print">
       <div><strong>${escapeHtml(contract.namaPaket)}</strong><div class="muted">${escapeHtml(contract.nomorKontrak)} · ${escapeHtml(sumberBadge(contract.sourceType))}${contract.contoh ? " · data contoh" : ""}</div></div>
-      <button type="button" class="btn" data-cair-back-list>Kembali ke riwayat</button>
+      <div class="row-actions">
+        ${typeof akunAdmin === "function" && akunAdmin(typeof session !== "undefined" ? session : null) ? `<button type="button" class="btn btn-danger" data-cair-hapus="${escapeHtml(disb.id)}">Hapus pembayaran</button>` : ""}
+        <button type="button" class="btn" data-cair-back-list>Kembali ke riwayat</button>
+      </div>
     </div>
     <div class="bayar-chips no-print" style="margin-bottom:12px">
       <button type="button" class="btn ${state.ui.cairDetailTab === "rincian" ? "active" : ""}" data-cair-detail-tab="rincian">Rincian</button>
@@ -1497,6 +1500,19 @@ function simpanDraftPencairan(state) {
   return true;
 }
 
+function hapusPencairan(state, id) {
+  ensurePencairanShape(state);
+  const disb = disbursementById(state, id);
+  if (!disb) return null;
+  const contract = kontrakById(state, disb.contractId);
+  state.disbursements = (state.disbursements || []).filter((row) => row.id !== id);
+  if (contract && contract.sourceType !== "INTERNAL" && !(state.disbursements || []).some((row) => row.contractId === contract.id)) {
+    state.unifiedContracts = (state.unifiedContracts || []).filter((row) => row.id !== contract.id);
+  }
+  if (state.ui.cairDetailId === id) state.ui.cairDetailId = "";
+  return { disb, contract };
+}
+
 function handlePencairanClick(e, state) {
   if (typeof handleLokasiPencairanClick === "function" && handleLokasiPencairanClick(e, state)) return true;
   if (typeof handleTahap2bClick === "function") {
@@ -1552,6 +1568,26 @@ function handlePencairanClick(e, state) {
     const disb = disbursementById(state, state.ui.cairDetailId);
     const contract = disb ? kontrakById(state, disb.contractId) : null;
     if (contract && Array.isArray(contract.items)) contract.items.splice(Number(hapusItem.dataset.cairItemDel), 1);
+    return true;
+  }
+  const hapusBayar = e.target.closest("[data-cair-hapus]");
+  if (hapusBayar) {
+    if (typeof akunAdmin !== "function" || !akunAdmin(typeof session !== "undefined" ? session : null)) return true;
+    const id = hapusBayar.dataset.cairHapus;
+    const disb = disbursementById(state, id);
+    const contract = disb ? kontrakById(state, disb.contractId) : null;
+    if (!disb) return true;
+    document.getElementById("confirm").hidden = false;
+    document.getElementById("confirm-title").textContent = "Hapus pembayaran ini?";
+    document.getElementById("confirm-desc").textContent = ((contract && (contract.namaPaket || contract.nomorKontrak)) || "Pembayaran") + " · " + (disb.labelPembayaran || "transaksi") + " akan dihapus dari riwayat.";
+    confirmCb = () => {
+      const dihapus = hapusPencairan(state, id);
+      if (!dihapus) return toast("Pembayaran tidak ditemukan.");
+      persist();
+      if (typeof noteActivity === "function") noteActivity("Hapus pembayaran", ((dihapus.contract && dihapus.contract.namaPaket) || dihapus.disb.id) + " · " + (dihapus.disb.labelPembayaran || ""));
+      navigate("pencairan");
+      toast("Pembayaran dihapus.");
+    };
     return true;
   }
   const detail = e.target.closest("[data-cair-detail]");

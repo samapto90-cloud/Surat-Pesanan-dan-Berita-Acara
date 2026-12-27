@@ -249,6 +249,8 @@ body::before {
   pointer-events: none; opacity: .72;
 }
 .contract-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.contract-pick-item { display: grid; gap: 8px; }
+.contract-pick-item .btn-danger { justify-self: start; }
 .bayar-hub { display: grid; gap: 16px; }
 .bayar-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .bayar-filters .field { margin: 0; min-width: min(280px, 100%); flex: 1; }

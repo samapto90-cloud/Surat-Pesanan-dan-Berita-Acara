@@ -17,7 +17,8 @@ function hardcopyStatus(disb) {
 
 function renderHardcopyPanel(state, contract, disb, opsi) {
   const status = hardcopyStatus(disb);
-  const locked = ["TTD_TERUPLOAD", "INPUT_SIPD_RI", "SUDAH_DIBAYAR", "DIARSIPKAN"].includes(status);
+  const admin = typeof akunAdmin === "function" && akunAdmin(typeof session !== "undefined" ? session : null);
+  const locked = ["TTD_TERUPLOAD", "INPUT_SIPD_RI", "SUDAH_DIBAYAR", "DIARSIPKAN"].includes(status) && !admin;
   const unggah = !opsi || opsi.unggah !== false;
   const missing = [];
   if (status === "MENUNGGU_TTD_HARDCOPY") missing.push("Scan BA atau SPK bertanda tangan");
@@ -25,6 +26,7 @@ function renderHardcopyPanel(state, contract, disb, opsi) {
   return `<section class="card hardcopy-panel no-print">
     <div class="hardcopy-steps">${HARDCOPY_STEPS.map(([id, label]) => `<span class="${id === status ? "active" : ""}">${label}</span>`).join("")}</div>
     ${locked ? `<div class="lock-banner">Berkas terkunci. Nominal dan pejabat cetak tidak boleh diubah tanpa persetujuan koreksi.</div>` : ""}
+    ${admin && ["TTD_TERUPLOAD", "INPUT_SIPD_RI", "SUDAH_DIBAYAR", "DIARSIPKAN"].includes(status) ? `<div class="lock-banner">Admin dapat mengoreksi atau menghapus pembayaran ini.</div>` : ""}
     ${missing.length ? `<p class="muted">Masih kurang: ${missing.join(", ")}.</p>` : ""}
     <div class="row-actions">
       <button type="button" class="btn" data-print-mode="DRAFT_WATERMARK">Cetak Draf Review</button>
