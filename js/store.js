@@ -462,6 +462,13 @@ function emptyDpa() {
 }
 
 function ensureStateShape(state) {
+  const defaults = getDefaultState();
+  if (!state.opd || typeof state.opd !== "object") state.opd = defaults.opd;
+  if (!state.anggaran || typeof state.anggaran !== "object") state.anggaran = defaults.anggaran;
+  if (!state.kontrak || typeof state.kontrak !== "object") state.kontrak = defaults.kontrak;
+  if (!state.kontrak.nomor || typeof state.kontrak.nomor !== "object") state.kontrak.nomor = Object.assign({}, defaults.kontrak.nomor);
+  if (!state.kontrak.tanggal || typeof state.kontrak.tanggal !== "object") state.kontrak.tanggal = Object.assign({}, defaults.kontrak.tanggal);
+  if (!Array.isArray(state.kontrak.items)) state.kontrak.items = [];
   if (!state.dpa || typeof state.dpa !== "object") state.dpa = emptyDpa();
   state.dpa.fileName = state.dpa.fileName || "";
   state.dpa.mimeType = state.dpa.mimeType || "";
@@ -499,6 +506,10 @@ function ensureStateShape(state) {
     state.ui.selectedPaketId = state.paketList[0].id;
   }
   const active = state.paketList.find((p) => p.id === state.ui.selectedPaketId);
+  if (!active.kontrak || typeof active.kontrak !== "object") active.kontrak = state.kontrak;
+  if (!active.kontrak.nomor || typeof active.kontrak.nomor !== "object") active.kontrak.nomor = Object.assign({}, defaults.kontrak.nomor);
+  if (!active.kontrak.tanggal || typeof active.kontrak.tanggal !== "object") active.kontrak.tanggal = Object.assign({}, defaults.kontrak.tanggal);
+  if (!Array.isArray(active.pencairan)) active.pencairan = Array.isArray(state.pencairan) ? state.pencairan : defaults.pencairan;
   state.kontrak = active.kontrak;
   state.pencairan = active.pencairan;
   if (typeof pastikanSumberKontrak === "function") {
