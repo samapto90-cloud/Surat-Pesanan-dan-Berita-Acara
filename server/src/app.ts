@@ -67,6 +67,11 @@ export async function buildApp(env: Env) {
 
   app.setErrorHandler((err, _req, reply) => sendError(reply, err));
 
+  app.get("/api/health", async () => {
+    await prisma.$queryRaw`SELECT 1`;
+    return { ok: true };
+  });
+
   app.addHook("onRequest", async (req, reply) => {
     if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && !req.url.startsWith("/api/public/")) {
       const origin = String(req.headers.origin || "");
@@ -839,6 +844,9 @@ export async function buildApp(env: Env) {
   });
 
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-  await app.register(fastifyStatic, { root, prefix: "/" });
+  const { existsSync } = await import("node:fs");
+  if (existsSync(path.join(root, "index.html"))) {
+    await app.register(fastifyStatic, { root, prefix: "/" });
+  }
   return app;
 }

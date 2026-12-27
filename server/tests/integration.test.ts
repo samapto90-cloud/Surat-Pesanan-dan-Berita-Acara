@@ -101,6 +101,12 @@ describe("Tahap 4 keamanan dan alur hard copy", () => {
     await prisma.$disconnect();
   });
 
+  it("menyediakan health check tanpa data sensitif", async () => {
+    const health = await app.inject({ method: "GET", url: "/api/health" });
+    expect(health.statusCode).toBe(200);
+    expect(health.json()).toEqual({ ok: true });
+  });
+
   it("menolak OPERATOR pada master write, admin API, dan hapus kontrak", async () => {
     const pejabat = await app.inject({
       method: "POST", url: "/api/admin/pejabat", headers: authHeaders(operator),

@@ -47,6 +47,16 @@ Hanya Admin dan Operator yang masuk ke aplikasi. PPTK, PPK, PA, BPP, dan Penguru
 
 Data paket tersimpan di PostgreSQL melalui API. Tema tampilan tetap di penyimpanan peramban.
 
+## Produksi dengan Docker Compose
+
+Isi `.env` dari `.env.example`, ganti semua placeholder, lalu:
+
+```bash
+docker compose up -d --build
+```
+
+Postgres hanya terbuka di `127.0.0.1:5432`. API hanya terbuka di `127.0.0.1:3001`. HTTPS diarahkan melalui Nginx, Caddy, atau Cloudflare. Health check API: `GET /api/health`.
+
 ## Unggah ke Hostinger
 
 Unggah seluruh berkas repo (kecuali `.git`) ke document root subdomain `sampan.sakubijak.com`. `index.html` harus berada di akar subdomain.

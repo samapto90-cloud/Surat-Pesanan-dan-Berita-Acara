@@ -1,11 +1,20 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
+import pg from "pg";
 
 let client: PrismaClient | null = null;
 
+export function pgPoolConfig(connectionString = process.env.DATABASE_URL): pg.PoolConfig {
+  const ssl = connectionString?.includes("sslmode=require")
+    ? { rejectUnauthorized: process.env.DATABASE_SSL_NO_VERIFY !== "true" }
+    : undefined;
+  return { connectionString, ssl };
+}
+
 export function getPrisma(): PrismaClient {
   if (!client) {
-    const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
+    const pool = new pg.Pool(pgPoolConfig());
+    const adapter = new PrismaPg(pool);
     client = new PrismaClient({ adapter });
   }
   return client;
