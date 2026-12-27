@@ -870,7 +870,13 @@ document.addEventListener("click", (e) => {
   }
   if (e.target.id === "btn-save") {
     persist();
-    if (typeof apiAvailable === "function") {
+    if (typeof apiHealth === "function") {
+      apiHealth().then((health) => {
+        if (health && health.backend === "hostinger") toast("Perubahan disimpan di database dan OneDrive.");
+        else if (health && health.backend === "fastify") toast("Perubahan disimpan di server.");
+        else toast("Perubahan disimpan di peramban ini.");
+      });
+    } else if (typeof apiAvailable === "function") {
       apiAvailable().then((ok) => toast(ok ? "Perubahan disimpan di server." : "Perubahan disimpan di peramban ini."));
     } else {
       toast("Perubahan disimpan.");
@@ -882,7 +888,9 @@ document.addEventListener("click", (e) => {
       session = null;
       location.reload();
     };
-    if (typeof apiAvailable === "function") {
+    if (typeof remoteStoreAvailable === "function") {
+      remoteStoreAvailable().then((ok) => ok ? api("/api/auth/logout", { method: "POST", body: "{}" }).finally(done) : done());
+    } else if (typeof apiAvailable === "function") {
       apiAvailable().then((ok) => ok ? api("/api/auth/logout", { method: "POST", body: "{}" }).finally(done) : done());
     } else {
       api("/api/auth/logout", { method: "POST", body: "{}" }).finally(done);

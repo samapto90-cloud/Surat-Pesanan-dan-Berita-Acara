@@ -865,21 +865,33 @@ function loadState(year) {
   return fresh;
 }
 
+function localStateLooksUsed(state) {
+  if (!state || !state.opd) return false;
+  const paket = Array.isArray(state.paketList) ? state.paketList : [];
+  const items = state.kontrak && Array.isArray(state.kontrak.items) ? state.kontrak.items : [];
+  const lokasi = state.kontrak && Array.isArray(state.kontrak.lokasiSerahTerimaList) ? state.kontrak.lokasiSerahTerimaList : [];
+  return paket.length > 1 || items.length > 0 || lokasi.length > 0 || Boolean(state.kontrak && (state.kontrak.nomor || state.kontrak.namaPekerjaan));
+}
+
 async function hydrateState(year) {
   const y = String(year || activeYear);
   setActiveYear(y);
-  if (typeof apiAvailable !== "function" || await apiAvailable()) {
+  const local = loadState(y);
+  if (typeof remoteStoreAvailable !== "function" || await remoteStoreAvailable()) {
     try {
       const remote = await api("/api/workspace/" + y);
       if (remote && remote.state && remote.state.opd) {
         const state = ensureStateShape(remote.state);
         state.opd.tahunAnggaran = y;
         memoryState[y] = state;
+        try { localStorage.setItem(yearStorageKey(y), JSON.stringify(state)); } catch (e) {}
         return state;
+      }
+      if (localStateLooksUsed(local) || (typeof hostingerSyncAvailable === "function" && await hostingerSyncAvailable() && local && local.opd)) {
+        api("/api/workspace/" + y, { method: "PUT", body: JSON.stringify({ state: local }) }).catch(() => {});
       }
     } catch (e) {}
   }
-  const local = loadState(y);
   memoryState[y] = local;
   return local;
 }
@@ -890,6 +902,12 @@ function saveState(state) {
   syncActivePaket(state);
   memoryState[y] = state;
   try { localStorage.setItem(yearStorageKey(y), JSON.stringify(state)); } catch (e) {}
+  if (typeof remoteStoreAvailable === "function") {
+    remoteStoreAvailable().then((ok) => {
+      if (ok) api("/api/workspace/" + y, { method: "PUT", body: JSON.stringify({ state }) }).catch(() => {});
+    });
+    return;
+  }
   if (typeof apiAvailable === "function") {
     apiAvailable().then((ok) => {
       if (ok) api("/api/workspace/" + y, { method: "PUT", body: JSON.stringify({ state }) }).catch(() => {});

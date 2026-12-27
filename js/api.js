@@ -1,17 +1,36 @@
 const API_BASE = "";
-let apiReadyPromise = null;
+let apiHealthPromise = null;
 
 function readCookie(name) {
   return document.cookie.split(";").map((p) => p.trim()).find((p) => p.startsWith(name + "="))?.slice(name.length + 1) || "";
 }
 
-async function apiAvailable() {
-  if (!apiReadyPromise) {
-    apiReadyPromise = fetch(API_BASE + "/api/health", { credentials: "include" })
-      .then((res) => res.ok)
-      .catch(() => false);
+async function apiHealth() {
+  if (!apiHealthPromise) {
+    apiHealthPromise = fetch(API_BASE + "/api/health", { credentials: "include" })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const data = await res.json().catch(() => null);
+        if (data && data.backend === "hostinger") return { backend: "hostinger" };
+        return { backend: "fastify" };
+      })
+      .catch(() => null);
   }
-  return apiReadyPromise;
+  return apiHealthPromise;
+}
+
+async function apiAvailable() {
+  const health = await apiHealth();
+  return Boolean(health && health.backend === "fastify");
+}
+
+async function hostingerSyncAvailable() {
+  const health = await apiHealth();
+  return Boolean(health && health.backend === "hostinger");
+}
+
+async function remoteStoreAvailable() {
+  return Boolean(await apiHealth());
 }
 
 async function api(path, options = {}) {
