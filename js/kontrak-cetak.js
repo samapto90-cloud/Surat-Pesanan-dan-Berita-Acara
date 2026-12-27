@@ -82,7 +82,7 @@ function bangunDataKontrak(state) {
     penyedia: {
       nama: r.nama || "",
       direktur: r.direktur || "",
-      jabatan: r.jabatan || "Direktur",
+      jabatan: (state.spmk && state.spmk.jabatanDirekturPenyedia) || r.jabatan || "Direktur",
       alamat: r.alamat || "",
       npwp: r.npwp || ""
     },

@@ -181,11 +181,7 @@ function renderKontrakDoc(state, id) {
   }
 
   if (id === "spmk") {
-    return `${kopSurat(state)}
-      <h3 style="text-align:center;text-decoration:underline">SURAT PERINTAH MULAI KERJA (SPMK)</h3>
-      <p style="text-align:center">Nomor: ${escapeHtml(k.nomor.spmk)}</p>
-      <p>Berdasarkan ${escapeHtml(k.mode)} Nomor ${escapeHtml(typeof hitungKontrakState === "function" ? hitungKontrakState(state).hasil.nomorKontrakAktif : k.nomor.spk)} tanggal ${formatTanggalIndo(typeof hitungKontrakState === "function" ? hitungKontrakState(state).hasil.tanggalKontrak : k.tanggal.spk)} dan SPPBJ Nomor ${escapeHtml(hitungSppbjState(state).hasil.nomorSppbj)} tanggal ${formatTanggalIndo(hitungSppbjState(state).hasil.tanggalSppbj)}, ${escapeHtml(r.nama)} diperintahkan mulai melaksanakan <strong>${escapeHtml(k.namaPaket)}</strong> pada ${formatTanggalIndo(k.tanggal.mulai)} sampai ${formatTanggalIndo(k.tanggal.selesai)} dengan nilai kontrak ${formatRupiah(typeof hitungKontrakState === "function" ? hitungKontrakState(state).hasil.nilaiKontrakBruto : tot.totalKontrak)}.</p>
-      ${ttdTwo("Menerima", r.nama, r.direktur, r.jabatan, p.ppk.jabatan, state.opd.namaOpd, p.ppk.nama, "NIP. " + p.ppk.nip)}`;
+    return renderSpmk(state);
   }
 
   if (id === "tkdn") {
