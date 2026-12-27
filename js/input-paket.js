@@ -153,7 +153,10 @@ function renderInputPaket(state) {
         <label>Paket yang sedang diisi</label>
         <select id="input-paket">${state.paketList.map((p) => `<option value="${escapeHtml(p.id)}" ${p.id === state.ui.selectedPaketId ? "selected" : ""}>${escapeHtml(paketLabel(p))} · ${escapeHtml(p.kontrak.namaPaket || "Paket belum diisi")}</option>`).join("")}</select>
       </div>
-      ${canEdit ? `<button type="button" class="btn btn-primary" id="btn-add-paket">Tambah paket</button>` : ""}
+      ${canEdit ? `<div class="row-actions">
+        <button type="button" class="btn btn-primary" id="btn-add-paket">Tambah paket</button>
+        ${state.paketList.length > 1 ? `<button type="button" class="btn btn-danger" id="btn-del-paket">Hapus paket</button>` : ""}
+      </div>` : ""}
     </div>
     <div class="input-paket-kpi">
       <div><span>Sumber</span><strong>${escapeHtml(labelSumberProses(k))}</strong></div>

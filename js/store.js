@@ -415,6 +415,27 @@ function loadPaket(state, id) {
   state.ui.selectedTerminIdx = 0;
 }
 
+function hapusPaketAktif(state) {
+  syncActivePaket(state);
+  if (!state.paketList || state.paketList.length <= 1) return null;
+  const id = state.ui.selectedPaketId;
+  const paket = state.paketList.find((row) => row.id === id);
+  if (!paket) return null;
+  const linked = (state.unifiedContracts || []).filter((row) => row.internalContractId === id || row.id === "uc-" + id);
+  const linkedIds = new Set(linked.map((row) => row.id));
+  state.unifiedContracts = (state.unifiedContracts || []).filter((row) => !linkedIds.has(row.id) && row.internalContractId !== id);
+  state.disbursements = (state.disbursements || []).filter((row) => !linkedIds.has(row.contractId));
+  state.paketList = state.paketList.filter((row) => row.id !== id);
+  const next = state.paketList[0];
+  state.ui.selectedPaketId = next.id;
+  state.kontrak = next.kontrak;
+  state.pencairan = next.pencairan;
+  state.ui.selectedTerminIdx = 0;
+  state.ui.kontrakPicked = false;
+  state.ui.cairDetailId = "";
+  return paket;
+}
+
 function createPaket(state) {
   syncActivePaket(state);
   const n = state.paketList.length + 1;

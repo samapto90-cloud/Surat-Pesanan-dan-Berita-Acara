@@ -440,7 +440,7 @@ function renderKontrakPage() {
       <div><strong>${escapeHtml(state.kontrak.nomor.spk || "Nomor kontrak")}</strong><div class="muted">${escapeHtml(state.kontrak.namaPaket)}</div></div>
       <div class="row-actions">
         <button type="button" class="btn" id="btn-change-paket">Ganti nomor kontrak</button>
-        ${state.paketList.length > 1 && (canEditPage(auth, session, "kontrak") || canEditPage(auth, session, "input")) ? `<button type="button" class="btn btn-danger" id="btn-del-paket">Hapus kontrak ini</button>` : ""}
+        ${state.paketList.length > 1 && (canEditPage(auth, session, "kontrak") || canEditPage(auth, session, "input")) ? `<button type="button" class="btn btn-danger" id="btn-del-paket">Hapus paket</button>` : ""}
       </div>
     </div>
     <div class="doc-layout">
@@ -759,21 +759,21 @@ document.addEventListener("click", (e) => {
     toast("Nomor kontrak baru dibuat. Isi datanya di Input Paket.");
   }
   if (e.target.id === "btn-del-paket") {
-    if (state.paketList.length <= 1) return toast("Minimal satu nomor kontrak.");
+    if (!(canEditPage(auth, session, "input") || canEditPage(auth, session, "kontrak"))) return;
+    if (state.paketList.length <= 1) return toast("Minimal satu paket.");
+    const nama = state.kontrak.namaPaket || "Paket ini";
+    const nomor = state.kontrak.nomor && state.kontrak.nomor.spk ? state.kontrak.nomor.spk : "";
+    const halaman = state.ui.page;
     document.getElementById("confirm").hidden = false;
-    document.getElementById("confirm-title").textContent = "Hapus kontrak ini?";
-    document.getElementById("confirm-desc").textContent = (state.kontrak.nomor.spk || "Kontrak ini") + " beserta berita acara pencairannya akan dihapus.";
+    document.getElementById("confirm-title").textContent = "Hapus paket ini?";
+    document.getElementById("confirm-desc").textContent = nama + (nomor ? " (" + nomor + ")" : "") + " beserta dokumen kontrak dan pencairan terkait akan dihapus.";
     confirmCb = () => {
-      const id = state.ui.selectedPaketId;
-      state.paketList = state.paketList.filter((p) => p.id !== id);
-      const next = state.paketList[0];
-      state.ui.selectedPaketId = next.id;
-      state.kontrak = next.kontrak;
-      state.pencairan = next.pencairan;
-      state.ui.kontrakPicked = false;
-      noteActivity("Hapus kontrak", id);
-      navigate("kontrak");
-      toast("Kontrak dihapus.");
+      const dihapus = hapusPaketAktif(state);
+      if (!dihapus) return toast("Minimal satu paket.");
+      persist();
+      noteActivity("Hapus paket", (dihapus.kontrak && dihapus.kontrak.namaPaket) || dihapus.id);
+      navigate(halaman === "kontrak" ? "kontrak" : "input");
+      toast("Paket dihapus.");
     };
   }
   const bayarFilter = e.target.closest("[data-bayar-filter]");

@@ -244,6 +244,7 @@ input, select, textarea {
 .input-paket { display: grid; gap: 14px; }
 .input-paket-head-row { display: flex; gap: 12px; align-items: end; justify-content: space-between; }
 .input-paket-head-row .field { flex: 1; margin: 0; }
+.input-paket-head-row .row-actions { flex: 0 0 auto; }
 .input-paket-kpi { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
 .input-paket-kpi div { background: #f8fafc; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
 .input-paket-kpi span { display: block; color: var(--muted); font-size: 12px; }
