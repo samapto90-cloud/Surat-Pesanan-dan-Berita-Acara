@@ -32,6 +32,15 @@ function kontrakDocs(state) {
     { id: "tkdn", title: "Surat Pernyataan PDN" }
   ];
   if (state.kontrak.mode === "SP") return sp;
+  if (typeof sumberProsesKontrak === "function" && sumberProsesKontrak(state.kontrak) === "SPSE") {
+    return [
+      { id: "hps", title: "HPS / BQ" },
+      { id: "sppbj", title: "SPPBJ" },
+      { id: "sp", title: "SPK" },
+      { id: "spmk", title: "SPMK" },
+      { id: "tkdn", title: "Surat Pernyataan PDN" }
+    ];
+  }
   return [
     { id: "undangan", title: "Undangan Pengadaan Langsung" },
     { id: "hps", title: "HPS / BQ" },
