@@ -1,71 +1,54 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { createSign, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
+import { Readable } from "node:stream";
+import { google } from "googleapis";
 import type { DriveEnv } from "../env.js";
 
 export type DriveConfig = DriveEnv;
 
-type TokenCache = { token: string; exp: number };
-const tokenCache = new WeakMap<object, TokenCache>();
-
-function b64url(input: Buffer | string): string {
-  return Buffer.from(input).toString("base64url");
-}
-
-async function googleAccessToken(cfg: Extract<DriveConfig, { mode: "drive" }>): Promise<string> {
-  const cached = tokenCache.get(cfg);
-  if (cached && cached.exp > Date.now() + 60_000) return cached.token;
-  const now = Math.floor(Date.now() / 1000);
-  const header = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
-  const claim = b64url(JSON.stringify({
-    iss: cfg.serviceAccount.client_email,
-    scope: "https://www.googleapis.com/auth/drive",
-    aud: cfg.serviceAccount.token_uri || "https://oauth2.googleapis.com/token",
-    iat: now,
-    exp: now + 3600
-  }));
-  const signer = createSign("RSA-SHA256");
-  signer.update(`${header}.${claim}`);
-  const jwt = `${header}.${claim}.${signer.sign(cfg.serviceAccount.private_key, "base64url")}`;
-  const res = await fetch(cfg.serviceAccount.token_uri || "https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: jwt })
+function driveClient(cfg: Extract<DriveConfig, { mode: "drive" }>) {
+  const auth = new google.auth.JWT({
+    email: cfg.serviceAccount.client_email,
+    key: cfg.serviceAccount.private_key,
+    scopes: ["https://www.googleapis.com/auth/drive"]
   });
-  if (!res.ok) throw Object.assign(new Error("Autentikasi Google Drive gagal"), { statusCode: 502 });
-  const body = await res.json() as { access_token?: string; expires_in?: number };
-  if (!body.access_token) throw Object.assign(new Error("Token Google Drive kosong"), { statusCode: 502 });
-  tokenCache.set(cfg, { token: body.access_token, exp: Date.now() + (body.expires_in || 3600) * 1000 });
-  return body.access_token;
+  return google.drive({ version: "v3", auth });
 }
 
-async function driveJson(token: string, url: string, init?: RequestInit): Promise<Record<string, unknown>> {
-  const res = await fetch(url, {
-    ...init,
-    headers: { authorization: `Bearer ${token}`, ...(init?.headers || {}) }
-  });
-  if (!res.ok) throw Object.assign(new Error("Permintaan Google Drive gagal"), { statusCode: 502 });
-  return await res.json() as Record<string, unknown>;
+function driveError(message: string): Error {
+  return Object.assign(new Error(message), { statusCode: 502 });
 }
 
-async function ensureFolder(token: string, parentId: string, name: string): Promise<string> {
-  const q = encodeURIComponent(`name='${name.replace(/'/g, "\\'")}' and '${parentId}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`);
-  const found = await driveJson(token, `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)&supportsAllDrives=true&includeItemsFromAllDrives=true`);
-  const files = (found.files as Array<{ id: string }> | undefined) || [];
-  if (files[0]?.id) return files[0].id;
-  const created = await driveJson(token, "https://www.googleapis.com/drive/v3/files?supportsAllDrives=true", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ name, mimeType: "application/vnd.google-apps.folder", parents: [parentId] })
-  });
-  if (!created.id) throw Object.assign(new Error("Gagal membuat folder Google Drive"), { statusCode: 502 });
-  return String(created.id);
+async function ensureFolder(cfg: Extract<DriveConfig, { mode: "drive" }>, parentId: string, name: string): Promise<string> {
+  const drive = driveClient(cfg);
+  const q = `name='${name.replace(/'/g, "\\'")}' and '${parentId}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`;
+  try {
+    const found = await drive.files.list({
+      q,
+      fields: "files(id)",
+      supportsAllDrives: true,
+      includeItemsFromAllDrives: true
+    });
+    const existing = found.data.files?.[0]?.id;
+    if (existing) return existing;
+    const created = await drive.files.create({
+      requestBody: { name, mimeType: "application/vnd.google-apps.folder", parents: [parentId] },
+      supportsAllDrives: true,
+      fields: "id"
+    });
+    if (!created.data.id) throw driveError("Gagal membuat folder Google Drive");
+    return created.data.id;
+  } catch (err) {
+    if ((err as { statusCode?: number }).statusCode === 502) throw err;
+    throw driveError("Permintaan Google Drive gagal");
+  }
 }
 
-async function ensurePath(token: string, rootFolderId: string, folder: string): Promise<string> {
+async function ensurePath(cfg: Extract<DriveConfig, { mode: "drive" }>, rootFolderId: string, folder: string): Promise<string> {
   let parent = rootFolderId;
   for (const part of folder.split("/").map((s) => s.trim()).filter(Boolean)) {
-    parent = await ensureFolder(token, parent, part);
+    parent = await ensureFolder(cfg, parent, part);
   }
   return parent;
 }
@@ -79,31 +62,31 @@ export async function storeUpload(cfg: DriveConfig, folder: string, buf: Buffer,
     await writeFile(file, buf);
     return file;
   }
-  const token = await googleAccessToken(cfg);
-  const parent = await ensurePath(token, cfg.rootFolderId, folder);
-  const metadata = { name: `${id}.${ext}`, parents: [parent] };
-  const boundary = `spba_${id}`;
-  const body = Buffer.concat([
-    Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n`),
-    Buffer.from(`--${boundary}\r\nContent-Type: application/octet-stream\r\n\r\n`),
-    buf,
-    Buffer.from(`\r\n--${boundary}--`)
-  ]);
-  const created = await driveJson(token, "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id", {
-    method: "POST",
-    headers: { "content-type": `multipart/related; boundary=${boundary}` },
-    body
-  });
-  if (!created.id) throw Object.assign(new Error("Unggah Google Drive gagal"), { statusCode: 502 });
-  return String(created.id);
+  const parent = await ensurePath(cfg, cfg.rootFolderId, folder);
+  try {
+    const created = await driveClient(cfg).files.create({
+      requestBody: { name: `${id}.${ext}`, parents: [parent] },
+      media: { mimeType: "application/octet-stream", body: Readable.from(buf) },
+      supportsAllDrives: true,
+      fields: "id"
+    });
+    if (!created.data.id) throw driveError("Unggah Google Drive gagal");
+    return created.data.id;
+  } catch (err) {
+    if ((err as { statusCode?: number }).statusCode === 502) throw err;
+    throw driveError("Unggah Google Drive gagal");
+  }
 }
 
 export async function readUpload(cfg: DriveConfig, fileId: string): Promise<Buffer> {
   if (cfg.mode === "local") return readFile(fileId);
-  const token = await googleAccessToken(cfg);
-  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, {
-    headers: { authorization: `Bearer ${token}` }
-  });
-  if (!res.ok) throw Object.assign(new Error("Unduh Google Drive gagal"), { statusCode: 502 });
-  return Buffer.from(await res.arrayBuffer());
+  try {
+    const res = await driveClient(cfg).files.get(
+      { fileId, alt: "media", supportsAllDrives: true },
+      { responseType: "arraybuffer" }
+    );
+    return Buffer.from(res.data as ArrayBuffer);
+  } catch {
+    throw driveError("Unduh Google Drive gagal");
+  }
 }

@@ -25,6 +25,7 @@ import { readUpload, storeUpload } from "./services/drive.js";
 import { isImmutablePaid, isLockedStatus, nextStatus } from "./services/workflow.js";
 import { clientIp, httpError, sendError } from "./http.js";
 import { buildWorkbook } from "./xlsx.js";
+import { zipBuffers } from "./zip.js";
 
 const uuid = z.string().uuid();
 
@@ -785,17 +786,14 @@ export async function buildApp(env: Env) {
     const attachments = await prisma.attachment.findMany();
     const logs = await prisma.auditLog.findMany({ orderBy: { createdAt: "asc" } });
     const pejabat = await prisma.masterPejabat.findMany();
-    const wb = buildWorkbook([
+    const wb = await buildWorkbook([
       { name: "Kontrak", rows: [["id", "nomor", "nilai"], ...contracts.map((c) => [c.id, sanitizeFormula(c.nomorKontrak), String(c.nilaiKontrak)])] },
       { name: "Pencairan", rows: [["id", "status", "bruto"], ...disbursements.map((d) => [d.id, d.status, String(d.nilaiBruto)])] },
       { name: "Pejabat", rows: [["nama", "jabatan", "nip"], ...pejabat.map((p) => [sanitizeFormula(p.nama), p.jabatan, p.nip])] },
       { name: "AuditLog", rows: [["waktu", "aksi", "hash"], ...logs.map((l) => [l.createdAt.toISOString(), l.action, l.currentHash])] },
       { name: "Lampiran", rows: [["nama", "kategori", "sha256"], ...attachments.map((a) => [a.originalNameSanitized, a.kategoriBukti, a.sha256Checksum])] }
     ]);
-    const pack = buildWorkbook([{ name: "placeholder", rows: [["x"]] }]);
-    void pack;
-    const { zipBuffers } = await import("./zip.js");
-    const zip = zipBuffers([
+    const zip = await zipBuffers([
       { name: "audit-pack.xlsx", data: wb },
       { name: "integritas.json", data: Buffer.from(JSON.stringify(integrity, null, 2)) },
       { name: "indeks-scan.json", data: Buffer.from(JSON.stringify(attachments.map((a) => ({ id: a.id, nama: a.originalNameSanitized, sha256: a.sha256Checksum })), null, 2)) }
