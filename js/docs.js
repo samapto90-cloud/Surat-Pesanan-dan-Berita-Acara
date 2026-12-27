@@ -26,7 +26,7 @@ function itemRows(items, volKey, hargaKey, withOngkir) {
 function kontrakDocs(state) {
   const sp = [
     { id: "resume", title: "Resume Data Kontrak" },
-    { id: "hps", title: "HPS" },
+    { id: "hps", title: "HPS / BQ" },
     { id: "sppbj", title: "SPPBJ" },
     { id: "sp", title: "Surat Pesanan (SP)" },
     { id: "spmk", title: "SPMK" },
@@ -36,7 +36,7 @@ function kontrakDocs(state) {
   return [
     { id: "resume", title: "Resume Data Kontrak" },
     { id: "undangan", title: "Undangan Pengadaan Langsung" },
-    { id: "hps", title: "HPS" },
+    { id: "hps", title: "HPS / BQ" },
     { id: "penawaran", title: "Surat Penawaran Penyedia" },
     { id: "koreksi", title: "BA Koreksi Aritmatik" },
     { id: "eva", title: "BA Evaluasi Penawaran" },
@@ -159,24 +159,14 @@ function renderKontrakDoc(state, id) {
   }
 
   if (id === "hps") {
-    const total = tot.hps;
-    return `${kopSurat(state)}
-      <h3 style="text-align:center;text-decoration:underline">HARGA PERKIRAAN SENDIRI (HPS)</h3>
-      <p>Paket: <strong>${escapeHtml(k.namaPaket)}</strong></p>
-      <table class="doc-table">
-        <thead><tr><th>No</th><th>Uraian</th><th>Vol</th><th>Satuan</th><th>Harga Satuan</th><th>Jumlah</th></tr></thead>
-        <tbody>${itemRows(k.items, "volHps", "hargaHps", true)}</tbody>
-        <tfoot><tr><td colspan="5" style="text-align:right"><strong>TOTAL</strong></td><td style="text-align:right"><strong>${formatRupiah(total, false)}</strong></td></tr></tfoot>
-      </table>
-      <p><strong>Terbilang:</strong> ${terbilangRupiah(total)}</p>
-      ${ttdTwo("", "", "", "", "Batam, " + formatTanggalIndo(k.tanggal.undangan), p.ppk.jabatan, p.ppk.nama, "NIP. " + p.ppk.nip)}`;
+    return renderHps(state);
   }
 
   if (id === "undangan") {
     return `${kopSurat(state)}
       <p>Nomor: ${escapeHtml(k.nomor.undangan)}<br/>Batam, ${formatTanggalIndo(k.tanggal.undangan)}</p>
       <p>Kepada Yth.<br/><strong>${escapeHtml(r.nama)}</strong><br/>${escapeHtml(r.alamat)}</p>
-      <p>Dengan ini kami mengundang Saudara mengikuti Pengadaan Langsung paket <strong>${escapeHtml(k.namaPaket)}</strong> dengan HPS ${formatRupiah(tot.hps)}.</p>
+      <p>Dengan ini kami mengundang Saudara mengikuti Pengadaan Langsung paket <strong>${escapeHtml(k.namaPaket)}</strong> dengan HPS ${formatRupiah(typeof hitungHps === "function" ? hitungHps(buildHpsData(state)).totalHps : tot.hps)}.</p>
       ${ttdTwo("", "", "", "", "Pejabat Pengadaan", state.opd.namaOpd, p.pp.nama, "NIP. " + p.pp.nip)}`;
   }
 
