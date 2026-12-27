@@ -36,6 +36,13 @@ Hanya PDF, JPG, PNG, dan XLSX. Berkas diperiksa dari ekstensi dan magic bytes, m
 
 Backup terenkripsi memakai `scripts/backup_pg_encrypted.sh` dengan `DATABASE_MIGRATE_URL`, `BACKUP_PASSPHRASE`, `BACKUP_DIR`, dan `BACKUP_RETENTION_DAYS`. Berkas keluaran: `disdik_pbj_<stempel>.dump.enc` plus sidecar `.sha256`.
 
+Restore hanya ke database staging/recovery:
+
+```bash
+TARGET_DATABASE_URL=postgresql://... BACKUP_PASSPHRASE=... \
+  scripts/restore_pg_encrypted.sh /path/disdik_pbj_<stempel>.dump.enc
+```
+
 Setelah migrasi, jalankan pengerasan hak `app_user` sebagai `db_owner`:
 
 ```bash
