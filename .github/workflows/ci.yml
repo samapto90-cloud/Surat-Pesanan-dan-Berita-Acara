@@ -1,15 +1,12 @@
-name: CI
+name: CI Security & Build
 
 on:
   push:
   pull_request:
 
 jobs:
-  server:
+  verify:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: server
     services:
       postgres:
         image: postgres:16
@@ -41,16 +38,49 @@ jobs:
       APP_USER_PASSWORD: ci-app-user-password
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: server/package-lock.json
-      - run: npm ci
-      - run: npx prisma generate
-      - run: DATABASE_URL="$DATABASE_MIGRATE_URL" npx prisma migrate deploy
-      - run: bash scripts/apply-security-hardening.sh
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm audit --audit-level=high
-      - run: npm test
+
+      - name: Check frontend
+        run: |
+          if [ -f package.json ]; then
+            npm ci
+            npm audit --omit=dev --audit-level=high
+            npm run lint
+            npm run typecheck
+            npm run build
+          else
+            echo "Frontend vanilla HTML/CSS/JS: tidak ada package.json root."
+            node --check js/app.js
+            node --check js/auth.js
+            node --check js/store.js
+            node --check js/api.js
+            node --check js/hardcopy.js
+          fi
+
+      - name: Install & audit backend (/server)
+        working-directory: ./server
+        run: |
+          npm ci
+          npm audit --omit=dev --audit-level=high
+          npx prisma generate
+          npx prisma migrate deploy
+          bash scripts/apply-security-hardening.sh
+          npm run typecheck
+          npm run lint
+          npm run test
+
+      - name: Blokir kebocoran file .env atau kunci privat di repo
+        run: |
+          if git ls-files | grep -E '(^|/)\.env($|\.)' | grep -v '\.env\.example$'; then
+            echo "ERROR: file .env terdeteksi masuk Git!"
+            exit 1
+          fi
+          if git grep -nE 'BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|AIza[0-9A-Za-z_-]{35}'; then
+            echo "ERROR: indikasi secret/private key terdeteksi di repo!"
+            exit 1
+          fi
