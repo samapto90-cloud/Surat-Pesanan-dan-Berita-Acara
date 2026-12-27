@@ -876,14 +876,6 @@ function loadState(year) {
   return fresh;
 }
 
-function localStateLooksUsed(state) {
-  if (!state || !state.opd) return false;
-  const paket = Array.isArray(state.paketList) ? state.paketList : [];
-  const items = state.kontrak && Array.isArray(state.kontrak.items) ? state.kontrak.items : [];
-  const lokasi = state.kontrak && Array.isArray(state.kontrak.lokasiSerahTerimaList) ? state.kontrak.lokasiSerahTerimaList : [];
-  return paket.length > 1 || items.length > 0 || lokasi.length > 0 || Boolean(state.kontrak && (state.kontrak.nomor || state.kontrak.namaPekerjaan));
-}
-
 async function hydrateState(year) {
   const y = String(year || activeYear);
   setActiveYear(y);
@@ -897,9 +889,6 @@ async function hydrateState(year) {
         memoryState[y] = state;
         try { localStorage.setItem(yearStorageKey(y), JSON.stringify(state)); } catch (e) {}
         return state;
-      }
-      if (localStateLooksUsed(local) || (typeof hostingerSyncAvailable === "function" && await hostingerSyncAvailable() && local && local.opd)) {
-        api("/api/workspace/" + y, { method: "PUT", body: JSON.stringify({ state: local }) }).catch(() => {});
       }
     } catch (e) {}
   }
