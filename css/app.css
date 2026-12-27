@@ -193,14 +193,17 @@ table.data th { color: var(--muted); font-weight: 600; }
 .doc-table { width: 100%; border-collapse: collapse; font-size: 9pt; }
 .doc-table th, .doc-table td { border: 1px solid #1e293b; padding: 4px 6px; vertical-align: top; }
 .doc-table th { background: #f1f5f9; }
-.paper:has(.resume-sheet) { padding: 10mm; }
-.resume-sheet { border: 1.5px solid #111; padding: 8px 10px 12px; font-size: 8pt; line-height: 1.22; }
-.resume-title { text-align: center; margin: 0 0 8px; font-size: 11pt; }
-.resume-row { display: grid; grid-template-columns: 340px 10px minmax(0, 1fr); column-gap: 4px; align-items: start; }
-.resume-label { font-weight: 700; white-space: nowrap; overflow: hidden; }
+.paper:has(.resume-sheet) { padding: 8mm; }
+.resume-sheet { border: 1.5px solid #111; padding: 6px 8px 8px; font-size: 7.5pt; line-height: 1.16; }
+.resume-title { text-align: center; margin: 0 0 4px; font-size: 11pt; }
+.resume-row { display: grid; grid-template-columns: 52mm 4mm minmax(0, 1fr); column-gap: 3px; align-items: start; }
+.resume-label { font-weight: 700; white-space: normal; overflow: visible; }
 .resume-value { min-width: 0; }
 .resume-gap { height: 8px; }
 .resume-rp { display: flex; justify-content: space-between; max-width: 180px; }
+.resume-uang { font-weight: 700; }
+.resume-sheet .k2-ttd-kanan { margin-top: 6px; }
+.resume-sheet .k2-space { height: 11mm; }
 .resume-sign { margin: 12px 0 0 auto; width: 250px; text-align: center; }
 .resume-space { height: 52px; }
 .resume-name { font-weight: 700; text-decoration: underline; }
@@ -267,6 +270,42 @@ table.data th { color: var(--muted); font-weight: 600; }
 .paper.paper-f4 { width: 215mm; min-height: 330mm; }
 .paper.paper-ka.landscape.paper-a4-doc { width: 297mm; min-height: 210mm; }
 .paper.paper-ka.landscape.paper-f4 { width: 330mm; min-height: 215mm; }
+.k2-ttd-kanan { margin: 12px 0 0 auto; width: 78mm; text-align: center; break-inside: avoid; page-break-inside: avoid; }
+.adm-hasil { margin: 4px 0; }
+.adm-hasil.aktif { font-size: 12pt; }
+.adm-hasil.redup { color: #64748b; }
+.ba-pemb-dasar { margin: 4px 0 8px 18px; padding: 0; }
+.ba-pemb-hitung td.r, .kartu-tabel td.r, .ka-table td.r { text-align: right; }
+.ba-pemb-bersih td { background: #f8fafc; }
+.lembar-blok { border: 1px solid #1e293b; padding: 6px 8px; margin: 6px 0; }
+.lembar-blok.redup { opacity: .45; }
+.lembar-blok h4 { margin: 0 0 4px; }
+.lembar-cek { margin: 0; padding-left: 18px; }
+.kartu-kendali-doc { font-size: 8.5pt; width: 100%; max-width: 100%; }
+.paper.paper-ka.landscape { padding: 8mm 8mm 10mm; }
+.kartu-kop { text-align: center; margin-bottom: 8px; font-weight: 700; }
+.kartu-judul { font-size: 13pt; text-decoration: underline; margin-top: 2px; }
+.kartu-meta td:nth-child(1), .kartu-meta td:nth-child(4) { width: 32mm; }
+.kartu-tabel { width: 100%; table-layout: fixed; font-size: 7.6pt; }
+.kartu-tabel th, .kartu-tabel td { word-break: break-word; padding: 3px 4px; }
+.kartu-tabel th:nth-child(1), .kartu-tabel td:nth-child(1) { width: 8mm; }
+.kartu-tabel th:nth-child(8), .kartu-tabel td:nth-child(8) { width: 32mm; }
+.kartu-kendali-doc .k2-space { height: 12mm; }
+.bpk-resmi { border: 1.5px solid #111; padding: 10px 12px 12px; }
+.bpk-resmi .bpk-tax { grid-template-columns: 42mm 8mm minmax(0, 1fr); }
+.bpk-resmi .bpk-tax span:first-child { white-space: nowrap; }
+.bpk-kop-resmi { text-align: center; font-weight: 800; letter-spacing: .04em; margin-bottom: 4px; }
+.k2-catatan-kaki { font-size: 8.5pt; margin-top: 6px; }
+.cair-siap-cetak { color: #065f46; }
+.cair-ada-peringatan { color: #92400e; }
+.cair-perlu-lengkapi { color: #7f1d1d; }
+.doc-list button.active .cair-siap-cetak,
+.doc-list button.active .cair-ada-peringatan,
+.doc-list button.active .cair-perlu-lengkapi { color: #fff; }
+.bundle-check-list { max-height: 46vh; overflow: auto; display: grid; gap: 4px; }
+.bundle-page { background: #fff; color: #000; margin: 0 auto 16px; padding: 12mm; box-shadow: 0 10px 30px rgba(15,23,42,.18); width: min(210mm, 100%); }
+.bundle-page.landscape { width: min(297mm, 100%); }
+.print-landscape { page: kartu_landscape; }
 .ka-tools, .ka-guard { margin-bottom: 12px; }
 .ka-doc { color: #000; font-size: 10.5pt; line-height: 1.3; }
 .ka-kop { display: grid; grid-template-columns: 22mm 1fr; gap: 8px; align-items: center; border-bottom: 3px double #000; padding-bottom: 6px; margin-bottom: 10px; }
@@ -495,15 +534,27 @@ table.data th { color: var(--muted); font-weight: 600; }
 @media print {
   @page { size: A4 portrait; margin: 10mm; }
   @page kartu-landscape { size: A4 landscape; margin: 10mm; }
-  body.print-landscape .paper.landscape, .paper.landscape { page: kartu-landscape; }
+  @page kartu_landscape { size: A4 landscape; margin: 10mm; }
+  body.print-landscape .paper.landscape, .paper.landscape, .print-landscape { page: kartu_landscape; }
+  .bundle-page { break-after: page; page-break-after: always; box-shadow: none; margin: 0; padding: 0; width: 100%; max-width: 100%; }
+  .bundle-page:last-child { break-after: auto; page-break-after: auto; }
+  .bundle-page.landscape, .bundle-page.print-landscape { page: kartu_landscape; }
+  .kartu-kendali-doc, .kartu-tabel, .kartu-meta { width: 100% !important; max-width: 100% !important; }
+  body.print-bundle .doc-layout, body.print-bundle .paper-wrap { display: block; }
   .print-hidden { display: none !important; }
   .no-print { display: none !important; }
   body, .shell, .main, #view, .paper-wrap { background: #fff !important; padding: 0 !important; margin: 0 !important; }
   .paper { box-shadow: none; width: 100%; min-height: auto; height: auto; padding: 0; }
   .paper-a4 { width: 190mm; min-height: 277mm; height: 277mm; padding: 0; }
-  .paper.paper-ka, .paper.paper-a4-doc, .paper.paper-f4, .paper.paper-ka.landscape { width: 100%; min-height: auto; padding: 0; color: #000; }
+  .paper, .paper.landscape, .paper.paper-ka, .paper.paper-a4-doc, .paper.paper-f4, .paper.paper-ka.landscape, .paper.paper-ka.landscape.paper-a4-doc, .paper.paper-ka.landscape.paper-f4 { width: 100% !important; max-width: 100% !important; min-height: auto !important; height: auto !important; padding: 0; color: #000; }
+  .kartu-kendali-doc .k2-space { height: 10mm; }
   .ka-table thead { display: table-header-group; }
   .ka-table tr, .ka-close, .sppbj-close, .k2-sign, .k2-pemeriksa, .k2-ttd-tengah { break-inside: avoid; page-break-inside: avoid; }
   .k2-doc { font-size: 9.5pt; }
+  .resume-sheet { font-size: 7pt; line-height: 1.12; padding: 4px 6px 6px; }
+  .resume-sheet .ka-kop { margin-bottom: 3px; padding-bottom: 2px; }
+  .resume-sheet .ka-logo img { max-height: 16mm; width: auto; }
+  .resume-sheet .k2-space { height: 9mm; }
+  .resume-title { margin-bottom: 2px; }
   .kop img, .ka-logo img { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }

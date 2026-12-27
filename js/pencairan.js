@@ -177,7 +177,9 @@ function dokumenMetaKosong(prefix) {
     tanggalLembarPenyerahan: "2026-10-12",
     tanggalKartuKendali: "2026-10-12",
     nomorBuktiKas: "BPK/2026/X/" + p,
-    tanggalBuktiKas: "2026-10-14",
+    tanggalBuktiKas: "2026-10-12",
+    tanggalResume: "2026-10-12",
+    dokumentasiLengkap: true,
     lokasiPemeriksaan: "Kota Batam",
     jumlahRangkap: 3,
     persentaseSelesai: 100
@@ -295,6 +297,12 @@ function seedPencairanContoh() {
   metaB.nomorSppbj = "INAPROC/CONTOH/SPPBJ/2026/001";
   metaB.nomorSpmk = "INAPROC/CONTOH/SPMK/2026/001";
   metaB.nomorSpPdn = "INAPROC/CONTOH/PDN/2026/001";
+  metaB.nomorPpbj = "INP/PPBJ/DISDIK/VI/2026";
+  metaB.nomorBapp = "INP/BAPP/DISDIK/VI/2026";
+  metaB.nomorBast = "INP/BAST/DISDIK/VI/2026";
+  metaB.nomorBaPeny = "INP/BA.PENY/DISDIK/VI/2026";
+  metaB.nomorBaPemAdm = "INP/PPAD/DISDIK/VI/2026";
+  metaB.nomorBaPemb = "INP/BAPEMB/DISDIK/VI/2026";
   metaB.tanggalPpbj = "2026-06-16";
   metaB.tanggalBapp = "2026-06-16";
   metaB.tanggalBast = "2026-06-16";
@@ -303,6 +311,8 @@ function seedPencairanContoh() {
   metaB.tanggalBaPemAdm = "2026-06-18";
   metaB.tanggalBaPemb = "2026-06-18";
   metaB.tanggalBuktiKas = "2026-06-20";
+  metaB.tanggalResume = "2026-06-20";
+  metaB.persentaseSelesai = 59;
   return {
     contracts: [kontrakA, kontrakB],
     disbursements: [
@@ -319,6 +329,12 @@ function seedPencairanContoh() {
         nomorSp2dAtauRefCms: "SP2D-CONTOH-2026-001",
         catatan: "Seed Mode A internal",
         sudahInputSipdRi: true,
+        hasilVerifikasiAdm: "LENGKAP_SESUAI",
+        jenisBelanja: "BELANJA_BARANG_JASA",
+        checklistAdm: typeof defaultChecklistAdm === "function" ? defaultChecklistAdm() : [],
+        opsiPajakLabelBuktiKas: typeof defaultOpsiPajakLabelBuktiKas === "function" ? defaultOpsiPajakLabelBuktiKas() : { labelPemberiKas: "PA", labelBendahara: "BPP", tampilkanNilaiBersihDiBuktiKas: true },
+        nomorBkuBuktiKas: metaA.nomorBuktiKas,
+        tanggalBkuBuktiKas: "2026-10-12",
         dokumenMeta: metaA
       },
       {
@@ -334,6 +350,12 @@ function seedPencairanContoh() {
         nomorSp2dAtauRefCms: "SP2D-CONTOH-INAPROC-001",
         catatan: "Data contoh Mode B INAPROC",
         sudahInputSipdRi: false,
+        hasilVerifikasiAdm: "LENGKAP_SESUAI",
+        jenisBelanja: "BELANJA_BARANG_JASA",
+        checklistAdm: typeof defaultChecklistAdm === "function" ? defaultChecklistAdm() : [],
+        opsiPajakLabelBuktiKas: typeof defaultOpsiPajakLabelBuktiKas === "function" ? defaultOpsiPajakLabelBuktiKas() : { labelPemberiKas: "PA", labelBendahara: "BPP", tampilkanNilaiBersihDiBuktiKas: true },
+        nomorBkuBuktiKas: metaB.nomorBuktiKas,
+        tanggalBkuBuktiKas: "2026-06-20",
         dokumenMeta: metaB
       }
     ]
@@ -348,6 +370,9 @@ function ensurePencairanShape(state) {
   if (!state.ui.cairDocId) state.ui.cairDocId = "resume";
   if (!state.ui.cairDetailTab) state.ui.cairDetailTab = "rincian";
   if (state.ui.cairUkuranKertas !== "F4") state.ui.cairUkuranKertas = "A4";
+  if (state.ui.cairBundleOpen == null) state.ui.cairBundleOpen = false;
+  if (state.ui.cairBundleActive == null) state.ui.cairBundleActive = false;
+  if (!Array.isArray(state.ui.cairBundleIds)) state.ui.cairBundleIds = PRINT_DOCUMENTS.map((doc) => doc.id);
   if (!Array.isArray(state.unifiedContracts)) state.unifiedContracts = [];
   if (!Array.isArray(state.disbursements)) state.disbursements = [];
   if (!state.pencairanSeeded) {
@@ -405,6 +430,7 @@ function ensurePencairanShape(state) {
     row.nilaiBruto = Number(row.nilaiBruto) || 0;
     row.opsiPpnPengurangTransfer = Boolean(row.opsiPpnPengurangTransfer);
     row.sudahInputSipdRi = Boolean(row.sudahInputSipdRi);
+    if (typeof ensureTahap2bDisbursement === "function") ensureTahap2bDisbursement(row);
   });
   return state;
 }
@@ -544,6 +570,8 @@ function nipTeks(nip) {
 function stateCetakDariKontrak(appState, contract, disb) {
   const clone = JSON.parse(JSON.stringify(appState));
   const meta = disb.dokumenMeta || {};
+  clone.opd = clone.opd || {};
+  clone.opd.tahunAnggaran = String(contract.tahunAnggaran || clone.opd.tahunAnggaran || "2026");
   clone.anggaran = clone.anggaran || {};
   clone.anggaran.kegiatan = contract.kegiatan;
   clone.anggaran.subKegiatan = contract.subKegiatan;
@@ -581,13 +609,15 @@ function stateCetakDariKontrak(appState, contract, disb) {
   clone.kontrak.tanggal.mulai = contract.tanggalMulai;
   clone.kontrak.tanggal.selesai = contract.tanggalSelesai;
   clone.kontrak.masaPelaksanaanHari = hitungHariKalender(contract.tanggalMulai, contract.tanggalSelesai);
+  clone.kontrak.jenisBelanja = disb.jenisBelanja === "BELANJA_MODAL" ? "MODAL" : "BARANG_JASA";
+  clone.kontrak.jenisPengadaan = contract.jenisKontrak === "SP" ? "BARANG" : "JASA_LAINNYA";
   clone.kontrak.items = (contract.items || []).map((it, idx) => ({
     id: it.id || ("it-" + idx),
     kode: String.fromCharCode(97 + (idx % 26)),
     jenisBaris: "item",
     jenisItem: "HS",
     uraian: it.uraian,
-    spek: it.uraian,
+    spek: it.spesifikasiTeknis || it.uraian,
     satuan: it.satuan,
     volHps: it.vol,
     hargaHps: it.hargaSatuan,
@@ -596,7 +626,7 @@ function stateCetakDariKontrak(appState, contract, disb) {
     volNego: it.vol,
     hargaNego: it.hargaSatuan,
     hsNegosiasi: it.hargaSatuan,
-    ongkir: 0,
+    ongkir: Number(it.ongkosKirim) || 0,
     hasil: "Baik/Cukup/Sesuai"
   }));
   if (clone.pdn) {
@@ -662,10 +692,11 @@ function renderPrintDocument(state, docId, contract, disb) {
   const adapted = stateCetakDariKontrak(state, contract, disb);
   const kop = typeof kopSurat === "function" ? kopSurat(state) : "";
 
-  if (docId === "sppbj" && typeof renderSppbj === "function") return renderSppbj(adapted);
-  if (docId === "pdn" && typeof renderSuratPdn === "function") return renderSuratPdn(adapted);
-  if (docId === "spmk" && typeof renderSpmk === "function") return renderSpmk(adapted);
+  if (docId === "sppbj" && typeof renderSppbj === "function") return `<div data-print-doc="sppbj">${renderSppbj(adapted)}</div>`;
+  if (docId === "pdn" && typeof renderSuratPdn === "function") return `<div data-print-doc="pdn">${renderSuratPdn(adapted)}</div>`;
+  if (docId === "spmk" && typeof renderSpmk === "function") return `<div data-print-doc="spmk">${renderSpmk(adapted)}</div>`;
   if (typeof renderKlaster2 === "function" && KLASTER2_DOC_IDS.includes(docId)) return renderKlaster2(state, docId, contract, disb);
+  if (typeof renderTahap2b === "function" && TAHAP2B_DOC_IDS.includes(docId)) return renderTahap2b(state, docId, contract, disb);
 
   if (docId === "resume") {
     return `<div class="resume-sheet" data-print-doc="resume">
@@ -858,6 +889,12 @@ function draftKosong(state) {
       nomorSp2dAtauRefCms: "",
       catatan: "",
       sudahInputSipdRi: false,
+      hasilVerifikasiAdm: "LENGKAP_SESUAI",
+      jenisBelanja: "BELANJA_BARANG_JASA",
+      checklistAdm: typeof defaultChecklistAdm === "function" ? defaultChecklistAdm() : [],
+      opsiPajakLabelBuktiKas: typeof defaultOpsiPajakLabelBuktiKas === "function" ? defaultOpsiPajakLabelBuktiKas() : { labelPemberiKas: "PA", labelBendahara: "BPP", tampilkanNilaiBersihDiBuktiKas: true },
+      nomorBkuBuktiKas: "",
+      tanggalBkuBuktiKas: "",
       realisasiLama: false,
       dokumenMeta: dokumenMetaKosong("001")
     }
@@ -1041,10 +1078,21 @@ function renderDetailPencairan(state) {
   const contract = disb ? kontrakById(state, disb.contractId) : null;
   if (!disb || !contract) return `<div class="card"><p>Pencairan tidak ditemukan.</p><button class="btn" data-cair-back-list>Kembali</button></div>`;
   const doc = PRINT_DOCUMENTS.find((item) => item.id === state.ui.cairDocId) || PRINT_DOCUMENTS[0];
-  const html = renderPrintDocument(state, doc.id, contract, disb);
-  const issues = guardPencairan(state, { contract, disbursement: disb }, disb.id)
+  const html = state.ui.cairBundleActive && typeof renderBundelCetak === "function"
+    ? renderBundelCetak(state, contract, disb)
+    : renderPrintDocument(state, doc.id, contract, disb);
+  const issuesMentah = guardPencairan(state, { contract, disbursement: disb }, disb.id)
     .concat(cekIdentitasCetak(html, contract))
-    .concat(typeof guardKlaster2 === "function" ? guardKlaster2(state, contract, disb) : []);
+    .concat(typeof guardKlaster2 === "function" ? guardKlaster2(state, contract, disb) : [])
+    .concat(typeof guardTahap2b === "function" ? guardTahap2b(state, contract, disb) : []);
+  const issues = [];
+  const kunciIssue = new Set();
+  issuesMentah.forEach((it) => {
+    const kunci = (it.level || "") + "|" + (it.title || "") + "|" + (it.detail || "");
+    if (kunciIssue.has(kunci)) return;
+    kunciIssue.add(kunci);
+    issues.push(it);
+  });
   const clusters = [];
   PRINT_DOCUMENTS.forEach((item) => {
     if (!clusters.includes(item.cluster)) clusters.push(item.cluster);
@@ -1078,13 +1126,17 @@ function renderDetailPencairan(state) {
         <div class="field"><label>Nama PPK penyerah</label><input data-cair-ppk-menyerahkan="ppkMenyerahkanNama" value="${escapeHtml(contract.pejabat.ppkMenyerahkanNama || "")}" /></div>
         <div class="field"><label>NIP PPK penyerah</label><input data-cair-ppk-menyerahkan="ppkMenyerahkanNip" value="${escapeHtml(contract.pejabat.ppkMenyerahkanNip || "")}" /></div>
       </div>` : ""}
-    </div>` : `<div class="doc-layout">
+    </div>
+    ${typeof renderTahap2bRincian === "function" ? renderTahap2bRincian(contract, disb) : ""}` : `<div class="doc-layout">
       <div class="card doc-list no-print">
         <p class="muted">17 dokumen cetak yang sama untuk setiap sumber.</p>
-        ${clusters.map((cluster) => `<div class="cair-cluster">${escapeHtml(cluster)}</div>${PRINT_DOCUMENTS.filter((item) => item.cluster === cluster).map((item) => `<button type="button" class="${item.id === doc.id ? "active" : ""}" data-cair-doc="${item.id}">${escapeHtml(item.title)}<small>${escapeHtml(statusDokumenCetak(contract, disb, item))} · ${item.orientasi}</small></button>`).join("")}`).join("")}
+        ${clusters.map((cluster) => `<div class="cair-cluster">${escapeHtml(cluster)}</div>${PRINT_DOCUMENTS.filter((item) => item.cluster === cluster).map((item) => {
+          const siap = typeof kesiapanDokumenCetak === "function" ? kesiapanDokumenCetak(state, contract, disb, item) : { label: statusDokumenCetak(contract, disb, item), kelas: "" };
+          return `<button type="button" class="${item.id === doc.id ? "active" : ""}" data-cair-doc="${item.id}">${escapeHtml(item.title)}<small class="${siap.kelas}">${escapeHtml(siap.label)} · ${item.orientasi}</small></button>`;
+        }).join("")}`).join("")}
       </div>
       <div>
-        <div class="toolbar no-print"><strong>${escapeHtml(doc.title)}</strong>
+        <div class="toolbar no-print"><strong>${state.ui.cairBundleActive ? "Bundel cetak" : escapeHtml(doc.title)}</strong>
           <div class="row-actions">
             <label class="field" style="margin:0"><span class="muted">Kertas</span>
               <select data-cair-kertas>
@@ -1092,12 +1144,15 @@ function renderDetailPencairan(state) {
                 <option value="F4" ${state.ui.cairUkuranKertas === "F4" ? "selected" : ""}>F4 / Folio</option>
               </select>
             </label>
-            <button type="button" class="btn btn-primary" data-cair-print>Cetak dokumen ini</button>
+            <button type="button" class="btn" data-cair-bundle-open>Cetak Bundel</button>
+            ${state.ui.cairBundleActive ? `<button type="button" class="btn" data-cair-bundle-exit>Kembali ke satu dokumen</button>` : ""}
+            <button type="button" class="btn btn-primary" data-cair-print>${state.ui.cairBundleActive ? "Cetak bundel" : "Cetak dokumen ini"}</button>
           </div>
         </div>
-        <div class="paper-wrap"><div class="paper ${typeof klaster2PaperClass === "function" ? klaster2PaperClass(state) : (doc.orientasi === "landscape" ? "landscape" : "")}" data-print-orientasi="${doc.orientasi}">${html}</div></div>
+        <div class="paper-wrap">${state.ui.cairBundleActive ? html : `<div class="paper ${typeof klaster2PaperClass === "function" ? klaster2PaperClass(state) : (doc.orientasi === "landscape" ? "landscape" : "")}" data-print-orientasi="${doc.orientasi}">${html}</div>`}</div>
       </div>
-    </div>`}`;
+    </div>
+    ${typeof renderBundelModal === "function" ? renderBundelModal(state) : ""}`}`;
 }
 
 function renderPencairanPembayaranPage(state) {
@@ -1166,6 +1221,11 @@ function simpanDraftPencairan(state) {
 }
 
 function handlePencairanClick(e, state) {
+  if (typeof handleTahap2bClick === "function") {
+    const tahap = handleTahap2bClick(e, state);
+    if (tahap === "print-bundle") return "print-bundle";
+    if (tahap) return true;
+  }
   const tab = e.target.closest("[data-cair-tab]");
   if (tab) { state.ui.cairTab = tab.dataset.cairTab; state.ui.cairDetailId = ""; return true; }
   if (e.target.closest("[data-cair-add]")) { pencairanDraft = draftKosong(state); return true; }
@@ -1205,18 +1265,19 @@ function handlePencairanClick(e, state) {
   }
   if (e.target.closest("[data-cair-csv]")) { eksporCsvPencairan(state); return true; }
   const detail = e.target.closest("[data-cair-detail]");
-  if (detail) { state.ui.cairDetailId = detail.dataset.cairDetail; state.ui.cairDetailTab = "rincian"; return true; }
+  if (detail) { state.ui.cairDetailId = detail.dataset.cairDetail; state.ui.cairDetailTab = "rincian"; state.ui.cairBundleActive = false; state.ui.cairBundleOpen = false; return true; }
   const docs = e.target.closest("[data-cair-docs]");
-  if (docs) { state.ui.cairDetailId = docs.dataset.cairDocs; state.ui.cairDetailTab = "cetak"; state.ui.cairDocId = "resume"; return true; }
-  if (e.target.closest("[data-cair-back-list]")) { state.ui.cairDetailId = ""; return true; }
+  if (docs) { state.ui.cairDetailId = docs.dataset.cairDocs; state.ui.cairDetailTab = "cetak"; state.ui.cairDocId = "resume"; state.ui.cairBundleActive = false; state.ui.cairBundleOpen = false; return true; }
+  if (e.target.closest("[data-cair-back-list]")) { state.ui.cairDetailId = ""; state.ui.cairBundleActive = false; state.ui.cairBundleOpen = false; return true; }
   const dtab = e.target.closest("[data-cair-detail-tab]");
   if (dtab) { state.ui.cairDetailTab = dtab.dataset.cairDetailTab; return true; }
   const docBtn = e.target.closest("[data-cair-doc]");
   if (docBtn) { state.ui.cairDocId = docBtn.dataset.cairDoc; return true; }
   if (e.target.closest("[data-cair-print]")) {
     const doc = PRINT_DOCUMENTS.find((item) => item.id === state.ui.cairDocId);
-    document.body.classList.toggle("print-landscape", Boolean(doc && doc.orientasi === "landscape"));
-    if (typeof applyKlaster2PrintPage === "function") applyKlaster2PrintPage(state);
+    document.body.classList.toggle("print-landscape", Boolean(!state.ui.cairBundleActive && doc && doc.orientasi === "landscape"));
+    if (typeof applyTahap2bPrintPage === "function") applyTahap2bPrintPage(state);
+    else if (typeof applyKlaster2PrintPage === "function") applyKlaster2PrintPage(state);
     window.print();
     return true;
   }
@@ -1231,6 +1292,10 @@ function handlePencairanClick(e, state) {
 
 function handlePencairanInput(e, state) {
   const t = e.target;
+  if (typeof handleTahap2bInput === "function") {
+    const tahap = handleTahap2bInput(e, state);
+    if (tahap) return tahap;
+  }
   if (t.dataset.cairFilter) {
     state.ui.cairFilter[t.dataset.cairFilter] = t.value;
     return t.dataset.cairFilter === "cari" ? "cari" : true;
@@ -1322,5 +1387,6 @@ function ujiMandiriPencairan(state) {
     const tgl = formatTanggalHariIndo("2026-09-24");
     hasil.push({ ok: tgl.hari === "Kamis" && tgl.tanggalEyd === "Dua Puluh Empat" && tgl.tanggalAngka === "24 - 09 - 2026", nama: "formatTanggalHariIndo 24 September 2026" });
   }
+  if (typeof ujiTahap2b === "function") hasil.push.apply(hasil, ujiTahap2b(state));
   return hasil;
 }

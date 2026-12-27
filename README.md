@@ -12,6 +12,7 @@ Target host: `https://sampan.sakubijak.com`
 - Pratinjau dan cetak dokumen kontrak, termasuk undangan pengadaan langsung, HPS atau daftar kuantitas kosong, Berita Acara Koreksi Aritmatik, Berita Acara Evaluasi Penawaran, Berita Acara Klarifikasi dan Negosiasi Teknis dan Harga, Surat Penawaran Penyedia, Surat Penunjukan Penyedia Barang/Jasa, SPK atau Surat Pesanan beserta syarat umumnya, Surat Perintah Mulai Kerja, dan Surat Pernyataan Penggunaan Produk Dalam Negeri
 - Register Pencairan & Pembayaran untuk kontrak aplikasi maupun kontrak eksternal INAPROC, SPSE, atau sistem lain, dengan 17 dokumen cetak yang sama pada setiap transaksi
 - Tujuh dokumen Klaster 2 siap cetak: PPBJ, lampiran PPBJ, BAPP, BAST, lampiran BAST, BA Penyerahan, dan lampiran BA Penyerahan, dibaca dari kontrak dan pencairan yang sama
+- Tujuh dokumen penyelesaian siap cetak: Resume Kontrak, BA Pemeriksaan Administratif beserta lampirannya, BA Pembayaran, Lembar Penyerahan, Kartu Kendali landscape, dan Bukti Pengeluaran Kas, plus Cetak Bundel 17 dokumen
 - Cek konsistensi sebelum cetak
 - Login dengan nama pengguna, kata sandi, dan tahun anggaran
 - Peran yang mudah dibaca: Admin, Penyusun dokumen, Pemeriksa, Bendahara, plus peran tambahan yang bisa dihapus
