@@ -147,9 +147,56 @@ function applyPrintMode(mode) {
   window.print();
 }
 
+function renderAccountAdminPanel(users, opsi) {
+  const mode = (opsi && opsi.mode) || "local";
+  const rows = (users || []).map((u) => {
+    const username = u.username || u.email || "";
+    const role = u.role || u.roleId || "";
+    const id = u.id || username;
+    const canDelete = role !== "ADMIN" && username !== ((typeof session !== "undefined" && session && session.username) || "");
+    const delAttr = mode === "hostinger" ? `data-del-host-user="${escapeHtml(username)}"` : `data-del-user="${escapeHtml(id)}"`;
+    return `<tr>
+      <td>${escapeHtml(u.nama || "")}</td>
+      <td>${escapeHtml(username)}</td>
+      <td><span class="role-badge">${escapeHtml(typeof roleLabel === "function" ? roleLabel(typeof auth !== "undefined" ? auth : { roles: [] }, role) : role)}</span></td>
+      <td>${canDelete ? `<button type="button" class="btn btn-small btn-danger" ${delAttr}>Hapus</button>` : `<span class="muted">Dilindungi</span>`}</td>
+    </tr>`;
+  }).join("");
+  const roleField = mode === "hostinger"
+    ? `<div class="field"><label>Peran</label><select id="adm-role"><option value="OPERATOR">Operator</option><option value="PEMERIKSA">Pemeriksa</option></select></div>`
+    : `<div class="field"><label>Peran</label><select id="new-role">${((typeof auth !== "undefined" && auth.roles) || []).map((r) => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.label)}</option>`).join("")}</select></div>`;
+  const namaId = mode === "hostinger" ? "adm-nama" : "new-nama";
+  const userId = mode === "hostinger" ? "adm-username" : "new-username";
+  const passId = mode === "hostinger" ? "adm-pass" : "new-password";
+  const addId = mode === "hostinger" ? "adm-add-user" : "btn-add-user";
+  return `<div class="grid">
+    <div class="card">
+      <h3>Buat akun operator</h3>
+      <p class="muted">Admin dapat menambah akun operator atau pemeriksa, lalu menghapus akun yang tidak dipakai lagi.</p>
+      <div class="grid grid-2">
+        <div class="field"><label>Nama lengkap</label><input id="${namaId}" /></div>
+        <div class="field"><label>Nama pengguna</label><input id="${userId}" autocomplete="off" /></div>
+        <div class="field"><label>Kata sandi</label><input id="${passId}" type="password" autocomplete="new-password" /></div>
+        ${roleField}
+      </div>
+      <button type="button" class="btn btn-primary" id="${addId}">Simpan akun</button>
+    </div>
+    <div class="card">
+      <h3>Daftar akun</h3>
+      <table class="data"><thead><tr><th>Nama</th><th>Pengguna</th><th>Peran</th><th></th></tr></thead>
+      <tbody>${rows || `<tr><td colspan="4" class="muted">Belum ada akun.</td></tr>`}</tbody></table>
+    </div>
+  </div>`;
+}
+
 async function renderAdminPage() {
+  if (typeof hostingerSyncAvailable === "function" && await hostingerSyncAvailable()) {
+    const data = await api("/api/admin/users");
+    return renderAccountAdminPanel(data.users || [], { mode: "hostinger" });
+  }
   if (typeof apiAvailable === "function" && !(await apiAvailable())) {
-    return `<div class="card"><h3>Admin & Keamanan</h3><p>Panel akun, sesi, dan audit server aktif setelah API produksi berjalan. Di host ini, masuk memakai akun lokal dan data paket tersimpan di database serta folder OneDrive.</p></div>`;
+    const localUsers = (typeof auth !== "undefined" && auth.users) || [];
+    return renderAccountAdminPanel(localUsers, { mode: "local" });
   }
   const [users, sessions, pejabat, pagu, logs, unlocks, integrity] = await Promise.all([
     api("/api/admin/users"),
@@ -169,8 +216,8 @@ async function renderAdminPage() {
         <div class="field"><label>Lingkup subkegiatan</label><input id="adm-scope" value="*" /></div>
       </div>
       <button type="button" class="btn btn-primary" id="adm-add-user">Buat operator</button>
-      <table class="data" style="margin-top:12px"><thead><tr><th>Nama</th><th>Email</th><th>Peran</th><th>Status</th></tr></thead>
-      <tbody>${users.map((u) => `<tr><td>${escapeHtml(u.nama)}</td><td>${escapeHtml(u.email)}</td><td>${escapeHtml(u.role)}</td><td>${u.isActive ? "Aktif" : "Nonaktif"}</td></tr>`).join("")}</tbody></table>
+      <table class="data" style="margin-top:12px"><thead><tr><th>Nama</th><th>Email</th><th>Peran</th><th>Status</th><th></th></tr></thead>
+      <tbody>${users.map((u) => `<tr><td>${escapeHtml(u.nama)}</td><td>${escapeHtml(u.email)}</td><td>${escapeHtml(u.role)}</td><td>${u.isActive ? "Aktif" : "Nonaktif"}</td><td>${u.role !== "ADMIN" && u.isActive ? `<button type="button" class="btn btn-small btn-danger" data-del-api-user="${escapeHtml(u.id)}">Hapus</button>` : ""}</td></tr>`).join("")}</tbody></table>
     </div>
     <div class="card"><h3>Sesi aktif</h3>
       ${sessions.map((s) => `<div class="activity-item"><strong>${escapeHtml(s.user.nama)}</strong><div class="muted">${escapeHtml(s.user.email)}</div><button type="button" class="btn btn-small" data-revoke-session="${s.id}">Cabut Sesi</button></div>`).join("") || "<p class='muted'>Tidak ada sesi.</p>"}
