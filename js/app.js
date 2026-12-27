@@ -12,8 +12,7 @@ const titles = {
   input: ["Input Paket", "Isi paket dari INAPROC, pencatatan non-tender, atau SPSE"],
   kontrak: ["Dokumen Kontrak", "Pilih nomor kontrak, lalu buka HPS dan berita acara"],
   pencairan: ["Pencairan & Pembayaran", "Register pembayaran internal dan eksternal"],
-  jejak: ["Jejak aktivitas", "Catatan siapa mengerjakan apa pada tahun anggaran ini"],
-  pengguna: ["Pengguna & peran", "Kelola akun, peran, dan tahun anggaran"]
+  admin: ["Admin & Keamanan", "Akun operator, master pejabat, pagu, dan jejak audit"]
 };
 
 function toast(msg) {
@@ -57,7 +56,7 @@ function applyRoleChrome() {
   const yearSwitch = document.getElementById("year-switch");
   yearSwitch.innerHTML = auth.years.map((y) => `<option value="${escapeHtml(y)}" ${session && session.year === y ? "selected" : ""}>${escapeHtml(y)}</option>`).join("");
   const resetBtn = document.getElementById("btn-reset");
-  resetBtn.hidden = !(session && session.roleId === "admin");
+  resetBtn.hidden = !(session && session.roleId === "ADMIN");
 }
 
 function navigate(page) {
@@ -97,9 +96,15 @@ function navigate(page) {
     document.getElementById("page-sub").textContent = state.ui.cairDetailId
       ? "Detail pencairan dan dokumen cetak"
       : "Riwayat pembayaran, kontrak siap cair, dan kartu kendali pagu";
+    const disb = typeof disbursementById === "function" ? disbursementById(state, state.ui.cairDetailId) : null;
+    if (disb && ["TTD_TERUPLOAD", "INPUT_SIPD_RI", "SUDAH_DIBAYAR", "DIARSIPKAN"].includes(disb.status)) {
+      view.querySelectorAll(".card input, .card select, .card textarea").forEach((el) => { el.disabled = true; });
+    }
   }
-  if (page === "jejak") view.innerHTML = renderActivityPage();
-  if (page === "pengguna") view.innerHTML = renderUsersPage();
+  if (page === "admin") {
+    view.innerHTML = `<div class="card">Memuat panel admin...</div>`;
+    renderAdminPage().then((html) => { if (state.ui.page === "admin") view.innerHTML = html; }).catch((err) => { view.innerHTML = `<div class="card">${escapeHtml(err.message)}</div>`; });
+  }
 }
 
 function dashboardBayarRows() {
@@ -855,13 +860,34 @@ document.addEventListener("click", (e) => {
     state.ui.selectedTerminIdx = 0;
     navigate("pencairan");
   }
-  if (e.target.id === "btn-save") { persist(); noteActivity("Simpan", "Menyimpan perubahan tahun " + currentYear()); toast("Perubahan disimpan di peramban."); }
+  if (e.target.id === "btn-save") { persist(); toast("Perubahan disimpan di server."); }
   if (e.target.id === "btn-logout") {
-    noteActivity("Keluar", "Keluar dari aplikasi");
-    saveSession(null);
-    session = null;
-    location.reload();
+    api("/api/auth/logout", { method: "POST", body: "{}" }).finally(() => {
+      saveSession(null);
+      session = null;
+      location.reload();
+    });
   }
+  const printMode = e.target.closest("[data-print-mode]");
+  if (printMode) applyPrintMode(printMode.dataset.printMode);
+  if (e.target.closest("[data-hardcopy-next]")) advanceHardcopy(state).catch((err) => toast(err.message));
+  if (e.target.id === "hardcopy-file") uploadHardcopy(state).catch((err) => toast(err.message));
+  if (e.target.closest("[data-unlock-request]")) {
+    const reason = prompt("Alasan koreksi");
+    if (reason) {
+      const disb = disbursementById(state, state.ui.cairDetailId);
+      const contract = kontrakById(state, disb.contractId);
+      ensureServerRecords(state, contract, disb).then((ids) => api("/api/unlock-requests", { method: "POST", body: JSON.stringify({ contractId: ids.contractId, disbursementId: ids.disbursementId, reason }) })).then(() => toast("Koreksi diajukan.")).catch((err) => toast(err.message));
+    }
+  }
+  if (e.target.id === "adm-add-user") {
+    api("/api/admin/users", { method: "POST", body: JSON.stringify({ email: document.getElementById("adm-email").value, nama: document.getElementById("adm-nama").value, password: document.getElementById("adm-pass").value, role: "OPERATOR", subKegiatanScopes: [document.getElementById("adm-scope").value || "*"] }) }).then(() => navigate("admin")).catch((err) => toast(err.message));
+  }
+  const revoke = e.target.closest("[data-revoke-session]");
+  if (revoke) api("/api/admin/sessions/" + revoke.dataset.revokeSession + "/revoke", { method: "POST", body: "{}" }).then(() => navigate("admin")).catch((err) => toast(err.message));
+  const approve = e.target.closest("[data-approve-unlock]");
+  if (approve) api("/api/unlock-requests/" + approve.dataset.approveUnlock + "/review", { method: "POST", body: JSON.stringify({ status: "APPROVED", reviewNote: "Disetujui admin" }) }).then(() => navigate("admin")).catch((err) => toast(err.message));
+  if (e.target.id === "adm-integrity") api("/api/admin/audit-integrity").then((r) => toast("Integritas: " + r.status)).catch((err) => toast(err.message));
   if (e.target.id === "btn-add-user") addUserFromForm();
   if (e.target.id === "btn-add-role") addRoleFromForm();
   if (e.target.id === "btn-add-year") addYearFromForm();
@@ -1335,9 +1361,10 @@ async function enterApp(nextSession, page) {
   session = nextSession;
   auth = loadAuth();
   setActiveYear(session.year);
-  state = loadState(session.year);
+  state = await hydrateState(session.year);
   document.getElementById("login-screen").hidden = true;
   document.getElementById("app-shell").hidden = false;
+  armIdleWatch();
   await restoreDpaFile();
   navigate(page || state.ui.page || "dashboard");
 }
@@ -1458,14 +1485,51 @@ document.getElementById("login-form").addEventListener("submit", async (e) => {
     error.textContent = result.message;
     return;
   }
+  if (result.mfa) {
+    window.__mfaYear = result.year;
+    document.getElementById("login-form").hidden = true;
+    document.getElementById("mfa-form").hidden = false;
+    if (result.enroll) {
+      const enroll = await api("/api/auth/mfa/enroll", { method: "POST", body: "{}" });
+      document.getElementById("mfa-secret").textContent = "Kunci MFA: " + enroll.secret;
+    }
+    return;
+  }
   auth = result.auth;
   await enterApp(result.session, "dashboard");
 });
 
+document.getElementById("mfa-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await api("/api/auth/mfa/verify", { method: "POST", body: JSON.stringify({ code: document.getElementById("mfa-code").value }) });
+    const sessionNow = await restoreApiSession(window.__mfaYear || "2026");
+    await enterApp(sessionNow, "dashboard");
+  } catch (err) {
+    const error = document.getElementById("login-error");
+    error.hidden = false;
+    error.textContent = err.message;
+  }
+});
+
+let idleTimer = null;
+function armIdleWatch() {
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    const box = document.getElementById("idle-modal");
+    if (box) box.hidden = false;
+  }, 20 * 60 * 1000);
+}
+["click", "keydown", "mousemove"].forEach((ev) => document.addEventListener(ev, armIdleWatch));
+document.getElementById("idle-relogin").addEventListener("click", () => {
+  saveSession(null);
+  location.reload();
+});
+
 ensureAuthReady().then(async (readyAuth) => {
   auth = readyAuth;
-  const existing = loadSession();
-  if (existing && findUser(auth, existing.username) && auth.years.includes(existing.year)) {
+  const existing = await restoreApiSession((loadSession() && loadSession().year) || "2026");
+  if (existing) {
     await enterApp(existing);
     return;
   }

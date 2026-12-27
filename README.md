@@ -2,7 +2,7 @@
 
 Aplikasi penyusunan **Surat Pesanan** dan **Berita Acara pencairan** untuk Dinas Pendidikan Kota Batam.
 
-Target host: `https://sampan.sakubijak.com`
+Target host frontend produksi: `https://pengadaan.sakubijak.com`. Host statis sebelumnya: `https://sampan.sakubijak.com`.
 
 ## Isi aplikasi
 
@@ -15,30 +15,47 @@ Target host: `https://sampan.sakubijak.com`
 - Tujuh dokumen penyelesaian siap cetak: Resume Kontrak, BA Pemeriksaan Administratif beserta lampirannya, BA Pembayaran, Lembar Penyerahan, Kartu Kendali landscape, dan Bukti Pengeluaran Kas, plus Cetak Bundel 15 dokumen
 - Cek konsistensi sebelum cetak
 - Tampilan kaca buram yang tembus, tepi berkilau, mode terang dan gelap, empat tema elemen (Water, Flame, Thunder, Sakura), menu yang memantul saat kursor diarahkan, teks menu yang lebih tebal dan proporsional, serta dashboard ringkas
-- Login dengan nama pengguna, kata sandi, dan tahun anggaran
-- Peran yang mudah dibaca: Admin, Penyusun dokumen, Pemeriksa, Bendahara, plus peran tambahan yang bisa dihapus
-- Jejak aktivitas per tahun anggaran
+- Login dua peran: Admin dan Operator, dengan MFA untuk Admin
+- Alur hard copy: draf, menunggu tanda tangan, scan terunggah, input SIPD-RI, sudah dibayar, diarsipkan
+- Panel Admin & Keamanan untuk akun, sesi, master pejabat, pagu, dan audit
 
 Data contoh memakai nama jabatan dan placeholder. Tidak ada NIP, NPWP, atau rekening pejabat sungguhan.
 
 ## Menjalankan secara lokal
 
-Tidak perlu proses build. Dari folder repo:
+Frontend yang ada tetap HTML/CSS/JavaScript. Backend produksi ada di `server/` (Fastify, Prisma, PostgreSQL).
+
+1. Salin `.env.example` menjadi environment server. Produksi memakai user `app_user` untuk `DATABASE_URL` dan `db_owner` untuk `DATABASE_MIGRATE_URL`. Lokal boleh memakai penyimpanan unggah lokal.
+2. Jalankan migrasi dan API:
 
 ```bash
-python3 -m http.server 8000 --bind 127.0.0.1
+cd server
+npm install
+npx prisma migrate deploy
+npm run seed
+npm run dev
 ```
 
-Buka `http://127.0.0.1:8000`.
+Buka `http://127.0.0.1:8787`.
 
 Akun awal:
 
-- Admin: `admin` / `Admin#2026`
-- Penyusun dokumen: `penyusun` / `Susun#2026`
-- Pemeriksa: `pemeriksa` / `Cek#2026`
-- Bendahara: `bendahara` / `Bayar#2026`
+- Admin: `admin` / `Admin#2026` (wajib MFA)
+- Operator: `operator` / `Susun#2026`
 
-Data isian tersimpan per tahun anggaran di `localStorage` peramban. Berkas DPA tersimpan di IndexedDB peramban yang sama, maksimal 20 MB. Login ini mengatur akses di peramban yang sama.
+Hanya Admin dan Operator yang masuk ke aplikasi. PPTK, PPK, PA, BPP, dan Pengurus Barang meninjau serta menandatangani hard copy.
+
+Data paket tersimpan di PostgreSQL melalui API. Tema tampilan tetap di penyimpanan peramban.
+
+## Produksi dengan Docker Compose
+
+Isi `.env` dari `.env.example`, ganti semua placeholder, lalu:
+
+```bash
+docker compose up -d --build
+```
+
+Postgres hanya terbuka di `127.0.0.1:5432`. API hanya terbuka di `127.0.0.1:3001`. HTTPS diarahkan melalui Nginx, Caddy, atau Cloudflare. Health check API: `GET /api/health`.
 
 ## Unggah ke Hostinger
 

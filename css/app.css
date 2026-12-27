@@ -27,11 +27,11 @@
   --page-1: #d7ebf8;
   --page-2: #c3ddf4;
   --page-3: #b7d4ee;
-  --orb-1: rgba(29, 78, 216, .72);
-  --orb-2: rgba(34, 211, 238, .7);
-  --orb-3: rgba(11, 31, 58, .42);
-  --orb-4: rgba(37, 99, 235, .55);
-  --orb-5: rgba(103, 232, 249, .32);
+  --orb-1: rgba(29, 78, 216, .28);
+  --orb-2: rgba(34, 211, 238, .24);
+  --orb-3: rgba(11, 31, 58, .16);
+  --orb-4: rgba(37, 99, 235, .2);
+  --orb-5: rgba(103, 232, 249, .14);
   --accent-grad: linear-gradient(135deg, #0b1f3a, #1d4ed8 48%, #0284c7);
   --rim: linear-gradient(135deg, rgba(255,255,255,.98), rgba(34,211,238,.72), rgba(37,99,235,.58), rgba(11,31,58,.42));
   --glare-a: rgba(34,211,238,.16);
@@ -55,11 +55,11 @@
   --page-1: #f8e6dc;
   --page-2: #f6d5c4;
   --page-3: #f0c4a8;
-  --orb-1: rgba(220, 38, 38, .7);
-  --orb-2: rgba(249, 115, 22, .68);
-  --orb-3: rgba(74, 13, 18, .4);
-  --orb-4: rgba(245, 197, 66, .5);
-  --orb-5: rgba(239, 68, 68, .28);
+  --orb-1: rgba(220, 38, 38, .26);
+  --orb-2: rgba(249, 115, 22, .22);
+  --orb-3: rgba(74, 13, 18, .14);
+  --orb-4: rgba(245, 197, 66, .18);
+  --orb-5: rgba(239, 68, 68, .12);
   --accent-grad: linear-gradient(135deg, #9f1239, #dc2626 48%, #f97316);
   --rim: linear-gradient(135deg, rgba(255,255,255,.98), rgba(245,197,66,.7), rgba(249,115,22,.58), rgba(220,38,38,.5));
   --glare-a: rgba(249,115,22,.16);
@@ -83,11 +83,11 @@
   --page-1: #e6e8fb;
   --page-2: #d5d8f4;
   --page-3: #efe6b8;
-  --orb-1: rgba(67, 56, 202, .72);
-  --orb-2: rgba(37, 99, 235, .66);
-  --orb-3: rgba(250, 204, 21, .46);
-  --orb-4: rgba(49, 46, 129, .4);
-  --orb-5: rgba(56, 189, 248, .3);
+  --orb-1: rgba(67, 56, 202, .26);
+  --orb-2: rgba(37, 99, 235, .22);
+  --orb-3: rgba(250, 204, 21, .16);
+  --orb-4: rgba(49, 46, 129, .14);
+  --orb-5: rgba(56, 189, 248, .12);
   --accent-grad: linear-gradient(135deg, #312e81, #4338ca 46%, #2563eb);
   --rim: linear-gradient(135deg, rgba(255,255,255,.98), rgba(250,204,21,.7), rgba(37,99,235,.58), rgba(67,56,202,.5));
   --glare-a: rgba(37,99,235,.16);
@@ -111,11 +111,11 @@
   --page-1: #f3e8f8;
   --page-2: #eadcf6;
   --page-3: #f6dce8;
-  --orb-1: rgba(124, 58, 237, .72);
-  --orb-2: rgba(249, 168, 212, .66);
-  --orb-3: rgba(59, 7, 100, .4);
-  --orb-4: rgba(167, 139, 250, .55);
-  --orb-5: rgba(244, 114, 182, .3);
+  --orb-1: rgba(124, 58, 237, .26);
+  --orb-2: rgba(249, 168, 212, .22);
+  --orb-3: rgba(59, 7, 100, .14);
+  --orb-4: rgba(167, 139, 250, .18);
+  --orb-5: rgba(244, 114, 182, .12);
   --accent-grad: linear-gradient(135deg, #6d28d9, #db2777);
   --rim: linear-gradient(135deg, rgba(255,255,255,.98), rgba(249,168,212,.72), rgba(167,139,250,.58), rgba(124,58,237,.5));
   --glare-a: rgba(249,168,212,.16);
@@ -184,12 +184,15 @@ html, body { margin: 0; min-height: 100%; }
 html { background: var(--html-bg); }
 body {
   font-family: var(--sans); color: var(--text);
+  font-size: 14.5px; line-height: 1.5; font-weight: 450;
   background:
+    linear-gradient(180deg, rgba(236, 246, 252, .78), rgba(214, 232, 244, .42) 38%, rgba(186, 214, 230, .22)),
     radial-gradient(circle at 10% 16%, var(--orb-1), transparent 28%),
     radial-gradient(circle at 90% 10%, var(--orb-2), transparent 26%),
     radial-gradient(circle at 78% 82%, var(--orb-3), transparent 30%),
     radial-gradient(circle at 14% 88%, var(--orb-4), transparent 26%),
     radial-gradient(circle at 48% 46%, var(--orb-5), transparent 24%),
+    url("../assets/bg-batam-disdik.jpg") center bottom / cover no-repeat fixed,
     linear-gradient(155deg, var(--page-1), var(--page-2) 42%, var(--page-3));
 }
 body::before {
@@ -200,7 +203,8 @@ body::before {
     radial-gradient(circle at 70% 76%, var(--orb-3), transparent 17%),
     radial-gradient(circle at 26% 80%, var(--orb-4), transparent 15%),
     radial-gradient(circle at 52% 58%, var(--orb-5), transparent 18%);
-  filter: blur(22px);
+  filter: blur(28px);
+  opacity: .55;
 }
 .login-screen, .shell { position: relative; z-index: 1; }
 [hidden] { display: none !important; }
@@ -1053,4 +1057,68 @@ body.sidebar-collapsed .sidebar-foot .btn-ghost::after { content: "↺"; font-si
   .resume-sheet .k2-space { height: 9mm; }
   .resume-title { margin-bottom: 2px; }
   .kop img, .ka-logo img { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+.hardcopy-steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.hardcopy-steps span { padding: 6px 10px; border-radius: 999px; background: rgba(255,255,255,.18); font-weight: 700; }
+.hardcopy-steps span.active { background: var(--p-mid); color: #fff; }
+.lock-banner { margin: 8px 0 12px; padding: 10px 12px; border-radius: 12px; background: rgba(185, 28, 28, .16); font-weight: 700; }
+body.print-draft .paper::before { content: "DRAF - BELUM FINAL"; position: fixed; inset: 30% 10%; font-size: 48px; color: rgba(0,0,0,.18); transform: rotate(-24deg); text-align: center; pointer-events: none; }
+body.print-final .paper::after { content: "Dokumen final untuk tanda tangan hard copy"; display: block; margin-top: 12px; font-size: 10px; }
+
+/* Tipografi dan kenyamanan tampilan aplikasi. Dokumen cetak (.paper) tidak diubah. */
+.login-hero h1 { font-size: 38px; font-weight: 700; letter-spacing: -.02em; }
+.login-hero p, .login-card .muted { font-size: 14px; line-height: 1.55; font-weight: 500; }
+.login-card h2 { font-size: 22px; font-weight: 700; }
+.brand strong { font-size: 15.5px; font-weight: 700; }
+.brand span { font-size: 12px; font-weight: 550; }
+.pkg-pill p { font-size: 12.5px; font-weight: 500; }
+.sidebar nav button {
+  font-size: 13.5px; font-weight: 600; letter-spacing: 0; padding: 11px 14px;
+}
+.sidebar nav button.active { font-weight: 700; }
+.sidebar-user strong { font-size: 13px; font-weight: 700; }
+.sidebar-user span, .sidebar-foot small { font-size: 12px; font-weight: 550; }
+.topbar h1 { font-size: 22px; font-weight: 700; }
+.topbar p { font-size: 13px; font-weight: 500; }
+.btn { font-size: 13px; font-weight: 650; }
+.tabs button { font-size: 13px; font-weight: 600; }
+.tabs button.active { font-weight: 700; }
+.doc-list button { font-size: 13px; font-weight: 600; }
+.doc-list button small { font-weight: 500; }
+.card h2, .hero h2 { font-size: 18px; font-weight: 700; }
+.card h3 { font-size: 15px; font-weight: 700; }
+.kpi, .dash-kpi .kpi { font-weight: 700; }
+label { font-size: 12.5px; font-weight: 600; }
+input, select, textarea { font-size: 13.5px; font-weight: 500; }
+.muted { font-size: 12.5px; font-weight: 500; }
+table.data { font-size: 13px; }
+table.data th { font-weight: 650; }
+.card, .hero, .login-card, .sidebar, .topbar {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.72), rgba(255,255,255,.52)) padding-box,
+    var(--rim) border-box;
+}
+[data-theme="dark"] body {
+  background:
+    linear-gradient(180deg, rgba(6, 18, 34, .78), rgba(8, 24, 44, .62) 42%, rgba(8, 28, 48, .5)),
+    url("../assets/bg-batam-disdik.jpg") center bottom / cover no-repeat fixed,
+    linear-gradient(155deg, var(--page-1), var(--page-2) 42%, var(--page-3));
+}
+[data-theme="dark"] .card,
+[data-theme="dark"] .hero,
+[data-theme="dark"] .login-card,
+[data-theme="dark"] .sidebar,
+[data-theme="dark"] .topbar {
+  background:
+    linear-gradient(180deg, rgba(8, 16, 32, .78), rgba(8, 16, 32, .62)) padding-box,
+    var(--rim) border-box;
+}
+[data-theme="dark"] .sidebar nav button,
+[data-theme="dark"] .sidebar nav button .nav-label,
+[data-theme="dark"] .sidebar nav button .nav-ico { color: #f4f8ff; }
+[data-theme="dark"] .sidebar nav button.active { font-weight: 700; background: rgba(255,255,255,.18); }
+@media (max-width: 1100px) {
+  .login-hero h1 { font-size: 30px; }
+  body { background-attachment: scroll; }
 }

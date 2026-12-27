@@ -1,0 +1,83 @@
+services:
+  db:
+    build:
+      context: ./docker/db
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: disdik_pbj
+      POSTGRES_USER: ${POSTGRES_OWNER_USER:-db_owner}
+      POSTGRES_PASSWORD: ${POSTGRES_OWNER_PASSWORD:?Wajib diisi di .env}
+      APP_USER_PASSWORD: ${APP_USER_PASSWORD:?Wajib diisi di .env}
+    # Hanya bind ke localhost untuk akses pemeliharaan SSH tunnel (bukan 0.0.0.0!)
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./docker/db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_OWNER_USER:-db_owner} -d disdik_pbj"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - internal_net
+
+  migrate:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["sh", "-c", "npx prisma migrate deploy && bash scripts/apply-security-hardening.sh"]
+    restart: "no"
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - internal_net
+
+  api:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    # Bind ke localhost saja; arahkan trafik HTTPS melalui Nginx/Caddy/Cloudflare
+    ports:
+      - "127.0.0.1:3001:3001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      - internal_net
+      - edge_net
+
+volumes:
+  pg_data:
+
+networks:
+  internal_net:
+    driver: bridge
+    internal: true
+  edge_net:
+    driver: bridge
