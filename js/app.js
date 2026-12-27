@@ -540,7 +540,7 @@ document.addEventListener("click", (e) => {
   if (pickPaket) {
     loadPaket(state, pickPaket.dataset.pickPaket);
     state.ui.kontrakPicked = true;
-    state.ui.selectedDoc1 = "resume";
+    state.ui.selectedDoc1 = kontrakDocs(state)[0].id;
     noteActivity("Pilih kontrak", state.kontrak.nomor.spk || state.kontrak.namaPaket);
     navigate("kontrak");
   }

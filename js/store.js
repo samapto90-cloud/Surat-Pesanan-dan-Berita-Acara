@@ -260,7 +260,7 @@ function hurufItem(idx) {
 
 function getDefaultState() {
   return {
-    ui: { page: "dashboard", inputTab: "umum", selectedDoc1: "resume", selectedDoc2: "resume_pencairan", selectedTerminIdx: 0, selectedPaketId: "paket-1", kontrakPicked: false, koreksiMode: "ringkas", negoMode: "ringkas" },
+    ui: { page: "dashboard", inputTab: "umum", selectedDoc1: "undangan", selectedDoc2: "resume_pencairan", selectedTerminIdx: 0, selectedPaketId: "paket-1", kontrakPicked: false, koreksiMode: "ringkas", negoMode: "ringkas" },
     opd: {
       pemda: "PEMERINTAH KOTA BATAM",
       namaOpd: "DINAS PENDIDIKAN",
