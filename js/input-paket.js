@@ -131,7 +131,86 @@ function nilaiItemInput(it, kontrak) {
   return vol * harga + (Number(it.ongkir) || 0);
 }
 
+function opsiSelectDpa(nilai, label, terpilih) {
+  return `<option value="${escapeHtml(nilai)}" ${String(nilai) === String(terpilih) ? "selected" : ""}>${escapeHtml(label)}</option>`;
+}
+
+function kartuPaguDpa(judul, ringkas) {
+  const kurang = ringkas.sisa < 0;
+  return `<div class="pagu-ringkas-kartu${kurang ? " sisa-kurang" : ""}">
+    <strong>${escapeHtml(judul)}</strong>
+    <div class="pagu-ringkas">
+      <div><span>Pagu</span><strong>${formatRupiah(ringkas.pagu)}</strong></div>
+      <div><span>Terpakai</span><strong>${formatRupiah(ringkas.terpakai)}</strong></div>
+      <div><span>Sisa</span><strong>${formatRupiah(ringkas.sisa)}</strong></div>
+    </div>
+    <p class="muted">Paket ini ${formatRupiah(ringkas.paketIni)} · paket lain ${formatRupiah(ringkas.paketLain)}${ringkas.eksternal ? " · kontrak luar " + formatRupiah(ringkas.eksternal) : ""}</p>
+  </div>`;
+}
+
+function renderAnggaranPaketDpa(state) {
+  const a = state.anggaran || {};
+  const katalog = typeof daftarDpaKatalog === "function" ? daftarDpaKatalog(state) : [];
+  const tautan = `<p class="muted">${hasDpaFile(state) ? "Rujukan DPA: " + daftarDpa(state).length + " berkas" : "DPA belum diunggah."} <button type="button" class="btn btn-small" data-nav="dpa">Buka DPA</button></p>`;
+  if (!katalog.length) {
+    return `${tautan}
+      <p class="muted">Unggah DPA PDF agar kegiatan, sub kegiatan, kode rekening, dan pekerjaan bisa dipilih dari dokumen.</p>
+      ${field("anggaran.kegiatan", "Kegiatan", a.kegiatan)}
+      ${field("anggaran.subKegiatan", "Sub kegiatan", a.subKegiatan)}
+      ${field("anggaran.kodeRekening", "Kode rekening", a.kodeRekening)}
+      ${field("anggaran.pekerjaan", "Pekerjaan", a.pekerjaan || "")}
+      ${field("anggaran.pagu", "Pagu DPA", a.pagu, "number")}
+      ${field("anggaran.sumberDana", "Sumber dana", a.sumberDana)}`;
+  }
+  const kegiatanList = daftarKegiatanDpa(state);
+  const kegiatanTerpilih = a.kegiatan || (kegiatanList[0] && kegiatanList[0].nama) || "";
+  const subList = daftarSubKegiatanDpa(state, kegiatanTerpilih);
+  const doc = dokumenDpaUntukAnggaran(state) || subList[0] || katalog[0];
+  const rekeningList = (doc && doc.rincian) || [];
+  const rekening = rekeningList.find((row) => row.kode === a.kodeRekening) || rekeningList[0] || null;
+  const pekerjaanList = (rekening && rekening.pekerjaan) || [];
+  const pekerjaan = pekerjaanList.find((row) => row.nama === a.pekerjaan) || null;
+  const nilaiIni = typeof calcTotals === "function" ? calcTotals(state).totalKontrak : 0;
+  const paguSub = Number(doc && doc.pagu) || 0;
+  const paguRek = Number(rekening && rekening.pagu) || 0;
+  const paguKerja = pekerjaan ? Number(pekerjaan.pagu) || 0 : 0;
+  const ringkasSub = ringkasPaguAnggaran(state, { subKegiatan: doc && doc.subKegiatan, pagu: paguSub, nilaiPaketIni: nilaiIni });
+  const ringkasRek = ringkasPaguAnggaran(state, { subKegiatan: doc && doc.subKegiatan, kodeRekening: rekening && rekening.kode, pagu: paguRek, nilaiPaketIni: nilaiIni });
+  const ringkasKerja = pekerjaan
+    ? ringkasPaguAnggaran(state, { subKegiatan: doc && doc.subKegiatan, kodeRekening: rekening && rekening.kode, pekerjaan: pekerjaan.nama, pagu: paguKerja, nilaiPaketIni: nilaiIni })
+    : null;
+  return `${tautan}
+    <p class="muted">Pilihan diambil dari DPA yang berlaku. Pagu mengikuti pekerjaan, atau rekening jika pekerjaan belum dipilih.</p>
+    <div class="field"><label>Kegiatan</label>
+      <select data-dpa-pilih="kegiatan">${kegiatanList.map((row) => opsiSelectDpa(row.nama, row.label, kegiatanTerpilih)).join("")}</select>
+    </div>
+    <div class="field"><label>Sub kegiatan</label>
+      <select data-dpa-pilih="subKegiatan">${subList.map((row) => opsiSelectDpa(row.id, labelSubKegiatanDpa(row), doc && doc.id)).join("")}</select>
+    </div>
+    <div class="field"><label>Kode rekening</label>
+      <select data-dpa-pilih="kodeRekening">${rekeningList.map((row) => opsiSelectDpa(row.kode, row.kode + (row.uraian ? " - " + row.uraian : "") + " · " + formatRupiah(row.pagu), rekening && rekening.kode)).join("")}</select>
+    </div>
+    <div class="field"><label>Pekerjaan</label>
+      <select data-dpa-pilih="pekerjaan">${pekerjaanList.length ? pekerjaanList.map((row) => opsiSelectDpa(row.nama, row.nama + " · " + formatRupiah(row.pagu), pekerjaan ? pekerjaan.nama : "")).join("") : `<option value="">Tidak ada rincian pekerjaan</option>`}</select>
+    </div>
+    ${field("anggaran.sumberDana", "Sumber dana", a.sumberDana)}
+    <div class="pagu-ringkas-blok">
+      ${kartuPaguDpa("Sub kegiatan", ringkasSub)}
+      ${rekening ? kartuPaguDpa("Kode rekening " + rekening.kode, ringkasRek) : ""}
+      ${ringkasKerja ? kartuPaguDpa("Pekerjaan", ringkasKerja) : ""}
+    </div>`;
+}
+
 function renderInputPaket(state) {
+  if (typeof daftarDpaKatalog === "function" && daftarDpaKatalog(state).length && typeof terapkanPilihanAnggaranDpa === "function") {
+    const doc = dokumenDpaUntukAnggaran(state);
+    const rek = rekeningDpaUntukAnggaran(state);
+    const perluPekerjaan = rek && rek.pekerjaan && rek.pekerjaan.length && !(state.anggaran && state.anggaran.pekerjaan);
+    if (!doc || !rek || perluPekerjaan) {
+      terapkanPilihanAnggaranDpa(state, {});
+      if (typeof persist === "function") persist();
+    }
+  }
   pastikanSumberKontrak(state.kontrak);
   const k = state.kontrak;
   const sumber = sumberProsesKontrak(k);
@@ -246,12 +325,7 @@ function renderInputPaket(state) {
       </div>
       <div class="card">
         <h3>Anggaran paket</h3>
-        <p class="muted">${hasDpaFile(state) ? "Rujukan DPA: " + daftarDpa(state).length + " berkas" : "DPA belum diunggah."} <button type="button" class="btn btn-small" data-nav="dpa">Buka DPA</button></p>
-        ${field("anggaran.kegiatan", "Kegiatan", state.anggaran.kegiatan)}
-        ${field("anggaran.subKegiatan", "Sub kegiatan", state.anggaran.subKegiatan)}
-        ${field("anggaran.kodeRekening", "Kode rekening", state.anggaran.kodeRekening)}
-        ${field("anggaran.pagu", "Pagu DPA", state.anggaran.pagu, "number")}
-        ${field("anggaran.sumberDana", "Sumber dana", state.anggaran.sumberDana)}
+        ${renderAnggaranPaketDpa(state)}
       </div>
     </div>`;
   }

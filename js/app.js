@@ -314,7 +314,7 @@ function renderDpaDocCard(row) {
       <strong>${escapeHtml(row.subKegiatan || row.fileName)}</strong>
       <span class="dpa-jenis">${escapeHtml(dpaJenisLabel(row.jenis))}${row.aktif === false ? "" : " · berlaku"}</span>
     </div>
-    <div class="muted">${escapeHtml(row.fileName)} · ${escapeHtml(formatFileSize(row.size))}</div>
+    <div class="muted">${escapeHtml(row.fileName)} · ${escapeHtml(formatFileSize(row.size))}${dpaPunyaKatalog(row) ? " · " + row.rincian.length + " rekening" : ""}</div>
     <div class="grid grid-2">
       <div class="field"><label>Jenis dokumen</label><select data-dpa-id="${escapeHtml(row.id)}" data-dpa-field="jenis">
         <option value="DPA" ${row.jenis === "DPA" ? "selected" : ""}>DPA murni</option>
@@ -371,6 +371,7 @@ function renderDpaPage() {
           <li>Sub kegiatan: ${escapeHtml(a.subKegiatan)}</li>
           <li>Kode rekening: ${escapeHtml(a.kodeRekening)}</li>
           <li>Uraian belanja: ${escapeHtml(a.uraianBelanja)}</li>
+          <li>Pekerjaan: ${escapeHtml(a.pekerjaan || "-")}</li>
           <li>Pagu DPA: ${formatRupiah(a.pagu)}</li>
           <li>Kode RUP: ${escapeHtml(a.kodeRup)}</li>
         </ul>
@@ -430,6 +431,7 @@ function renderMaster() {
         ${field("anggaran.subKegiatan", "Sub kegiatan", state.anggaran.subKegiatan)}
         ${field("anggaran.kodeRekening", "Kode rekening", state.anggaran.kodeRekening)}
         ${field("anggaran.uraianBelanja", "Uraian belanja", state.anggaran.uraianBelanja)}
+        ${field("anggaran.pekerjaan", "Pekerjaan", state.anggaran.pekerjaan || "")}
         ${field("anggaran.pagu", "Pagu DPA", state.anggaran.pagu, "number")}
         ${field("anggaran.kodeRup", "Kode RUP", state.anggaran.kodeRup)}
         ${field("anggaran.noSk", "Nomor SK", state.anggaran.noSk)}
@@ -1392,6 +1394,29 @@ document.addEventListener("change", (e) => {
     if (t.dataset.dpaField === "jenis" || t.dataset.dpaField === "subKegiatan") navigate("dpa");
     return;
   }
+  if (t.dataset.dpaPilih) {
+    if (session && !canEditPage(auth, session, "input")) return;
+    const pilih = {};
+    if (t.dataset.dpaPilih === "kegiatan") pilih.kegiatan = t.value;
+    if (t.dataset.dpaPilih === "subKegiatan") pilih.dpaId = t.value;
+    if (t.dataset.dpaPilih === "kodeRekening") pilih.kodeRekening = t.value;
+    if (t.dataset.dpaPilih === "pekerjaan") pilih.pekerjaan = t.value;
+    if (t.dataset.dpaPilih === "kegiatan") {
+      const sub = daftarSubKegiatanDpa(state, t.value)[0];
+      if (sub) pilih.dpaId = sub.id;
+      pilih.kodeRekening = "";
+      pilih.pekerjaan = "";
+    }
+    if (t.dataset.dpaPilih === "subKegiatan") {
+      pilih.kodeRekening = "";
+      pilih.pekerjaan = "";
+    }
+    if (t.dataset.dpaPilih === "kodeRekening") pilih.pekerjaan = "";
+    terapkanPilihanAnggaranDpa(state, pilih);
+    persist();
+    navigate("input");
+    return;
+  }
   if (t.id === "year-switch" && session) {
     switchYear(t.value);
     return;
@@ -1474,6 +1499,25 @@ function setDpaUrl(blob) {
   dpaUrl = URL.createObjectURL(blob);
 }
 
+async function lengkapiKatalogDpa() {
+  if (typeof parseDpaPdfBlob !== "function") return false;
+  let berubah = false;
+  for (const row of daftarDpa(state)) {
+    if (dpaPunyaKatalog(row)) continue;
+    const pdf = String(row.mimeType || "").includes("pdf") || /\.pdf$/i.test(row.fileName || "");
+    if (!pdf) continue;
+    let record = await loadDpaDocRecord(currentYear(), row.id);
+    if ((!record || !record.blob) && row.id === "dpa-lama") record = await loadDpaRecord(currentYear());
+    if (!record || !record.blob) continue;
+    try {
+      const parsed = await parseDpaPdfBlob(record.blob);
+      terapkanHasilParseDpa(row, parsed);
+      berubah = true;
+    } catch (err) {}
+  }
+  return berubah;
+}
+
 async function restoreDpaFile() {
   dpaReady = false;
   try {
@@ -1514,6 +1558,7 @@ async function restoreDpaFile() {
       clearDpaUrl();
       sinkronDpaAktif(state);
     }
+    await lengkapiKatalogDpa();
   } catch (err) {
     toast("Rujukan DPA tidak dapat dimuat dari peramban.");
   }
@@ -1557,12 +1602,7 @@ async function handleDpaFiles(fileList) {
         uploadedAt
       };
       await saveDpaDocRecord(record, currentYear(), id);
-      if (subKegiatan) {
-        daftarDpa(state).forEach((row) => {
-          if (String(row.subKegiatan || "").trim().toLowerCase() === subKegiatan.toLowerCase()) row.aktif = false;
-        });
-      }
-      state.dpa.dokumen.push({
+      const dok = {
         id,
         fileName: record.fileName,
         mimeType: record.mimeType,
@@ -1573,8 +1613,19 @@ async function handleDpaFiles(fileList) {
         nomorDokumen,
         pagu: 0,
         catatan: "",
-        aktif: true
-      });
+        aktif: true,
+        rincian: []
+      };
+      if (typeof parseDpaPdfBlob === "function" && (String(record.mimeType).includes("pdf") || /\.pdf$/i.test(record.fileName))) {
+        try { terapkanHasilParseDpa(dok, await parseDpaPdfBlob(file)); } catch (err) {}
+      }
+      const subAktif = String(dok.subKegiatan || subKegiatan || "").trim();
+      if (subAktif) {
+        daftarDpa(state).forEach((row) => {
+          if (String(row.subKegiatan || "").trim().toLowerCase() === subAktif.toLowerCase()) row.aktif = false;
+        });
+      }
+      state.dpa.dokumen.push(dok);
       lastId = id;
       noteActivity("Unggah DPA", dpaJenisLabel(jenis) + " · " + record.fileName);
     }
@@ -1606,16 +1657,21 @@ async function pilihDpaDoc(id, quiet) {
 function pakaiDpaDoc(id) {
   const row = daftarDpa(state).find((item) => item.id === id);
   if (!row) return;
-  if (row.subKegiatan) state.anggaran.subKegiatan = row.subKegiatan;
-  if (Number(row.pagu) > 0) state.anggaran.pagu = Number(row.pagu);
+  if (dpaPunyaKatalog(row)) {
+    terapkanPilihanAnggaranDpa(state, { dpaId: id, kegiatan: row.kegiatan, kodeRekening: "", pekerjaan: "" });
+  } else {
+    if (row.subKegiatan) state.anggaran.subKegiatan = row.subKegiatan;
+    if (row.kegiatan) state.anggaran.kegiatan = row.kegiatan;
+    if (Number(row.pagu) > 0) state.anggaran.pagu = Number(row.pagu);
+  }
   state.dpa.selectedId = id;
   persist();
   pilihDpaDoc(id, true).then(() => {
     navigate("dpa");
-    toast("Sub kegiatan dan pagu diambil dari rujukan DPA.");
+    toast("Anggaran paket diambil dari rujukan DPA.");
   }).catch(() => {
     navigate("dpa");
-    toast("Sub kegiatan dan pagu diambil dari rujukan DPA.");
+    toast("Anggaran paket diambil dari rujukan DPA.");
   });
 }
 

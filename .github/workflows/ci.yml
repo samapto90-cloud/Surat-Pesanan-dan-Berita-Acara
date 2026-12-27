@@ -60,6 +60,8 @@ jobs:
             node --check js/store.js
             node --check js/api.js
             node --check js/hardcopy.js
+            node --check js/dpa-parse.js
+            node --check js/input-paket.js
           fi
 
       - name: Install & audit backend (/server)
