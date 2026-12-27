@@ -68,8 +68,10 @@ function buildKoreksiData(state) {
     paket: {
       kegiatan: a.kegiatan || "",
       subKegiatan: a.subKegiatan || "",
-      kodeRekening: a.kodeRekening || "",
-      uraianRekening: a.uraianBelanja || "",
+      kodeRekening: typeof labelRekeningAnggaran === "function" ? labelRekeningAnggaran(a) : (a.kodeRekening || ""),
+      uraianRekening: typeof daftarGabunganAnggaran === "function" && daftarGabunganAnggaran(a).length
+        ? daftarGabunganAnggaran(a).map((row) => [row.kodeRekening, row.uraianBelanja].filter(Boolean).join(" ")).join("; ")
+        : (a.uraianBelanja || ""),
       namaPaket: k.namaPaket || "",
       objekPekerjaan: k.objekPekerjaan || k.namaPaket || "",
       tahunAnggaran: opd.tahunAnggaran || "",

@@ -148,7 +148,7 @@ function kontrakDariPaket(state, paket) {
     tahunAnggaran: Number(state.opd && state.opd.tahunAnggaran) || 2026,
     kegiatan: a.kegiatan || "",
     subKegiatan: a.subKegiatan || "",
-    kodeRekening: a.kodeRekening || "",
+    kodeRekening: typeof labelRekeningAnggaran === "function" ? labelRekeningAnggaran(a) : (a.kodeRekening || ""),
     namaPaket: k.namaPaket || "",
     sumberDana: a.sumberDana || "",
     jenisKontrak: k.mode === "SP" ? "SP" : "SPK",
@@ -567,7 +567,7 @@ function filterDisbursements(state) {
       if (f.sumber === "LAINNYA" && contract.sourceType !== "EXTERNAL_OTHER") return false;
     }
     if (f.status && f.status !== "semua" && disb.status !== f.status) return false;
-    if (f.rekening && contract.kodeRekening !== f.rekening && contract.subKegiatan !== f.rekening) return false;
+    if (f.rekening && contract.kodeRekening !== f.rekening && contract.subKegiatan !== f.rekening && !String(contract.kodeRekening || "").split(",").map((item) => item.trim()).includes(f.rekening)) return false;
     const tgl = disb.tanggalBayar || disb.dokumenMeta.tanggalBaPemb || "";
     if (f.tanggal && tgl !== f.tanggal) return false;
     if (f.bulan && String(tgl).slice(0, 7) !== f.bulan) return false;
@@ -982,7 +982,7 @@ function draftKosong(state) {
       tahunAnggaran: Number(state.opd.tahunAnggaran) || 2026,
       kegiatan: state.anggaran.kegiatan || "",
       subKegiatan: state.anggaran.subKegiatan || "",
-      kodeRekening: state.anggaran.kodeRekening || "",
+      kodeRekening: typeof labelRekeningAnggaran === "function" ? labelRekeningAnggaran(state.anggaran) : (state.anggaran.kodeRekening || ""),
       namaPaket: "",
       sumberDana: state.anggaran.sumberDana || "",
       jenisKontrak: "SPK",
