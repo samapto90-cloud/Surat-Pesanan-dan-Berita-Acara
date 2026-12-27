@@ -1,7 +1,9 @@
-let state = loadState();
+let state = getDefaultState();
 let confirmCb = null;
 let dpaUrl = "";
 let dpaReady = false;
+let auth = emptyAuth();
+let session = null;
 
 const titles = {
   dashboard: ["Dashboard", "Ringkasan paket, kontrak, dan pencairan"],
@@ -9,7 +11,9 @@ const titles = {
   master: ["Master Data", "OPD, pejabat, penyedia, dan anggaran"],
   input: ["Input Paket", "Satu sumber data untuk Surat Pesanan dan BA"],
   kontrak: ["Dokumen Kontrak", "Pratinjau cetak Surat Pesanan atau SPK"],
-  pencairan: ["BA Pencairan", "Berita acara multi-termin"]
+  pencairan: ["BA Pencairan", "Berita acara multi-termin"],
+  jejak: ["Jejak aktivitas", "Catatan siapa mengerjakan apa pada tahun anggaran ini"],
+  pengguna: ["Pengguna & peran", "Kelola akun, peran, dan tahun anggaran"]
 };
 
 function toast(msg) {
@@ -21,14 +25,38 @@ function toast(msg) {
 
 function persist() { saveState(state); }
 
+function currentYear() {
+  return (session && session.year) || state.opd.tahunAnggaran || "2026";
+}
+
+function noteActivity(action, detail) {
+  if (!session) return;
+  logActivity(auth, session, action, detail);
+  auth = loadAuth();
+}
+
 function field(path, label, value, type = "text") {
   return `<div class="field"><label>${label}</label><input data-path="${path}" type="${type}" value="${escapeHtml(value)}" /></div>`;
 }
 
+function applyRoleChrome() {
+  document.querySelectorAll("[data-nav]").forEach((btn) => {
+    btn.hidden = !canOpenPage(auth, session, btn.dataset.nav);
+  });
+  document.getElementById("user-name").textContent = session ? session.nama : "-";
+  document.getElementById("user-role").textContent = session ? roleLabel(auth, session.roleId) : "-";
+  const yearSwitch = document.getElementById("year-switch");
+  yearSwitch.innerHTML = auth.years.map((y) => `<option value="${escapeHtml(y)}" ${session && session.year === y ? "selected" : ""}>${escapeHtml(y)}</option>`).join("");
+  const resetBtn = document.getElementById("btn-reset");
+  resetBtn.hidden = !(session && session.roleId === "admin");
+}
+
 function navigate(page) {
-  if (!titles[page]) page = "dashboard";
+  if (!session) return;
+  if (!titles[page] || !canOpenPage(auth, session, page)) page = canOpenPage(auth, session, "dashboard") ? "dashboard" : (findRole(auth, session.roleId).pages[0] || "dashboard");
   state.ui.page = page;
   persist();
+  applyRoleChrome();
   document.querySelectorAll("[data-nav]").forEach((btn) => btn.classList.toggle("active", btn.dataset.nav === page));
   document.getElementById("page-title").textContent = titles[page][0];
   document.getElementById("page-sub").textContent = titles[page][1];
@@ -38,13 +66,17 @@ function navigate(page) {
   const issues = runGuardrails(state);
   const err = issues.filter((i) => i.level === "error").length;
   document.getElementById("guard-count").textContent = err || issues.length || "OK";
+  document.getElementById("btn-save").hidden = !canEditPage(auth, session, page);
   const view = document.getElementById("view");
+  view.classList.toggle("readonly", !canEditPage(auth, session, page));
   if (page === "dashboard") view.innerHTML = renderDashboard();
   if (page === "dpa") view.innerHTML = renderDpaPage();
   if (page === "master") view.innerHTML = renderMaster();
   if (page === "input") view.innerHTML = renderInput();
   if (page === "kontrak") view.innerHTML = renderKontrakPage();
   if (page === "pencairan") view.innerHTML = renderPencairanPage();
+  if (page === "jejak") view.innerHTML = renderActivityPage();
+  if (page === "pengguna") view.innerHTML = renderUsersPage();
 }
 
 function renderDashboard() {
@@ -56,7 +88,7 @@ function renderDashboard() {
       <div>
         <div class="muted" style="color:#d4a63e">${escapeHtml(state.opd.pemda)} · ${escapeHtml(state.opd.namaOpd)}</div>
         <h2>${escapeHtml(state.kontrak.namaPaket)}</h2>
-        <p>Mode ${escapeHtml(state.kontrak.mode)} · RUP ${escapeHtml(state.anggaran.kodeRup)} · TA ${escapeHtml(state.opd.tahunAnggaran)}</p>
+        <p>Mode ${escapeHtml(state.kontrak.mode)} · RUP ${escapeHtml(state.anggaran.kodeRup)} · TA ${escapeHtml(state.opd.tahunAnggaran)}${session ? " · " + escapeHtml(session.nama) + " (" + escapeHtml(roleLabel(auth, session.roleId)) + ")" : ""}</p>
       </div>
       <div class="row-actions">
         <button class="btn" data-nav="dpa">Rujukan DPA</button>
@@ -318,6 +350,72 @@ function renderPencairanPage() {
   </div>`;
 }
 
+function renderActivityPage() {
+  const rows = (auth.activity || []).filter((row) => !session || !row.year || row.year === session.year);
+  return `<div class="card">
+    <h3>Jejak tahun ${escapeHtml(session.year)}</h3>
+    <p class="muted">Setiap masuk, simpan, unggah DPA, dan perubahan pengguna tercatat di sini.</p>
+    ${rows.length ? rows.map((row) => `<div class="activity-item">
+      <strong>${escapeHtml(row.action)}</strong>
+      <div>${escapeHtml(row.detail)}</div>
+      <div class="muted">${escapeHtml(row.at)} · ${escapeHtml(row.nama)} · ${escapeHtml(row.role)}</div>
+    </div>`).join("") : `<p class="muted">Belum ada aktivitas pada tahun ini.</p>`}
+  </div>`;
+}
+
+function renderUsersPage() {
+  const roleOptions = auth.roles.map((r) => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.label)}</option>`).join("");
+  return `<div class="grid">
+    <div class="card">
+      <h3>Tambah pengguna</h3>
+      <div class="grid grid-2">
+        <div class="field"><label>Nama lengkap</label><input id="new-nama" /></div>
+        <div class="field"><label>Nama pengguna</label><input id="new-username" /></div>
+        <div class="field"><label>Kata sandi</label><input id="new-password" type="password" /></div>
+        <div class="field"><label>Peran</label><select id="new-role">${roleOptions}</select></div>
+      </div>
+      <button type="button" class="btn btn-primary" id="btn-add-user">Simpan pengguna</button>
+    </div>
+    <div class="card">
+      <h3>Daftar pengguna</h3>
+      <table class="data"><thead><tr><th>Nama</th><th>Pengguna</th><th>Peran</th><th></th></tr></thead>
+      <tbody>${auth.users.map((u) => `<tr>
+        <td>${escapeHtml(u.nama)}</td>
+        <td>${escapeHtml(u.username)}</td>
+        <td><span class="role-badge">${escapeHtml(roleLabel(auth, u.roleId))}</span></td>
+        <td><button type="button" class="btn btn-small btn-danger" data-del-user="${escapeHtml(u.id)}">Hapus</button></td>
+      </tr>`).join("")}</tbody></table>
+    </div>
+    <div class="grid grid-2">
+      <div class="card">
+        <h3>Peran</h3>
+        <p class="muted">Peran bawaan tidak dihapus. Peran tambahan bisa dihapus jika sudah tidak dipakai.</p>
+        ${auth.roles.map((r) => `<div class="activity-item">
+          <strong>${escapeHtml(r.label)}</strong>
+          <div class="muted">${escapeHtml(r.desc)}</div>
+          ${r.builtin ? `<div class="muted">Peran bawaan</div>` : `<button type="button" class="btn btn-small btn-danger" data-del-role="${escapeHtml(r.id)}">Hapus peran</button>`}
+        </div>`).join("")}
+        <h3 style="margin-top:16px">Tambah peran</h3>
+        <div class="field"><label>Nama peran</label><input id="new-role-label" placeholder="Contoh: PPTK" /></div>
+        <div class="field"><label>Keterangan untuk orang awam</label><input id="new-role-desc" placeholder="Apa yang boleh dikerjakan peran ini" /></div>
+        <label class="check-line"><input type="checkbox" id="new-role-edit" checked /> Boleh mengubah data</label>
+        <div class="check-grid">${MENU_OPTIONS.filter((m) => m[0] !== "pengguna").map(([id, label]) => `<label><input type="checkbox" data-new-role-page="${id}" ${id === "dashboard" || id === "jejak" ? "checked" : ""} /> ${label}</label>`).join("")}</div>
+        <button type="button" class="btn btn-primary" id="btn-add-role" style="margin-top:12px">Simpan peran</button>
+      </div>
+      <div class="card">
+        <h3>Tahun anggaran</h3>
+        <p class="muted">Setiap tahun menyimpan paket, DPA, dan jejaknya sendiri.</p>
+        ${auth.years.map((y) => `<div class="activity-item" style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+          <strong>${escapeHtml(y)}</strong>
+          <button type="button" class="btn btn-small btn-danger" data-del-year="${escapeHtml(y)}">Hapus tahun</button>
+        </div>`).join("")}
+        <div class="field" style="margin-top:12px"><label>Tambah tahun</label><input id="new-year" type="number" placeholder="2027" /></div>
+        <button type="button" class="btn btn-primary" id="btn-add-year">Simpan tahun</button>
+      </div>
+    </div>
+  </div>`;
+}
+
 function renderGuard() {
   const issues = runGuardrails(state);
   const body = document.getElementById("guard-body");
@@ -369,7 +467,22 @@ document.addEventListener("click", (e) => {
     state.ui.selectedTerminIdx = 0;
     navigate("pencairan");
   }
-  if (e.target.id === "btn-save") { persist(); toast("Perubahan disimpan di peramban."); }
+  if (e.target.id === "btn-save") { persist(); noteActivity("Simpan", "Menyimpan perubahan tahun " + currentYear()); toast("Perubahan disimpan di peramban."); }
+  if (e.target.id === "btn-logout") {
+    noteActivity("Keluar", "Keluar dari aplikasi");
+    saveSession(null);
+    session = null;
+    location.reload();
+  }
+  if (e.target.id === "btn-add-user") addUserFromForm();
+  if (e.target.id === "btn-add-role") addRoleFromForm();
+  if (e.target.id === "btn-add-year") addYearFromForm();
+  const delUser = e.target.closest("[data-del-user]");
+  const delRole = e.target.closest("[data-del-role]");
+  const delYear = e.target.closest("[data-del-year]");
+  if (delUser) deleteUser(delUser.dataset.delUser);
+  if (delRole) deleteRole(delRole.dataset.delRole);
+  if (delYear) deleteYear(delYear.dataset.delYear);
   if (e.target.closest("#btn-guard")) { renderGuard(); document.getElementById("guard").hidden = false; }
   if (e.target.closest("[data-close-guard]")) document.getElementById("guard").hidden = true;
   if (e.target.id === "btn-reset") {
@@ -377,11 +490,13 @@ document.addEventListener("click", (e) => {
     document.getElementById("confirm-title").textContent = "Reset data contoh?";
     document.getElementById("confirm-desc").textContent = "Semua perubahan lokal, termasuk berkas DPA rujukan, akan dikembalikan ke data contoh.";
     confirmCb = async () => {
-      localStorage.removeItem(STORAGE_KEY);
-      try { await deleteDpaRecord(); } catch (err) {}
+      clearYearState(currentYear());
+      try { await deleteDpaRecord(currentYear()); } catch (err) {}
       clearDpaUrl();
       state = getDefaultState();
+      state.opd.tahunAnggaran = currentYear();
       persist();
+      noteActivity("Reset", "Mengembalikan data tahun " + currentYear() + " ke contoh");
       navigate("dashboard");
       toast("Data contoh dipulihkan.");
     };
@@ -415,7 +530,7 @@ document.addEventListener("drop", (e) => {
   e.preventDefault();
   zone.classList.remove("drag");
   const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-  if (file) handleDpaFile(file);
+  if (file && canEditPage(auth, session, "dpa")) handleDpaFile(file);
 });
 
 document.addEventListener("change", (e) => {
@@ -423,9 +538,14 @@ document.addEventListener("change", (e) => {
   if (t.id === "dpa-file") {
     const file = t.files && t.files[0];
     t.value = "";
-    if (file) handleDpaFile(file);
+    if (file && canEditPage(auth, session, "dpa")) handleDpaFile(file);
     return;
   }
+  if (t.id === "year-switch" && session) {
+    switchYear(t.value);
+    return;
+  }
+  if (session && !canEditPage(auth, session, state.ui.page) && t.id !== "year-switch") return;
   if (t.dataset.path) {
     let val = t.type === "checkbox" ? t.checked : t.value;
     if (t.type === "number") val = Number(t.value);
@@ -473,7 +593,7 @@ function setDpaUrl(blob) {
 async function restoreDpaFile() {
   dpaReady = false;
   try {
-    const record = await loadDpaRecord();
+    const record = await loadDpaRecord(currentYear());
     if (record && record.blob) {
       state.dpa.fileName = record.fileName || state.dpa.fileName;
       state.dpa.mimeType = record.mimeType || record.blob.type || state.dpa.mimeType;
@@ -505,7 +625,7 @@ async function handleDpaFile(file) {
     uploadedAt
   };
   try {
-    await saveDpaRecord(record);
+    await saveDpaRecord(record, currentYear());
     state.dpa.fileName = record.fileName;
     state.dpa.mimeType = record.mimeType;
     state.dpa.size = record.size;
@@ -513,6 +633,7 @@ async function handleDpaFile(file) {
     setDpaUrl(file);
     syncDpaChecklist(state);
     persist();
+    noteActivity("Unggah DPA", record.fileName);
     navigate("dpa");
     toast("DPA tersimpan sebagai rujukan.");
   } catch (err) {
@@ -521,13 +642,164 @@ async function handleDpaFile(file) {
 }
 
 async function removeDpaFile() {
-  try { await deleteDpaRecord(); } catch (err) {}
+  try { await deleteDpaRecord(currentYear()); } catch (err) {}
   clearDpaUrl();
   const catatan = state.dpa.catatan || "";
   state.dpa = { ...emptyDpa(), catatan };
   syncDpaChecklist(state);
   persist();
+  noteActivity("Hapus DPA", "Menghapus rujukan DPA tahun " + currentYear());
   navigate("dpa");
 }
 
-restoreDpaFile().then(() => navigate(state.ui.page || "dashboard"));
+function fillLoginYears() {
+  const select = document.getElementById("login-year");
+  select.innerHTML = auth.years.map((y) => `<option value="${escapeHtml(y)}">${escapeHtml(y)}</option>`).join("");
+}
+
+function showLogin() {
+  document.getElementById("login-screen").hidden = false;
+  document.getElementById("app-shell").hidden = true;
+  fillLoginYears();
+}
+
+async function enterApp(nextSession, page) {
+  session = nextSession;
+  auth = loadAuth();
+  setActiveYear(session.year);
+  state = loadState(session.year);
+  document.getElementById("login-screen").hidden = true;
+  document.getElementById("app-shell").hidden = false;
+  await restoreDpaFile();
+  navigate(page || state.ui.page || "dashboard");
+}
+
+async function switchYear(year) {
+  if (!session || !auth.years.includes(String(year))) return;
+  persist();
+  session.year = String(year);
+  saveSession(session);
+  noteActivity("Ganti tahun", "Membuka tahun anggaran " + year);
+  await enterApp(session);
+}
+
+async function addUserFromForm() {
+  const nama = document.getElementById("new-nama").value.trim();
+  const username = document.getElementById("new-username").value.trim().toLowerCase();
+  const password = document.getElementById("new-password").value;
+  const roleId = document.getElementById("new-role").value;
+  if (!nama || !username || !password) return toast("Lengkapi nama, pengguna, dan kata sandi.");
+  if (findUser(auth, username)) return toast("Nama pengguna sudah dipakai.");
+  if (!findRole(auth, roleId)) return toast("Peran tidak ditemukan.");
+  const salt = randomSalt();
+  auth.users.push({ id: "user-" + Date.now(), username, nama, roleId, salt, passwordHash: await hashPassword(password, salt), active: true });
+  saveAuth(auth);
+  noteActivity("Tambah pengguna", username + " sebagai " + roleLabel(auth, roleId));
+  navigate("pengguna");
+  toast("Pengguna disimpan.");
+}
+
+function deleteUser(id) {
+  const user = auth.users.find((u) => u.id === id);
+  if (!user) return;
+  if (session && user.id === session.userId) return toast("Akun yang sedang dipakai tidak bisa dihapus.");
+  const admins = auth.users.filter((u) => u.roleId === "admin");
+  if (user.roleId === "admin" && admins.length <= 1) return toast("Admin terakhir tidak bisa dihapus.");
+  document.getElementById("confirm").hidden = false;
+  document.getElementById("confirm-title").textContent = "Hapus pengguna?";
+  document.getElementById("confirm-desc").textContent = user.nama + " tidak bisa masuk lagi setelah dihapus.";
+  confirmCb = () => {
+    auth.users = auth.users.filter((u) => u.id !== id);
+    saveAuth(auth);
+    noteActivity("Hapus pengguna", user.username);
+    navigate("pengguna");
+    toast("Pengguna dihapus.");
+  };
+}
+
+function addRoleFromForm() {
+  const label = document.getElementById("new-role-label").value.trim();
+  const desc = document.getElementById("new-role-desc").value.trim();
+  const pages = Array.from(document.querySelectorAll("[data-new-role-page]:checked")).map((el) => el.dataset.newRolePage);
+  if (!label) return toast("Isi nama peran.");
+  if (!pages.length) return toast("Pilih minimal satu menu.");
+  const id = "role-" + Date.now();
+  auth.roles.push({ id, label, desc: desc || label, builtin: false, canEdit: document.getElementById("new-role-edit").checked, pages });
+  saveAuth(auth);
+  noteActivity("Tambah peran", label);
+  navigate("pengguna");
+  toast("Peran disimpan.");
+}
+
+function deleteRole(id) {
+  const role = findRole(auth, id);
+  if (!role || role.builtin) return toast("Peran bawaan tidak bisa dihapus.");
+  if (auth.users.some((u) => u.roleId === id)) return toast("Masih ada pengguna dengan peran ini.");
+  document.getElementById("confirm").hidden = false;
+  document.getElementById("confirm-title").textContent = "Hapus peran?";
+  document.getElementById("confirm-desc").textContent = role.label + " akan dihapus dari daftar peran.";
+  confirmCb = () => {
+    auth.roles = auth.roles.filter((r) => r.id !== id);
+    saveAuth(auth);
+    noteActivity("Hapus peran", role.label);
+    navigate("pengguna");
+    toast("Peran dihapus.");
+  };
+}
+
+function addYearFromForm() {
+  const year = String(document.getElementById("new-year").value || "").trim();
+  if (!/^\d{4}$/.test(year)) return toast("Isi tahun 4 digit.");
+  if (auth.years.includes(year)) return toast("Tahun itu sudah ada.");
+  auth.years.push(year);
+  auth.years.sort();
+  saveAuth(auth);
+  noteActivity("Tambah tahun", year);
+  navigate("pengguna");
+  toast("Tahun anggaran ditambahkan.");
+}
+
+function deleteYear(year) {
+  if (auth.years.length <= 1) return toast("Minimal satu tahun anggaran.");
+  if (session && session.year === year) return toast("Pindah dulu ke tahun lain sebelum menghapus tahun ini.");
+  document.getElementById("confirm").hidden = false;
+  document.getElementById("confirm-title").textContent = "Hapus tahun " + year + "?";
+  document.getElementById("confirm-desc").textContent = "Data paket dan DPA tahun itu akan dihapus dari peramban ini.";
+  confirmCb = async () => {
+    auth.years = auth.years.filter((y) => y !== year);
+    saveAuth(auth);
+    clearYearState(year);
+    try { await deleteDpaRecord(year); } catch (err) {}
+    noteActivity("Hapus tahun", year);
+    navigate("pengguna");
+    toast("Tahun anggaran dihapus.");
+  };
+}
+
+document.getElementById("login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const error = document.getElementById("login-error");
+  error.hidden = true;
+  const result = await verifyLogin(
+    document.getElementById("login-user").value,
+    document.getElementById("login-pass").value,
+    document.getElementById("login-year").value
+  );
+  if (!result.ok) {
+    error.hidden = false;
+    error.textContent = result.message;
+    return;
+  }
+  auth = result.auth;
+  await enterApp(result.session, "dashboard");
+});
+
+ensureAuthReady().then(async (readyAuth) => {
+  auth = readyAuth;
+  const existing = loadSession();
+  if (existing && findUser(auth, existing.username) && auth.years.includes(existing.year)) {
+    await enterApp(existing);
+    return;
+  }
+  showLogin();
+});

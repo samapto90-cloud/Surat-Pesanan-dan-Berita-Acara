@@ -1,4 +1,13 @@
 const STORAGE_KEY = "sp_dan_ba_disdik_batam_v1";
+let activeYear = "2026";
+
+function yearStorageKey(year) {
+  return STORAGE_KEY + "_" + String(year || activeYear);
+}
+
+function setActiveYear(year) {
+  activeYear = String(year || "2026");
+}
 
 function defaultChecklist() {
   return [
@@ -179,20 +188,42 @@ function syncDpaChecklist(state) {
   });
 }
 
-function loadState() {
+function loadState(year) {
+  const y = String(year || activeYear);
+  setActiveYear(y);
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return getDefaultState();
+    let raw = localStorage.getItem(yearStorageKey(y));
+    if (!raw && y === "2026") raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      const fresh = getDefaultState();
+      fresh.opd.tahunAnggaran = y;
+      return fresh;
+    }
     const parsed = JSON.parse(raw);
-    if (!parsed || !parsed.opd || !parsed.kontrak || !parsed.pencairan) return getDefaultState();
-    return ensureStateShape(parsed);
+    if (!parsed || !parsed.opd || !parsed.kontrak || !parsed.pencairan) {
+      const fresh = getDefaultState();
+      fresh.opd.tahunAnggaran = y;
+      return fresh;
+    }
+    const state = ensureStateShape(parsed);
+    state.opd.tahunAnggaran = y;
+    return state;
   } catch (e) {
-    return getDefaultState();
+    const fresh = getDefaultState();
+    fresh.opd.tahunAnggaran = y;
+    return fresh;
   }
 }
 
 function saveState(state) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  const y = String((state && state.opd && state.opd.tahunAnggaran) || activeYear);
+  setActiveYear(y);
+  localStorage.setItem(yearStorageKey(y), JSON.stringify(state));
+}
+
+function clearYearState(year) {
+  localStorage.removeItem(yearStorageKey(year));
+  if (String(year) === "2026") localStorage.removeItem(STORAGE_KEY);
 }
 
 function lineTotal(it, volKey, hargaKey) {

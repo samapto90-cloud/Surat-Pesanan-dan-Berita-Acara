@@ -1,6 +1,8 @@
 const DPA_DB = "sp_dan_ba_files_v1";
 const DPA_STORE = "files";
-const DPA_KEY = "dpa";
+function dpaStorageKey(year) {
+  return "dpa:" + String(year || "2026");
+}
 const DPA_MAX_BYTES = 20 * 1024 * 1024;
 const DPA_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
 
@@ -25,16 +27,31 @@ function idbRequest(mode, run) {
   }));
 }
 
-function saveDpaRecord(record) {
-  return idbRequest("readwrite", (store) => store.put(record, DPA_KEY));
+function saveDpaRecord(record, year) {
+  return idbRequest("readwrite", (store) => store.put(record, dpaStorageKey(year)));
 }
 
-function loadDpaRecord() {
-  return idbRequest("readonly", (store) => store.get(DPA_KEY));
+function loadDpaRecord(year) {
+  return openDpaDb().then((db) => new Promise((resolve, reject) => {
+    const tx = db.transaction(DPA_STORE, "readonly");
+    const store = tx.objectStore(DPA_STORE);
+    const req = store.get(dpaStorageKey(year));
+    req.onsuccess = () => {
+      if (req.result || String(year) !== "2026") return resolve(req.result);
+      const legacy = store.get("dpa");
+      legacy.onsuccess = () => resolve(legacy.result);
+      legacy.onerror = () => reject(legacy.error);
+    };
+    req.onerror = () => reject(req.error);
+  }));
 }
 
-function deleteDpaRecord() {
-  return idbRequest("readwrite", (store) => store.delete(DPA_KEY));
+function deleteDpaRecord(year) {
+  return idbRequest("readwrite", (store) => {
+    store.delete(dpaStorageKey(year));
+    if (String(year) === "2026") store.delete("dpa");
+    return store.get(dpaStorageKey(year));
+  });
 }
 
 function isAllowedDpaFile(file) {

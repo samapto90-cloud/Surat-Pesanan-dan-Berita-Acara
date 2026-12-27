@@ -12,6 +12,9 @@ Target host: `https://sampan.sakubijak.com`
 - Pratinjau dan cetak dokumen kontrak
 - Berita acara pencairan multi-termin, termasuk nomor, tanggal, checklist, dan status SIPD
 - Cek konsistensi sebelum cetak
+- Login dengan nama pengguna, kata sandi, dan tahun anggaran
+- Peran yang mudah dibaca: Admin, Penyusun dokumen, Pemeriksa, Bendahara, plus peran tambahan yang bisa dihapus
+- Jejak aktivitas per tahun anggaran
 
 Data contoh memakai nama jabatan dan placeholder. Tidak ada NIP, NPWP, atau rekening pejabat sungguhan.
 
@@ -25,7 +28,14 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 Buka `http://127.0.0.1:8000`.
 
-Data isian tersimpan di `localStorage` peramban. Berkas DPA tersimpan di IndexedDB peramban yang sama, maksimal 20 MB.
+Akun awal:
+
+- Admin: `admin` / `Admin#2026`
+- Penyusun dokumen: `penyusun` / `Susun#2026`
+- Pemeriksa: `pemeriksa` / `Cek#2026`
+- Bendahara: `bendahara` / `Bayar#2026`
+
+Data isian tersimpan per tahun anggaran di `localStorage` peramban. Berkas DPA tersimpan di IndexedDB peramban yang sama, maksimal 20 MB. Login ini mengatur akses di peramban yang sama.
 
 ## Unggah ke Hostinger
 
