@@ -158,12 +158,12 @@ function renderResumeKontrak(state, term) {
   const k = state.kontrak, p = state.pejabat, r = state.rekanan, a = state.anggaran;
   const tot = calcTotals(state);
   const selected = term || (state.pencairan && state.pencairan[state.ui.selectedTerminIdx]) || (state.pencairan && state.pencairan[0]) || null;
-  const tax = selected ? calcTax(selected, state) : { pph: 0, pphLabel: "PPh", bersih: tot.totalKontrak };
+  const tax = selected ? calcTax(selected, state) : { pph: 0, pphLabel: "PPh", ppn: 0, denda: 0, bersih: tot.totalKontrak, barisTampil: [] };
   const nilaiPencairan = (state.pencairan || []).reduce((sum, item) => sum + (Number(item.bruto) || 0), 0);
   const sisa = tot.totalKontrak - nilaiPencairan;
   const durasi = hitungHariKalender(k.tanggal.mulai, k.tanggal.selesai);
   const kontrakTitle = k.mode === "SPK" ? "SURAT PERINTAH KERJA" : "SURAT PESANAN";
-  const pajakLabel = "NILAI PAJAK (" + escapeHtml(tax.pphLabel || "PPh") + ")";
+  const barisPajakResume = (tax.barisTampil || []).map((row) => resumeMoney(escapeHtml(String(row.label || "").toUpperCase()), row.amount)).join("");
   const tglTtd = selected && selected.tglBaPemb ? selected.tglBaPemb : k.tanggal.spk;
   const nip = (value) => value ? "NIP. " + escapeHtml(value) : "NIP.";
   return `<div class="resume-sheet">
@@ -194,7 +194,7 @@ function renderResumeKontrak(state, term) {
     ${resumeMoney("NILAI KONTRAK", tot.totalKontrak)}
     ${resumeMoney("NILAI PENCAIRAN", nilaiPencairan)}
     ${resumeMoney("SISA PENCAIRAN", sisa, true)}
-    ${resumeMoney(pajakLabel, tax.pph)}
+    ${barisPajakResume}
     ${resumeMoney("NILAI BERSIH", tax.bersih)}
     <div class="resume-gap"></div>
     ${selected ? resumeBa("B.A PEMERIKSAAN HASIL PEKERJAAN NOMOR", selected.noPpbj, selected.tglPpbj) : ""}
@@ -337,10 +337,10 @@ function renderPencairanDoc(state, id, term) {
       <table class="doc-table">
         <tr><td>Nilai kontrak</td><td>${formatRupiah(typeof hitungKontrakState === "function" ? hitungKontrakState(state).hasil.nilaiKontrakBruto : tot.totalKontrak)}</td></tr>
         <tr><td>Bruto termin ini</td><td>${formatRupiah(term.bruto)}</td></tr>
-        <tr><td>${escapeHtml(tax.pphLabel)}</td><td>${formatRupiah(tax.pph)}</td></tr>
+        ${(tax.barisTampil || []).map((row) => `<tr><td>${escapeHtml(row.label)}</td><td>${formatRupiah(row.amount)}</td></tr>`).join("")}
         <tr><td><strong>Nilai bersih</strong></td><td><strong>${formatRupiah(tax.bersih)}</strong></td></tr>
       </table>
-      <p>Catatan: PPN ditampilkan terpisah dan tidak mengurangi nilai bersih pada versi ini.</p>
+      ${tax.ppn ? `<p>Catatan: PPN ditampilkan terpisah dan tidak mengurangi nilai bersih pada versi ini.</p>` : ""}
       ${ttdTwo("Penyedia", r.nama, r.direktur, r.jabatan, "PPK", state.opd.namaOpd, p.ppk.nama, "NIP. " + p.ppk.nip)}`;
   }
 
@@ -369,13 +369,8 @@ function renderPencairanDoc(state, id, term) {
   if (id === "bpk") {
     const kontrakLabel = k.mode === "SPK" ? "Surat Perintah Kerja" : "Surat Pesanan";
     const untuk = `${escapeHtml(k.namaPaket)} ${escapeHtml(term.label)} Sesuai dengan ${kontrakLabel} Nomor : ${escapeHtml(k.nomor.spk)} Tanggal ${formatTanggalIndo(k.tanggal.spk)} dan Berita Acara Pemeriksaan Pekerjaan dengan Nomor : ${escapeHtml(term.noPpbj)} Tanggal ${formatTanggalIndo(term.tglPpbj)}`;
-    const taxLine = (amount) => amount ? formatRupiah(amount, false) : "-";
-    const pphRows = [
-      ["PPh 21", term.pphMode === "PPH21" ? tax.pph : 0],
-      ["PPh 22", term.pphMode === "PPH22" ? tax.pph : 0],
-      ["PPh 23", term.pphMode === "PPH23" ? tax.pph : 0],
-      ["PPh Final", term.pphMode === "UMKM_05" ? tax.pph : 0]
-    ];
+    const taxLine = (amount) => formatRupiah(amount, false);
+    const barisKas = tax.barisTampil || [];
     const jumlahPajak = (Number(tax.ppn) || 0) + (Number(tax.pph) || 0);
     const bulanTahun = (() => {
       const d = parseDateSafe(term.tglBpk);
@@ -414,9 +409,9 @@ function renderPencairanDoc(state, id, term) {
       <div class="bpk-pair bpk-book">
         <div>
           <div><strong>Telah dibukukan</strong></div>
-          <div class="bpk-tax"><span>PPN</span><span>Rp.</span><span>${taxLine(tax.ppn)}</span></div>
-          ${pphRows.map(([label, amount]) => `<div class="bpk-tax"><span>${label}</span><span>Rp.</span><span>${taxLine(amount)}</span></div>`).join("")}
-          <div class="bpk-tax"><span>JUMLAH</span><span>Rp.</span><span>${taxLine(jumlahPajak)}</span></div>
+          ${barisKas.length ? barisKas.map((row) => `<div class="bpk-tax"><span>${escapeHtml(row.label)}</span><span>Rp.</span><span>${taxLine(row.amount)}</span></div>`).join("") : `<div class="bpk-tax"><span>Tidak ada pungutan</span><span>Rp.</span><span>${taxLine(0)}</span></div>`}
+          ${tax.denda ? `<div class="bpk-tax"><span>Nilai bersih setelah denda</span><span>Rp.</span><span>${taxLine(tax.bersih)}</span></div>` : ""}
+          <div class="bpk-tax"><span>JUMLAH PAJAK</span><span>Rp.</span><span>${taxLine(jumlahPajak)}</span></div>
         </div>
         <div>
           <div><strong>Telah dibukukan BPK</strong></div>

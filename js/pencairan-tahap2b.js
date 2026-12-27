@@ -185,11 +185,7 @@ function renderResumeTahap2b(state, contract, disb) {
     ${resumeUang("NILAI KONTRAK", contract.nilaiKontrak)}
     ${resumeUang("NILAI PENCAIRAN (BRUTO)", disb.nilaiBruto, `data-resume-bruto="${Number(disb.nilaiBruto) || 0}"`)}
     ${resumeUang("SISA KONTRAK", sisa)}
-    ${resumeUang("PPN", pajak.ppn)}
-    ${resumeUang("PPh 21", pajak.pph21)}
-    ${resumeUang("PPh 22", pajak.pph22)}
-    ${resumeUang("PPh 23", pajak.pph23)}
-    ${resumeUang("PPh FINAL", pajak.pphFinal)}
+    ${(typeof barisPotonganDisb === "function" ? barisPotonganDisb(disb, contract, state) : []).map((row) => resumeUang(String(row.label || "").toUpperCase(), row.amount)).join("")}
     ${resumeUang("NILAI BERSIH", bersih, `data-resume-bersih="${bersih}"`)}
     ${resumeBaBaris("NOMOR PPBJ", meta.nomorPpbj, meta.tanggalPpbj)}
     ${resumeBaBaris("NOMOR BAPP", meta.nomorBapp, meta.tanggalBapp)}
@@ -296,13 +292,9 @@ function renderBaPemb(state, contract, disb) {
   const kalimat = selesai
     ? "bahwa Penyedia telah <strong>menyelesaikan seluruh pekerjaan (100%)</strong> sesuai dengan Berita Acara Pemeriksaan Pekerjaan dan BAST."
     : ("bahwa Penyedia telah melaksanakan pekerjaan sampai dengan <strong>tahap/termin ke-" + escapeHtml(String(disb.terminKe || 1)) + " (" + escapeHtml(String(persen)) + "%)</strong> sesuai dengan Berita Acara Pemeriksaan Pekerjaan.");
-  const pajakBaris = [
-    ["PPN", pajak.ppn, ""],
-    ["PPh Pasal 21", pajak.pph21, ""],
-    ["PPh Pasal 22", pajak.pph22, ""],
-    ["PPh Pasal 23 (2%)", pajak.pph23, ""],
-    ["PPh Final", pajak.pphFinal, ""]
-  ].filter((row) => Number(row[1]) > 0).map((row) => barisHitungBaPemb(row[0], row[1])).join("");
+  const pajakBaris = (typeof barisPotonganDisb === "function" ? barisPotonganDisb(disb, contract, state) : [])
+    .filter((row) => Number(row.amount) > 0 || row.jenis === "denda")
+    .map((row) => barisHitungBaPemb(row.label, row.amount)).join("");
   const akumulasi = Number(disb.terminKe) > 1 ? barisHitungBaPemb("Akumulasi Pembayaran Sebelumnya", akumulasiSebelumnya(state, contract, disb)) : "";
   return `${kopTahap2b(state)}<div class="k2-doc" id="print-area-ba_pemb" data-print-doc="ba_pemb" data-nilai-bruto="${Number(disb.nilaiBruto) || 0}" data-nilai-bersih="${bersih}">
     <h3 class="ka-title">BERITA ACARA PEMBAYARAN</h3>
@@ -488,11 +480,7 @@ function renderBuktiKasTahap2b(state, contract, disb) {
     <div class="bpk-pair bpk-book">
       <div>
         <div><strong>Telah dipungut:</strong></div>
-        ${pajakKasBaris("PPN", pajak.ppn)}
-        ${pajakKasBaris("PPh 21", pajak.pph21)}
-        ${pajakKasBaris("PPh 22", pajak.pph22)}
-        ${pajakKasBaris("PPh 23", pajak.pph23)}
-        ${pajakKasBaris("PPh Final", pajak.pphFinal)}
+        ${(typeof barisPotonganDisb === "function" ? barisPotonganDisb(disb, contract, state) : []).map((row) => pajakKasBaris(row.label, row.amount)).join("") || pajakKasBaris("Tidak ada pungutan", 0)}
         ${pajakKasBaris("JUMLAH PAJAK", jumlahPajak)}
         ${opsi.tampilkanNilaiBersihDiBuktiKas ? pajakKasBaris("Nilai Bersih Diterima", bersih) : ""}
       </div>
@@ -654,10 +642,11 @@ function renderTahap2bRincian(contract, disb) {
   return `<div class="card no-print" style="margin-top:12px">
     <h3>Verifikasi administratif dan bukti kas</h3>
     <div class="grid grid-2">
-      <div>
-        <div class="muted">Hasil verifikasi administratif</div>
-        <label class="check-line"><input type="radio" name="hasil-verifikasi-adm" data-cair-hasil-adm="LENGKAP_SESUAI" ${disb.hasilVerifikasiAdm !== "TIDAK_SESUAI" ? "checked" : ""}/> Lengkap sesuai</label>
-        <label class="check-line"><input type="radio" name="hasil-verifikasi-adm" data-cair-hasil-adm="TIDAK_SESUAI" ${disb.hasilVerifikasiAdm === "TIDAK_SESUAI" ? "checked" : ""}/> Tidak sesuai / tidak lengkap</label>
+      <div class="field"><label>Hasil verifikasi administratif</label>
+        <select data-cair-hasil-adm-pilih>
+          <option value="LENGKAP_SESUAI" ${disb.hasilVerifikasiAdm !== "TIDAK_SESUAI" ? "selected" : ""}>Lengkap sesuai</option>
+          <option value="TIDAK_SESUAI" ${disb.hasilVerifikasiAdm === "TIDAK_SESUAI" ? "selected" : ""}>Tidak sesuai / tidak lengkap</option>
+        </select>
       </div>
       <div class="field"><label>Jenis belanja</label>
         <select data-cair-jenis-belanja>
@@ -744,6 +733,10 @@ function handleTahap2bInput(e, state) {
   const t = e.target;
   const disb = disbursementById(state, state.ui.cairDetailId);
   if (!disb) return false;
+  if (t.dataset.cairHasilAdmPilih !== undefined) {
+    disb.hasilVerifikasiAdm = t.value === "TIDAK_SESUAI" ? "TIDAK_SESUAI" : "LENGKAP_SESUAI";
+    return true;
+  }
   if (t.dataset.cairHasilAdm) {
     disb.hasilVerifikasiAdm = t.dataset.cairHasilAdm === "TIDAK_SESUAI" ? "TIDAK_SESUAI" : "LENGKAP_SESUAI";
     return true;

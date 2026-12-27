@@ -32,6 +32,7 @@ function defaultTermin(n, bruto) {
     bruto: bruto,
     ppnMode: "FTZ_0",
     pphMode: "PPH23",
+    dendaMode: "NONE",
     noPpbj: `001/PPBJ/DISDIK/${roman[9]}/2026`,
     tglPpbj: "2026-09-24",
     noBapp: `001/BAPP/DISDIK/${roman[9]}/2026`,
@@ -260,7 +261,7 @@ function hurufItem(idx) {
 
 function getDefaultState() {
   return {
-    ui: { page: "dashboard", inputTab: "umum", selectedDoc1: "undangan", selectedDoc2: "resume_pencairan", selectedTerminIdx: 0, selectedPaketId: "paket-1", kontrakPicked: false, pembayaranView: "hub", pembayaranFilter: "semua", pembayaranCari: "", pembayaranKontrakPicked: false, selectedDocUmum: "rekap_pembayaran", cairTab: "riwayat", cairDetailId: "", cairDocId: "resume", cairDetailTab: "rincian", cairFilter: { cari: "", sumber: "semua", status: "semua", rekening: "", bulan: "", tanggal: "" }, koreksiMode: "ringkas", negoMode: "ringkas" },
+    ui: { page: "dashboard", inputTab: "umum", selectedDoc1: "undangan", selectedDoc2: "resume_pencairan", selectedTerminIdx: 0, selectedPaketId: "paket-1", kontrakPicked: false, pembayaranView: "hub", pembayaranFilter: "semua", pembayaranCari: "", pembayaranKontrakPicked: false, selectedDocUmum: "rekap_pembayaran", cairTab: "riwayat", cairDetailId: "", cairDocId: "resume", cairDetailTab: "rincian", cairRincianBagian: "pembayaran", cairKontrakBagian: "paket", cairDokumenPilih: "bast", cairFilter: { cari: "", sumber: "semua", status: "semua", rekening: "", bulan: "", tanggal: "" }, koreksiMode: "ringkas", negoMode: "ringkas" },
     opd: {
       pemda: "PEMERINTAH KOTA BATAM",
       namaOpd: "DINAS PENDIDIKAN",
@@ -512,6 +513,14 @@ function ensureStateShape(state) {
   if (!Array.isArray(active.pencairan)) active.pencairan = Array.isArray(state.pencairan) ? state.pencairan : defaults.pencairan;
   state.kontrak = active.kontrak;
   state.pencairan = active.pencairan;
+  if (Array.isArray(state.pencairan)) {
+    state.pencairan.forEach((tr) => {
+      if (!tr || typeof tr !== "object") return;
+      if (!tr.ppnMode) tr.ppnMode = "FTZ_0";
+      if (!tr.pphMode) tr.pphMode = "PPH23";
+      if (tr.dendaMode !== "DENDA_1_1000") tr.dendaMode = "NONE";
+    });
+  }
   if (typeof pastikanSumberKontrak === "function") {
     pastikanSumberKontrak(state.kontrak);
     state.paketList.forEach((paket) => pastikanSumberKontrak(paket.kontrak));
@@ -546,6 +555,11 @@ function ensureKoreksiShape(state) {
   if (!state.kontrak.tanggal) state.kontrak.tanggal = fresh.kontrak.tanggal;
   if (!Array.isArray(state.kontrak.items)) state.kontrak.items = fresh.kontrak.items;
   if (!Array.isArray(state.pencairan) || !state.pencairan.length) state.pencairan = fresh.pencairan;
+  state.pencairan.forEach((tr) => {
+    if (!tr.ppnMode) tr.ppnMode = "FTZ_0";
+    if (!tr.pphMode) tr.pphMode = "PPH23";
+    if (tr.dendaMode !== "DENDA_1_1000") tr.dendaMode = "NONE";
+  });
   if (!state.kontrak.objekPekerjaan) state.kontrak.objekPekerjaan = state.kontrak.namaPaket || "";
   if (typeof pastikanSumberKontrak === "function") pastikanSumberKontrak(state.kontrak);
   const cfg = defaultKoreksiConfig();
@@ -960,28 +974,9 @@ function calcTotals(state) {
 }
 
 function calcTax(termin, state) {
-  const bruto = Number(termin.bruto) || 0;
-  let ppnRate = 0;
-  let ppnLabel = "PPN 0% (FTZ Batam / tidak dipungut)";
-  if (termin.ppnMode === "PPN_11") { ppnRate = 0.11; ppnLabel = "PPN 11%"; }
-  if (termin.ppnMode === "PPN_12") { ppnRate = 0.12; ppnLabel = "PPN 12%"; }
-  const ppn = Math.round(bruto * ppnRate);
-  let pphRate = 0;
-  let pphLabel = "Tanpa potongan PPh";
-  if (termin.pphMode === "PPH21") { pphRate = 0.05; pphLabel = "PPh Pasal 21 (5%)"; }
-  if (termin.pphMode === "PPH22") { pphRate = 0.015; pphLabel = "PPh Pasal 22 (1,5%)"; }
-  if (termin.pphMode === "PPH23") {
-    const cfg = state && state.kontrakCetak;
-    if (cfg && cfg.dikenakanPph23 === false) { pphRate = 0; pphLabel = "Tanpa potongan PPh 23"; }
-    else {
-      const persen = cfg && Number.isFinite(Number(cfg.persenPph23)) ? Number(cfg.persenPph23) : 2;
-      pphRate = persen / 100;
-      pphLabel = "PPh Pasal 23 (" + String(persen).replace(".", ",") + "%)";
-    }
-  }
-  if (termin.pphMode === "UMKM_05") { pphRate = 0.005; pphLabel = "PPh Final UMKM 0,5%"; }
-  const pph = Math.round(bruto * pphRate);
-  return { ppn, ppnLabel, pph, pphLabel, bersih: bruto - pph, totalPungut: ppn + pph };
+  if (typeof hitungPajakTermin === "function") return hitungPajakTermin(termin, state);
+  const bruto = Number(termin && termin.bruto) || 0;
+  return { ppn: 0, ppnLabel: "PPN 0% (FTZ Batam / tidak dipungut)", pph: 0, pphLabel: "Tanpa potongan PPh", denda: 0, bersih: bruto, totalPungut: 0, barisTampil: [] };
 }
 
 function runGuardrails(state) {
