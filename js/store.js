@@ -53,11 +53,11 @@ function defaultTermin(n, bruto) {
 
 function defaultKoreksiItems() {
   return [
-    { id: "it-a", kode: "a", jenisBaris: "item", jenisItem: "HS", uraian: "Pengecatan & Body Repair", spek: "Perawatan body repair sesuai spesifikasi.", satuan: "Paket", volHps: 1, hargaHps: 9000000, volPen: 1, hargaPen: 8700000, jumlahPenawaranTertulis: null, volNego: 1, hargaNego: 8700000, ongkir: 0, hasil: "Baik/Cukup/Sesuai" },
-    { id: "it-b", kode: "b", jenisBaris: "item", jenisItem: "HS", uraian: "Stop Lamp", spek: "Penggantian stop lamp.", satuan: "Set", volHps: 1, hargaHps: 1900000, volPen: 1, hargaPen: 1800000, jumlahPenawaranTertulis: null, volNego: 1, hargaNego: 1800000, ongkir: 0, hasil: "Baik/Cukup/Sesuai" },
-    { id: "it-c", kode: "c", jenisBaris: "item", jenisItem: "HS", uraian: "Pergantian Inner Fender (Spatbor Dalam Kiri & Kanan)", spek: "Penggantian inner fender kiri dan kanan.", satuan: "Set", volHps: 1, hargaHps: 950000, volPen: 1, hargaPen: 950000, jumlahPenawaranTertulis: null, volNego: 1, hargaNego: 950000, ongkir: 0, hasil: "Baik/Cukup/Sesuai" },
-    { id: "it-d", kode: "d", jenisBaris: "item", jenisItem: "HS", uraian: "Pergantian Tutup Air Semprot & Nozzle Wiper (Cap & Nozzle Washer)", spek: "Penggantian cap dan nozzle washer.", satuan: "Set", volHps: 1, hargaHps: 350000, volPen: 1, hargaPen: 350000, jumlahPenawaranTertulis: null, volNego: 1, hargaNego: 350000, ongkir: 0, hasil: "Baik/Cukup/Sesuai" },
-    { id: "it-e", kode: "e", jenisBaris: "item", jenisItem: "HS", uraian: "Penambahan & Pemasangan Plat Bordes Bak", spek: "Pemasangan plat bordes bak.", satuan: "Paket", volHps: 1, hargaHps: 4700000, volPen: 1, hargaPen: 4700000, jumlahPenawaranTertulis: null, volNego: 1, hargaNego: 4700000, ongkir: 0, hasil: "Baik/Cukup/Sesuai" }
+    { id: "it-a", kode: "a", jenisBaris: "item", jenisItem: "HS", uraian: "Pengecatan & Body Repair", spek: "Perawatan body repair sesuai spesifikasi.", satuan: "Paket", volHps: 1, hargaHps: 9000000, volPen: 1, hargaPen: 8700000, jumlahPenawaranTertulis: null, volNego: 1, hargaNego: 8600000, hsNegosiasi: 8600000, ongkir: 0, hasil: "Baik/Cukup/Sesuai" },
+    { id: "it-b", kode: "b", jenisBaris: "item", jenisItem: "HS", uraian: "Stop Lamp", spek: "Penggantian stop lamp.", satuan: "Set", volHps: 1, hargaHps: 1900000, volPen: 1, hargaPen: 1800000, jumlahPenawaranTertulis: null, volNego: 1, hargaNego: 1700000, hsNegosiasi: 1700000, ongkir: 0, hasil: "Baik/Cukup/Sesuai" },
+    { id: "it-c", kode: "c", jenisBaris: "item", jenisItem: "HS", uraian: "Pergantian Inner Fender (Spatbor Dalam Kiri & Kanan)", spek: "Penggantian inner fender kiri dan kanan.", satuan: "Set", volHps: 1, hargaHps: 950000, volPen: 1, hargaPen: 950000, jumlahPenawaranTertulis: null, volNego: 1, hargaNego: 900000, hsNegosiasi: 900000, ongkir: 0, hasil: "Baik/Cukup/Sesuai" },
+    { id: "it-d", kode: "d", jenisBaris: "item", jenisItem: "HS", uraian: "Pergantian Tutup Air Semprot & Nozzle Wiper (Cap & Nozzle Washer)", spek: "Penggantian cap dan nozzle washer.", satuan: "Set", volHps: 1, hargaHps: 350000, volPen: 1, hargaPen: 350000, jumlahPenawaranTertulis: null, volNego: 1, hargaNego: 300000, hsNegosiasi: 300000, ongkir: 0, hasil: "Baik/Cukup/Sesuai" },
+    { id: "it-e", kode: "e", jenisBaris: "item", jenisItem: "HS", uraian: "Penambahan & Pemasangan Plat Bordes Bak", spek: "Pemasangan plat bordes bak.", satuan: "Paket", volHps: 1, hargaHps: 4700000, volPen: 1, hargaPen: 4700000, jumlahPenawaranTertulis: null, volNego: 1, hargaNego: 4500000, hsNegosiasi: 4500000, ongkir: 0, hasil: "Baik/Cukup/Sesuai" }
   ];
 }
 
@@ -83,6 +83,28 @@ function defaultKoreksiConfig() {
   };
 }
 
+function defaultAspekKlarifikasi() {
+  return [
+    { id: "asp-1", aspek: "Lingkup dan Spesifikasi", hasilKlarifikasi: "Lingkup dan spesifikasi pekerjaan sesuai dokumen pengadaan dan disepakati.", status: "SESUAI" },
+    { id: "asp-2", aspek: "Jangka Waktu Pelaksanaan", hasilKlarifikasi: "Jangka waktu pelaksanaan disepakati sesuai jadwal mulai dan selesai kerja.", status: "SESUAI" },
+    { id: "asp-3", aspek: "Bahan/Suku Cadang dan Standar Pengerjaan", hasilKlarifikasi: "Bahan, suku cadang, dan standar pengerjaan sesuai spesifikasi teknis.", status: "SESUAI" },
+    { id: "asp-4", aspek: "Garansi/Perbaikan Cacat Mutu", hasilKlarifikasi: "Penyedia menjamin perbaikan cacat mutu sesuai ketentuan pengadaan.", status: "SESUAI" },
+    { id: "asp-5", aspek: "Ketersediaan Tenaga Teknis dan Peralatan", hasilKlarifikasi: "Tenaga teknis dan peralatan tersedia untuk menyelesaikan pekerjaan.", status: "SESUAI" }
+  ];
+}
+
+function defaultNegosiasiConfig() {
+  return {
+    jamMulaiNegosiasi: "10.00",
+    jamSelesaiNegosiasi: "13.00",
+    masaPelaksanaanHari: 197,
+    ukuranKertas: "A4",
+    orientasi: "portrait",
+    fontCetak: "Times New Roman",
+    aspekKlarifikasiTeknis: defaultAspekKlarifikasi()
+  };
+}
+
 function defaultHariLibur(year) {
   const y = String(year || "2026");
   if (y === "2026") return [{ tanggal: "2026-05-14", nama: "Kenaikan Yesus Kristus" }];
@@ -95,7 +117,7 @@ function hurufItem(idx) {
 
 function getDefaultState() {
   return {
-    ui: { page: "dashboard", inputTab: "umum", selectedDoc1: "resume", selectedDoc2: "resume_pencairan", selectedTerminIdx: 0, selectedPaketId: "paket-1", kontrakPicked: false, koreksiMode: "ringkas" },
+    ui: { page: "dashboard", inputTab: "umum", selectedDoc1: "resume", selectedDoc2: "resume_pencairan", selectedTerminIdx: 0, selectedPaketId: "paket-1", kontrakPicked: false, koreksiMode: "ringkas", negoMode: "ringkas" },
     opd: {
       pemda: "PEMERINTAH KOTA BATAM",
       namaOpd: "DINAS PENDIDIKAN",
@@ -134,7 +156,7 @@ function getDefaultState() {
       kodeRekening: "5.1.02.03.002.00035",
       uraianBelanja: "Belanja Pemeliharaan Alat Angkutan-Alat Angkutan Darat Bermotor-Kendaraan Dinas Bermotor Perorangan",
       pagu: 225100000,
-      kodeRup: "00000000",
+      kodeRup: "52681155",
       noSk: "",
       tglSk: "2025-12-12"
     },
@@ -151,6 +173,7 @@ function getDefaultState() {
       jenisBelanja: "BARANG_JASA",
       namaPaket: "Belanja Perawatan Kendaraan Dinas Operasional Roda Empat (Body Repair)",
       objekPekerjaan: "Perawatan Body Repair Toyota Hilux Single Cabin",
+      masaPelaksanaanHari: 197,
       lokasi: "Kota Batam, Provinsi Kepulauan Riau",
       tkdnPersen: 85,
       ftzBatamNote: true,
@@ -159,7 +182,7 @@ function getDefaultState() {
         undangan: "028/UND-PP/DISDIK/V/2026",
         penawaran: "0012/PNW/SIBH/V/2026",
         koreksi: "028.1/BA-KA/PP/SEKR-DISDIK/V/2026",
-        negosiasi: "001/BA-NEGO/PP/DISDIK/V/2026",
+        negosiasi: "028.2/BA-NTH/PP/SEKR-DISDIK/V/2026",
         sppbj: "001/SPPBJ/DISDIK/V/2026",
         spk: "001/SPK/DISDIK/V/2026",
         spmk: "001/SPMK/DISDIK/V/2026",
@@ -199,8 +222,9 @@ function getDefaultState() {
       items: defaultKoreksiItems()
     },
     koreksi: defaultKoreksiConfig(),
+    negosiasi: defaultNegosiasiConfig(),
     hariLiburNasional: defaultHariLibur("2026"),
-    pencairan: [defaultTermin(1, 16500000)],
+    pencairan: [defaultTermin(1, 16000000)],
     paketList: []
   };
 }
@@ -262,7 +286,9 @@ function ensureStateShape(state) {
   if (!state.ui) state.ui = getDefaultState().ui;
   if (state.ui.kontrakPicked === undefined) state.ui.kontrakPicked = false;
   if (!state.ui.koreksiMode) state.ui.koreksiMode = "ringkas";
+  if (!state.ui.negoMode) state.ui.negoMode = "ringkas";
   ensureKoreksiShape(state);
+  ensureNegosiasiShape(state);
   if (!Array.isArray(state.paketList) || !state.paketList.length) {
     state.paketList = [{
       id: state.ui.selectedPaketId || "paket-1",
@@ -330,6 +356,55 @@ function ensureKoreksiShape(state) {
   });
 }
 
+function syncItemNegosiasi(it) {
+  if (it.hsNegosiasi === undefined || it.hsNegosiasi === null || it.hsNegosiasi === "") {
+    it.hsNegosiasi = it.hargaNego == null || it.hargaNego === "" ? 0 : Number(it.hargaNego) || 0;
+  } else {
+    it.hsNegosiasi = Number(it.hsNegosiasi) || 0;
+  }
+  it.hargaNego = it.hsNegosiasi;
+  if (it.volHps != null) it.volNego = Number(it.volHps) || 0;
+}
+
+function ensureNegosiasiShape(state) {
+  const cfg = defaultNegosiasiConfig();
+  if (!state.negosiasi || typeof state.negosiasi !== "object") state.negosiasi = defaultNegosiasiConfig();
+  ["jamMulaiNegosiasi", "jamSelesaiNegosiasi", "ukuranKertas", "orientasi", "fontCetak"].forEach((key) => {
+    if (!state.negosiasi[key]) state.negosiasi[key] = cfg[key];
+  });
+  if (!state.kontrak) return;
+  if (state.kontrak.masaPelaksanaanHari == null || state.kontrak.masaPelaksanaanHari === "") {
+    const hitung = hitungHariKalender(state.kontrak.tanggal && state.kontrak.tanggal.mulai, state.kontrak.tanggal && state.kontrak.tanggal.selesai);
+    state.kontrak.masaPelaksanaanHari = hitung || cfg.masaPelaksanaanHari;
+  } else {
+    state.kontrak.masaPelaksanaanHari = Number(state.kontrak.masaPelaksanaanHari) || 0;
+  }
+  state.negosiasi.masaPelaksanaanHari = state.kontrak.masaPelaksanaanHari;
+  if (!Array.isArray(state.negosiasi.aspekKlarifikasiTeknis) || !state.negosiasi.aspekKlarifikasiTeknis.length) {
+    state.negosiasi.aspekKlarifikasiTeknis = defaultAspekKlarifikasi();
+  }
+  state.negosiasi.aspekKlarifikasiTeknis.forEach((row, idx) => {
+    if (!row.id) row.id = "asp-" + (idx + 1);
+    if (!row.status) row.status = "CATATAN";
+    row.aspek = row.aspek || "";
+    row.hasilKlarifikasi = row.hasilKlarifikasi || "";
+  });
+  (state.kontrak.items || []).forEach(syncItemNegosiasi);
+  (state.paketList || []).forEach((paket) => {
+    if (paket.kontrak && Array.isArray(paket.kontrak.items)) paket.kontrak.items.forEach(syncItemNegosiasi);
+  });
+}
+
+function salinHargaKoreksiKeNegosiasi(state) {
+  (state.kontrak.items || []).forEach((it) => {
+    if (it.jenisBaris === "header") return;
+    const hs = it.hargaPen == null || it.hargaPen === "" ? 0 : Number(it.hargaPen) || 0;
+    it.hsNegosiasi = hs;
+    it.hargaNego = hs;
+    it.volNego = Number(it.volHps) || 0;
+  });
+}
+
 function hasDpaFile(state) {
   return Boolean(state && state.dpa && state.dpa.fileName);
 }
@@ -393,7 +468,9 @@ function calcTotals(state) {
   items.forEach((it) => {
     hps += (Number(it.volHps) || 0) * (Number(it.hargaHps) || 0);
     penawaran += (Number(it.volPen) || 0) * (Number(it.hargaPen) || 0);
-    nego += (Number(it.volNego) || 0) * (Number(it.hargaNego) || 0);
+    const hsNego = it.hsNegosiasi == null || it.hsNegosiasi === "" ? (Number(it.hargaNego) || 0) : (Number(it.hsNegosiasi) || 0);
+    const volNego = state.kontrak.mode === "SPK" ? (Number(it.volHps) || 0) : (Number(it.volNego) || 0);
+    nego += volNego * hsNego;
     ongkir += Number(it.ongkir) || 0;
   });
   const totalKontrak = nego + ongkir;
@@ -435,7 +512,10 @@ function runGuardrails(state) {
   const t = k.tanggal;
   const totalSemua = (state.paketList || []).reduce((acc, paket) => {
     const items = (paket.kontrak && paket.kontrak.items) || [];
-    return acc + items.reduce((sum, it) => sum + lineTotal(it, "volNego", "hargaNego"), 0);
+    return acc + items.reduce((sum, it) => {
+      const hsNego = it.hsNegosiasi == null || it.hsNegosiasi === "" ? (Number(it.hargaNego) || 0) : (Number(it.hsNegosiasi) || 0);
+      return sum + (Number(it.volHps) || 0) * hsNego + (Number(it.ongkir) || 0);
+    }, 0);
   }, 0) || tot.totalKontrak;
   if (totalSemua > state.anggaran.pagu) {
     issues.push({ level: "error", title: "Nilai kontrak melebihi pagu DPA", detail: `${formatRupiah(totalSemua)} > ${formatRupiah(state.anggaran.pagu)}` });
@@ -503,6 +583,11 @@ function runGuardrails(state) {
   if (state.kontrak && state.kontrak.mode === "SPK" && typeof guardKoreksiAritmatik === "function") {
     const data = buildKoreksiData(state);
     guardKoreksiAritmatik(data, hitungKoreksiAritmatik(data)).forEach((issue) => issues.push(issue));
+  }
+  if (state.kontrak && state.kontrak.mode === "SPK" && typeof guardNegosiasi === "function") {
+    const dataNego = buildNegosiasiData(state);
+    const koreksi = hitungKoreksiAritmatik(buildKoreksiData(state));
+    guardNegosiasi(dataNego, hitungNegosiasi(dataNego, koreksi)).forEach((issue) => issues.push(issue));
   }
   return issues;
 }

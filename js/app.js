@@ -278,7 +278,7 @@ function renderInput() {
       + `<div class="grid grid-2">${field("kontrak.tanggal.mulai", "Mulai pelaksanaan", k.tanggal.mulai, "date")}${field("kontrak.tanggal.selesai", "Selesai pelaksanaan", k.tanggal.selesai, "date")}</div>`;
   }
   if (tab === "items") {
-    body = `<div class="row-actions" style="margin-bottom:10px"><button class="btn btn-primary" id="add-item">Tambah item</button></div>` +
+    body = `<div class="row-actions" style="margin-bottom:10px"><button class="btn btn-primary" id="add-item">Tambah item</button><button type="button" class="btn" id="btn-salin-koreksi">Salin dari Harga Koreksi</button></div>` +
       k.items.map((it, idx) => `<div class="item-card">
         <div class="row-actions" style="justify-content:space-between"><strong>Item ${idx + 1}</strong><button class="btn btn-small" data-del-item="${idx}">Hapus</button></div>
         <div class="grid grid-4">
@@ -293,7 +293,7 @@ function renderInput() {
           <div class="field"><label>Vol HPS</label><input type="number" data-item="${idx}" data-field="volHps" value="${it.volHps}" /></div>
           <div class="field"><label>Harga HPS</label><input type="number" data-item="${idx}" data-field="hargaHps" value="${it.hargaHps}" /></div>
           <div class="field"><label>Vol nego</label><input type="number" data-item="${idx}" data-field="volNego" value="${it.volNego}" /></div>
-          <div class="field"><label>Harga nego</label><input type="number" data-item="${idx}" data-field="hargaNego" value="${it.hargaNego}" /></div>
+          <div class="field"><label>Harga negosiasi</label><input type="number" data-item="${idx}" data-field="hsNegosiasi" value="${it.hsNegosiasi == null ? it.hargaNego : it.hsNegosiasi}" /></div>
           <div class="field"><label>Vol penawaran</label><input type="number" data-item="${idx}" data-field="volPen" value="${it.volPen}" /></div>
           <div class="field"><label>Harga penawaran</label><input type="number" data-item="${idx}" data-field="hargaPen" value="${it.hargaPen == null ? "" : it.hargaPen}" /></div>
           <div class="field"><label>Jumlah tertulis penyedia</label><input type="number" data-item="${idx}" data-field="jumlahPenawaranTertulis" value="${it.jumlahPenawaranTertulis == null ? "" : it.jumlahPenawaranTertulis}" /></div>
@@ -357,8 +357,10 @@ function renderKontrakPage() {
   if (!docs.find((d) => d.id === state.ui.selectedDoc1)) state.ui.selectedDoc1 = docs[0].id;
   const active = docs.find((d) => d.id === state.ui.selectedDoc1);
   const koreksiOpen = active.id === "koreksi";
-  const paperClass = koreksiOpen ? koreksiPaperClass(state) : "";
+  const negoOpen = active.id === "negosiasi";
+  const paperClass = koreksiOpen ? koreksiPaperClass(state) : negoOpen ? negoPaperClass(state) : "";
   if (koreksiOpen) applyKoreksiPrintPage(state);
+  if (negoOpen) applyNegosiasiPrintPage(state);
   return `<div class="toolbar no-print" style="margin-bottom:12px">
       <div><strong>${escapeHtml(state.kontrak.nomor.spk || "Nomor kontrak")}</strong><div class="muted">${escapeHtml(state.kontrak.namaPaket)}</div></div>
       <div class="row-actions">
@@ -371,6 +373,7 @@ function renderKontrakPage() {
     <div>
       <div class="toolbar no-print"><strong>${escapeHtml(active.title)}</strong><button class="btn btn-primary" onclick="window.print()">Cetak dokumen ini</button></div>
       ${koreksiOpen ? renderKoreksiToolbar(state) + renderKoreksiGuardPanel(state) : ""}
+      ${negoOpen ? renderNegosiasiToolbar(state) + renderNegosiasiGuardPanel(state) : ""}
       <div class="paper-wrap"><div class="paper ${paperClass}">${renderKontrakDoc(state, active.id)}</div></div>
     </div>
   </div>`;
@@ -543,7 +546,7 @@ document.addEventListener("click", (e) => {
   if (e.target.dataset.doc2) { state.ui.selectedDoc2 = e.target.dataset.doc2; navigate("pencairan"); }
   if (e.target.dataset.termin) { state.ui.selectedTerminIdx = Number(e.target.dataset.termin); navigate("pencairan"); }
   if (e.target.id === "add-item") {
-    state.kontrak.items.push({ id: "it-" + Date.now(), kode: hurufItem(state.kontrak.items.length), jenisBaris: "item", jenisItem: "HS", uraian: "Item baru", spek: "", satuan: "Unit", volHps: 1, hargaHps: 0, volPen: 1, hargaPen: 0, jumlahPenawaranTertulis: null, volNego: 1, hargaNego: 0, ongkir: 0, hasil: "Baik/Cukup/Sesuai" });
+    state.kontrak.items.push({ id: "it-" + Date.now(), kode: hurufItem(state.kontrak.items.length), jenisBaris: "item", jenisItem: "HS", uraian: "Item baru", spek: "", satuan: "Unit", volHps: 1, hargaHps: 0, volPen: 1, hargaPen: 0, jumlahPenawaranTertulis: null, volNego: 1, hargaNego: 0, hsNegosiasi: 0, ongkir: 0, hasil: "Baik/Cukup/Sesuai" });
     navigate("input");
   }
   if (e.target.dataset.delItem) {
@@ -611,6 +614,12 @@ document.addEventListener("click", (e) => {
   if (e.target.id === "confirm-cancel") { document.getElementById("confirm").hidden = true; confirmCb = null; }
   if (e.target.id === "confirm-ok") { document.getElementById("confirm").hidden = true; if (confirmCb) confirmCb(); confirmCb = null; }
   if (e.target.id === "btn-dpa-open" && dpaUrl) window.open(dpaUrl, "_blank", "noopener");
+  if (e.target.id === "btn-salin-koreksi") {
+    salinHargaKoreksiKeNegosiasi(state);
+    persist();
+    navigate(state.ui.page);
+    toast("Harga negosiasi disalin dari harga koreksi.");
+  }
   if (e.target.id === "btn-logo-remove") {
     state.opd.logoDataUrl = "";
     persist();
@@ -662,6 +671,20 @@ document.addEventListener("change", (e) => {
     reader.readAsDataURL(file);
     return;
   }
+  if (t.dataset.ui === "negoMode") {
+    state.ui.negoMode = t.value === "lengkap" ? "lengkap" : "ringkas";
+    if (state.ui.negoMode === "lengkap") state.negosiasi.orientasi = "landscape";
+    if (state.ui.negoMode === "ringkas") state.negosiasi.orientasi = "portrait";
+    persist();
+    navigate("kontrak");
+    return;
+  }
+  if (t.dataset.aspek !== undefined) {
+    state.negosiasi.aspekKlarifikasiTeknis[Number(t.dataset.aspek)][t.dataset.field] = t.value;
+    persist();
+    setTimeout(() => navigate(state.ui.page), 0);
+    return;
+  }
   if (t.dataset.ui === "koreksiMode") {
     state.ui.koreksiMode = t.value === "lengkap" ? "lengkap" : "ringkas";
     if (state.ui.koreksiMode === "lengkap") state.koreksi.orientasi = "landscape";
@@ -710,11 +733,15 @@ document.addEventListener("change", (e) => {
     const item = state.kontrak.items[Number(t.dataset.item)];
     if (t.dataset.field === "hargaPen" || t.dataset.field === "jumlahPenawaranTertulis") {
       item[t.dataset.field] = t.value === "" ? null : Number(t.value);
+    } else if (t.dataset.field === "hsNegosiasi" || t.dataset.field === "hargaNego") {
+      item.hsNegosiasi = t.value === "" ? 0 : Number(t.value) || 0;
+      item.hargaNego = item.hsNegosiasi;
     } else {
       item[t.dataset.field] = t.type === "number" ? Number(t.value) : t.value;
     }
+    if (t.dataset.field === "volHps") item.volNego = Number(item.volHps) || 0;
     persist();
-    setTimeout(() => navigate("input"), 0);
+    setTimeout(() => navigate(state.ui.page), 0);
   }
   if (t.dataset.jadwal) {
     state.kontrak.jadwal[Number(t.dataset.jadwal)][t.dataset.field] = t.value;

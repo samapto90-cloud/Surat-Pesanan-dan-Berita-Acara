@@ -39,7 +39,7 @@ function kontrakDocs(state) {
     { id: "hps", title: "HPS" },
     { id: "penawaran", title: "RAB / Penawaran Penyedia" },
     { id: "koreksi", title: "BA Koreksi Aritmatik" },
-    { id: "negosiasi", title: "BA Negosiasi Harga" },
+    { id: "negosiasi", title: "BA Klarifikasi dan Negosiasi" },
     { id: "eva", title: "BA Evaluasi" },
     { id: "sppbj", title: "SPPBJ" },
     { id: "sp", title: "SPK" },
@@ -182,21 +182,7 @@ function renderKontrakDoc(state, id) {
   }
 
   if (id === "negosiasi") {
-    const nego = true;
-    return `${kopSurat(state)}
-      <h3 style="text-align:center;text-decoration:underline">${nego ? "BERITA ACARA NEGOSIASI HARGA" : "BERITA ACARA KOREKSI ARITMATIK"}</h3>
-      <p>Nomor: ${escapeHtml(nego ? k.nomor.negosiasi : k.nomor.koreksi)}</p>
-      <p>${kalimatTanggalLengkap(nego ? k.tanggal.negosiasi : k.tanggal.koreksi)}, untuk paket <strong>${escapeHtml(k.namaPaket)}</strong> dengan penyedia <strong>${escapeHtml(r.nama)}</strong>.</p>
-      <table class="doc-table">
-        <thead><tr><th>No</th><th>Uraian</th><th>HPS</th><th>Penawaran</th><th>${nego ? "Negosiasi" : "Koreksi"}</th></tr></thead>
-        <tbody>${k.items.map((it, i) => `<tr>
-          <td>${i + 1}</td><td>${escapeHtml(it.uraian)}</td>
-          <td>${formatRupiah(it.volHps * it.hargaHps)}</td>
-          <td>${formatRupiah(it.volPen * it.hargaPen)}</td>
-          <td>${formatRupiah(nego ? it.volNego * it.hargaNego : it.volPen * it.hargaPen)}</td>
-        </tr>`).join("")}</tbody>
-      </table>
-      ${ttdTwo("Penyedia", r.nama, r.direktur, r.jabatan, "Pejabat Pengadaan", state.opd.namaOpd, p.pp.nama, "NIP. " + p.pp.nip)}`;
+    return renderNegosiasi(state);
   }
 
   if (id === "eva") {

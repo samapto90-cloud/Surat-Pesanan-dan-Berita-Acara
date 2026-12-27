@@ -243,6 +243,9 @@ table.data th { color: var(--muted); font-weight: 600; }
 .ka-ttd-col { width: 72mm; text-align: center; }
 .ka-ttd-space { min-height: 2.3cm; }
 .ka-ttd-nama { font-weight: 700; text-decoration: underline; }
+.ka-ttd-nego { break-inside: avoid; page-break-inside: avoid; }
+.ka-sign-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12mm; margin-top: 12px; text-align: center; }
+.ka-sign-grid > div { text-align: center; }
 
 .toast {
   position: fixed; right: 16px; bottom: 16px; background: var(--navy); color: #fff;
