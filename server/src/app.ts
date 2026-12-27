@@ -18,7 +18,7 @@ import { allowedOrigins, type Env } from "./env.js";
 import { decryptField, digitsOnly, encryptField, hmacHex, maskLast4, randomToken, sha256Hex } from "./security/crypto.js";
 import { hashPassword, verifyPassword } from "./security/password.js";
 import { assertSafeUpload } from "./security/upload.js";
-import { sanitizeFileName, sanitizeFormula } from "./security/sanitize.js";
+import { sanitizeFilename, sanitizeFolderSegment, sanitizeSpreadsheetCell } from "./security/sanitize.js";
 import { writeAuditLog, verifyAuditChain } from "./services/audit.js";
 import { blockersOf, evaluateGuards, validateNipGender } from "./services/smartAudit.js";
 import { readUpload, storeUpload } from "./services/drive.js";
@@ -574,12 +574,16 @@ export async function buildApp(env: Env) {
     const entityId = String(fields.entityId?.value || "");
     const kategori = z.enum(["SCAN_SPK_TTD", "SCAN_BA_TTD", "SCAN_BUKTI_KAS_TTD", "FOTO_DOKUMENTASI", "BUKTI_INAPROC", "BUKTI_SIPD_RI", "BUKTI_TRANSFER_SP2D", "SK_PEJABAT"]).parse(fields.kategoriBukti?.value);
     const detected = assertSafeUpload(file.filename, buf, env.MAX_UPLOAD_BYTES);
-    const folder = `TA_${fields.tahun?.value || "2026"}/${fields.kodeRekening?.value || "umum"}/${fields.noSPK?.value || "tanpa-spk"}`;
+    const folder = [
+      `TA_${sanitizeFolderSegment(fields.tahun?.value || "2026")}`,
+      sanitizeFolderSegment(fields.kodeRekening?.value || "umum"),
+      sanitizeFolderSegment(fields.noSPK?.value || "tanpa-spk")
+    ].join("/");
     const stored = await storeUpload(drive, folder, buf, detected.ext);
     const row = await prisma.attachment.create({
       data: {
         entityType, entityId, kategoriBukti: kategori, driveFileId: stored,
-        originalNameSanitized: sanitizeFileName(file.filename),
+        originalNameSanitized: sanitizeFilename(file.filename),
         mimeDetected: detected.mime, sizeBytes: buf.length, sha256Checksum: sha256Hex(buf), uploadedById: auth.user.id
       }
     });
@@ -787,11 +791,11 @@ export async function buildApp(env: Env) {
     const logs = await prisma.auditLog.findMany({ orderBy: { createdAt: "asc" } });
     const pejabat = await prisma.masterPejabat.findMany();
     const wb = await buildWorkbook([
-      { name: "Kontrak", rows: [["id", "nomor", "nilai"], ...contracts.map((c) => [c.id, sanitizeFormula(c.nomorKontrak), String(c.nilaiKontrak)])] },
+      { name: "Kontrak", rows: [["id", "nomor", "nilai"], ...contracts.map((c) => [c.id, sanitizeSpreadsheetCell(c.nomorKontrak), String(c.nilaiKontrak)])] },
       { name: "Pencairan", rows: [["id", "status", "bruto"], ...disbursements.map((d) => [d.id, d.status, String(d.nilaiBruto)])] },
-      { name: "Pejabat", rows: [["nama", "jabatan", "nip"], ...pejabat.map((p) => [sanitizeFormula(p.nama), p.jabatan, p.nip])] },
+      { name: "Pejabat", rows: [["nama", "jabatan", "nip"], ...pejabat.map((p) => [sanitizeSpreadsheetCell(p.nama), p.jabatan, p.nip])] },
       { name: "AuditLog", rows: [["waktu", "aksi", "hash"], ...logs.map((l) => [l.createdAt.toISOString(), l.action, l.currentHash])] },
-      { name: "Lampiran", rows: [["nama", "kategori", "sha256"], ...attachments.map((a) => [a.originalNameSanitized, a.kategoriBukti, a.sha256Checksum])] }
+      { name: "Lampiran", rows: [["nama", "kategori", "sha256"], ...attachments.map((a) => [sanitizeSpreadsheetCell(a.originalNameSanitized), a.kategoriBukti, a.sha256Checksum])] }
     ]);
     const zip = await zipBuffers([
       { name: "audit-pack.xlsx", data: wb },

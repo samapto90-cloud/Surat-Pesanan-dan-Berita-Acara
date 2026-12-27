@@ -1,19 +1,40 @@
-const FORMULA = /^[=+\-@\t\r]/;
+import path from "node:path";
 
-export function sanitizeFormula(value: unknown): string {
-  const text = String(value ?? "");
-  return FORMULA.test(text) ? `'${text}` : text;
+/**
+ * Cegah Excel/LibreOffice formula injection, termasuk bypass lewat spasi awal.
+ */
+export function sanitizeSpreadsheetCell(value: string | number | null | undefined): string | number {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "number") return Number.isFinite(value) ? value : 0;
+
+  const str = String(value);
+  const trimmedStart = str.replace(/^[\u0000-\u0020]+/, "");
+  if (/^[=+\-@\t\r]/.test(str) || /^[=+\-@]/.test(trimmedStart)) {
+    return `'${str}`;
+  }
+  return str;
 }
 
-export function sanitizeFileName(name: string): string {
-  return String(name || "berkas")
-    .replace(/[/\\?%*:|"<>]/g, "_")
+export function sanitizeFilename(rawName: string): string {
+  const base = path.basename(rawName).normalize("NFKC");
+  const cleaned = base
+    .replace(/[\u0000-\u001f\u007f<>:"/\\|?*]+/g, "_")
     .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 180) || "berkas";
+    .trim();
+  const capped = cleaned.slice(0, 120);
+  return capped || "lampiran";
 }
 
-export function csvEscape(value: unknown): string {
-  const safe = sanitizeFormula(value).replace(/"/g, '""');
-  return `"${safe}"`;
+export function sanitizeFolderSegment(raw: string): string {
+  const clean = raw
+    .normalize("NFKC")
+    .replace(/[^A-Za-z0-9._-]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 80);
+  if (!clean || clean === "." || clean === "..") return "umum";
+  return clean;
+}
+
+export function escapeDriveQueryValue(value: string): string {
+  return value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 }

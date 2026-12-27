@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { Readable } from "node:stream";
 import { google } from "googleapis";
 import type { DriveEnv } from "../env.js";
+import { escapeDriveQueryValue, sanitizeFolderSegment } from "../security/sanitize.js";
 
 export type DriveConfig = DriveEnv;
 
@@ -22,7 +23,7 @@ function driveError(message: string): Error {
 
 async function ensureFolder(cfg: Extract<DriveConfig, { mode: "drive" }>, parentId: string, name: string): Promise<string> {
   const drive = driveClient(cfg);
-  const q = `name='${name.replace(/'/g, "\\'")}' and '${parentId}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`;
+  const q = `name='${escapeDriveQueryValue(name)}' and '${escapeDriveQueryValue(parentId)}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`;
   try {
     const found = await drive.files.list({
       q,
@@ -48,7 +49,7 @@ async function ensureFolder(cfg: Extract<DriveConfig, { mode: "drive" }>, parent
 async function ensurePath(cfg: Extract<DriveConfig, { mode: "drive" }>, rootFolderId: string, folder: string): Promise<string> {
   let parent = rootFolderId;
   for (const part of folder.split("/").map((s) => s.trim()).filter(Boolean)) {
-    parent = await ensureFolder(cfg, parent, part);
+    parent = await ensureFolder(cfg, parent, sanitizeFolderSegment(part));
   }
   return parent;
 }
@@ -56,7 +57,7 @@ async function ensurePath(cfg: Extract<DriveConfig, { mode: "drive" }>, rootFold
 export async function storeUpload(cfg: DriveConfig, folder: string, buf: Buffer, ext: string): Promise<string> {
   const id = randomUUID();
   if (cfg.mode === "local") {
-    const dir = path.join(cfg.root, folder);
+    const dir = path.join(cfg.root, ...folder.split("/").map((s) => s.trim()).filter(Boolean).map(sanitizeFolderSegment));
     await mkdir(dir, { recursive: true });
     const file = path.join(dir, `${id}.${ext}`);
     await writeFile(file, buf);
