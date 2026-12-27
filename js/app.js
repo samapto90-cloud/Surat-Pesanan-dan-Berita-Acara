@@ -93,7 +93,7 @@ function navigate(page) {
       else if (typeof applyKlaster2PrintPage === "function") applyKlaster2PrintPage(state);
     }
     document.getElementById("page-sub").textContent = state.ui.cairDetailId
-      ? "Detail pencairan dan 17 dokumen cetak"
+      ? "Detail pencairan dan dokumen cetak"
       : "Riwayat pembayaran, kontrak siap cair, dan kartu kendali pagu";
   }
   if (page === "jejak") view.innerHTML = renderActivityPage();
@@ -992,12 +992,16 @@ document.addEventListener("input", (e) => {
       persist();
       if (handled === "quiet") return;
       const caret = t.selectionStart;
-      const key = t.dataset.cairFilter || t.dataset.cairContract || t.dataset.cairDisb || t.id;
+      const selector = t.dataset.cairFilter ? `[data-cair-filter="${t.dataset.cairFilter}"]`
+        : t.dataset.cairMeta ? `[data-cair-meta="${t.dataset.cairMeta}"]`
+        : t.dataset.cairKontrak ? `[data-cair-kontrak="${t.dataset.cairKontrak}"]`
+        : t.dataset.cairItem !== undefined ? `[data-cair-item="${t.dataset.cairItem}"][data-cair-item-field="${t.dataset.cairItemField}"]`
+        : t.dataset.cairNilai ? `[data-cair-nilai="${t.dataset.cairNilai}"]`
+        : t.dataset.cairPajakEdit ? `[data-cair-pajak-edit="${t.dataset.cairPajakEdit}"]`
+        : "";
       navigate("pencairan");
-      const again = t.dataset.cairFilter
-        ? document.querySelector(`[data-cair-filter="${t.dataset.cairFilter}"]`)
-        : null;
-      if (again && caret != null) {
+      const again = selector ? document.querySelector(selector) : null;
+      if (again && caret != null && again.setSelectionRange) {
         again.focus();
         again.setSelectionRange(caret, caret);
       }
@@ -1023,6 +1027,7 @@ document.addEventListener("change", (e) => {
     const handled = handlePencairanInput(e, state);
     if (handled) {
       persist();
+      if (handled === "quiet") return;
       navigate("pencairan");
       return;
     }
