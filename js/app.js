@@ -841,7 +841,7 @@ document.addEventListener("click", (e) => {
     state.ui.kontrakPicked = false;
     noteActivity("Tambah kontrak", paketLabel(paket));
     navigate("input");
-    toast("Nomor kontrak baru dibuat. Isi datanya di Input Paket.");
+    toast("Paket baru dibuat. Pilih pagu DPA di Identitas paket.");
   }
   if (e.target.id === "btn-del-paket") {
     const admin = akunAdmin(session);
@@ -1396,23 +1396,35 @@ document.addEventListener("change", (e) => {
   }
   if (t.dataset.dpaPilih) {
     if (session && !canEditPage(auth, session, "input")) return;
-    const pilih = {};
-    if (t.dataset.dpaPilih === "kegiatan") pilih.kegiatan = t.value;
-    if (t.dataset.dpaPilih === "subKegiatan") pilih.dpaId = t.value;
-    if (t.dataset.dpaPilih === "kodeRekening") pilih.kodeRekening = t.value;
-    if (t.dataset.dpaPilih === "pekerjaan") pilih.pekerjaan = t.value;
+    const pilih = { bertahap: true };
     if (t.dataset.dpaPilih === "kegiatan") {
-      const sub = daftarSubKegiatanDpa(state, t.value)[0];
-      if (sub) pilih.dpaId = sub.id;
+      pilih.kegiatan = t.value;
+      pilih.dpaId = "";
       pilih.kodeRekening = "";
       pilih.pekerjaan = "";
     }
     if (t.dataset.dpaPilih === "subKegiatan") {
+      pilih.dpaId = t.value;
       pilih.kodeRekening = "";
       pilih.pekerjaan = "";
     }
-    if (t.dataset.dpaPilih === "kodeRekening") pilih.pekerjaan = "";
+    if (t.dataset.dpaPilih === "kodeRekening") {
+      pilih.kodeRekening = t.value;
+      pilih.pekerjaan = "";
+    }
+    if (t.dataset.dpaPilih === "pekerjaan") pilih.pekerjaan = t.value;
     terapkanPilihanAnggaranDpa(state, pilih);
+    const rek = typeof rekeningDpaUntukAnggaran === "function" ? rekeningDpaUntukAnggaran(state) : null;
+    const isiDariRekening = t.dataset.dpaPilih === "kodeRekening" && rek && !(rek.pekerjaan && rek.pekerjaan.length);
+    if ((t.dataset.dpaPilih === "pekerjaan" || isiDariRekening) && typeof isiIdentitasDariPekerjaan === "function") {
+      isiIdentitasDariPekerjaan(state);
+    }
+    persist();
+    navigate("input");
+    return;
+  }
+  if (t.dataset.ui === "saringSisaPagu") {
+    state.ui.saringSisaPagu = t.checked;
     persist();
     navigate("input");
     return;
