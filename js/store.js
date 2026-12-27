@@ -1223,6 +1223,16 @@ function syncItemNegosiasi(it) {
   if (it.volHps != null) it.volNego = Number(it.volHps) || 0;
 }
 
+function sinkronMasaPelaksanaan(state) {
+  if (!state || !state.kontrak) return 0;
+  const mulai = state.kontrak.tanggal && state.kontrak.tanggal.mulai;
+  const selesai = state.kontrak.tanggal && state.kontrak.tanggal.selesai;
+  const hitung = typeof hitungHariKalender === "function" ? hitungHariKalender(mulai, selesai) : 0;
+  state.kontrak.masaPelaksanaanHari = hitung || 0;
+  if (state.negosiasi) state.negosiasi.masaPelaksanaanHari = state.kontrak.masaPelaksanaanHari;
+  return state.kontrak.masaPelaksanaanHari;
+}
+
 function ensureNegosiasiShape(state) {
   const cfg = defaultNegosiasiConfig();
   if (!state.negosiasi || typeof state.negosiasi !== "object") state.negosiasi = defaultNegosiasiConfig();
@@ -1230,13 +1240,7 @@ function ensureNegosiasiShape(state) {
     if (!state.negosiasi[key]) state.negosiasi[key] = cfg[key];
   });
   if (!state.kontrak) return;
-  if (state.kontrak.masaPelaksanaanHari == null || state.kontrak.masaPelaksanaanHari === "") {
-    const hitung = hitungHariKalender(state.kontrak.tanggal && state.kontrak.tanggal.mulai, state.kontrak.tanggal && state.kontrak.tanggal.selesai);
-    state.kontrak.masaPelaksanaanHari = hitung || cfg.masaPelaksanaanHari;
-  } else {
-    state.kontrak.masaPelaksanaanHari = Number(state.kontrak.masaPelaksanaanHari) || 0;
-  }
-  state.negosiasi.masaPelaksanaanHari = state.kontrak.masaPelaksanaanHari;
+  sinkronMasaPelaksanaan(state);
   if (!Array.isArray(state.negosiasi.aspekKlarifikasiTeknis) || !state.negosiasi.aspekKlarifikasiTeknis.length) {
     state.negosiasi.aspekKlarifikasiTeknis = defaultAspekKlarifikasi();
   }

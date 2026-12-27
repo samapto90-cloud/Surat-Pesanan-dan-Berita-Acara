@@ -1534,6 +1534,7 @@ document.addEventListener("change", (e) => {
     if (t.dataset.path === "evaluasiBa.satuanMasaBerlakuPenawaran") state.penawaran.satuanMasaBerlakuPenawaran = val === "HK_KERJA" ? "HARI_KERJA" : "HARI_KALENDER";
     if (String(t.dataset.path || "").indexOf("penawaran.") === 0 || t.dataset.path === "kontrak.nomor.penawaran" || t.dataset.path === "kontrak.tanggal.penawaran") sinkronPenawaranKeModulLain(state);
     if (t.dataset.path === "kontrak.nomor.undangan") state.kontrak.nomor.undangan = rapikanNomorUndangan(state.kontrak.nomor.undangan);
+    if ((t.dataset.path === "kontrak.tanggal.mulai" || t.dataset.path === "kontrak.tanggal.selesai") && typeof sinkronMasaPelaksanaan === "function") sinkronMasaPelaksanaan(state);
     if (String(t.dataset.path || "").indexOf("undangan.jadwalPengadaan.") === 0) salinJadwalKeKontrak(state);
     if (t.dataset.path === "kontrak.jenisPengadaan" && typeof pastikanSumberKontrak === "function") {
       pastikanSumberKontrak(state.kontrak);
