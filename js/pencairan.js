@@ -139,6 +139,8 @@ function kontrakDariPaket(state, paket) {
     pejabat: pejabatDariMaster(state),
     skPptk: defaultSkPptk(),
     skPaAtauKpa: defaultSkPaAtauKpa(),
+    lokasi: k.lokasi || "",
+    lokasiSerahTerimaList: Array.isArray(k.lokasiSerahTerimaList) ? k.lokasiSerahTerimaList.map((row) => ({ ...row })) : [],
     tampilkanPpkTerpisahBaPeny: false,
     items: (k.items || []).filter((it) => it.jenisBaris !== "header").map((it, idx) => ({
       id: it.id || ("it-" + idx),
@@ -193,6 +195,7 @@ function dokumenMetaDariTanggal(prefix, tanggalKontrak, tanggalSelesai) {
     tanggalResume: selesai,
     dokumentasiLengkap: true,
     lokasiPemeriksaan: "Kota Batam",
+    lokasiSerahTerimaList: [],
     jumlahRangkap: 3,
     persentaseSelesai: 100
   };
@@ -232,6 +235,7 @@ function dokumenMetaKosong(prefix) {
     tanggalResume: "2026-10-12",
     dokumentasiLengkap: true,
     lokasiPemeriksaan: "Kota Batam",
+    lokasiSerahTerimaList: [],
     jumlahRangkap: 3,
     persentaseSelesai: 100
   };
@@ -270,6 +274,8 @@ function seedPencairanContoh() {
   const kontrakA = {
     id: "uc-seed-internal-hilux",
     sourceType: "INTERNAL",
+    lokasi: "Kota Batam, Provinsi Kepulauan Riau",
+    lokasiSerahTerimaList: [{ id: "lok-1", nama: "Kantor Dinas Pendidikan Kota Batam", alamat: "Jl. Pramuka, Kelurahan Sungai Harapan, Kecamatan Sekupang, Kota Batam" }],
     internalContractId: "paket-1",
     platformLabel: "Aplikasi SP dan BA",
     idPaketSistem: "paket-1",
@@ -330,6 +336,8 @@ function seedPencairanContoh() {
     skPptk: defaultSkPptk(),
     skPaAtauKpa: defaultSkPaAtauKpa(),
     tampilkanPpkTerpisahBaPeny: false,
+    lokasi: "Kota Batam",
+    lokasiSerahTerimaList: [{ id: "lok-inaproc-1", nama: "Kantor Dinas Pendidikan Kota Batam", alamat: "Jl. Pramuka, Kelurahan Sungai Harapan, Kecamatan Sekupang, Kota Batam" }],
     items: [
       { id: "atk-1", uraian: "Kertas HVS A4 80 gram", spesifikasiTeknis: "Kertas HVS A4 80 gram sesuai katalog elektronik.", vol: 50, satuan: "Rim", hargaSatuan: 70000, ongkosKirim: 0, hasilPemeriksaan: "BAIK_SESUAI", catatanPemeriksaan: "" },
       { id: "atk-2", uraian: "Tinta printer", spesifikasiTeknis: "Tinta printer sesuai katalog elektronik.", vol: 20, satuan: "Botol", hargaSatuan: 250000, ongkosKirim: 0, hasilPemeriksaan: "BAIK_SESUAI", catatanPemeriksaan: "" }
@@ -477,13 +485,18 @@ function ensurePencairanShape(state) {
         nomorBaPemAdm: row.dokumenMeta.nomorBaPemAdm,
         nomorBaPemb: row.dokumenMeta.nomorBaPemb
       };
+      const lokasiLama = row.dokumenMeta.lokasiSerahTerimaList;
+      const periksaLama = row.dokumenMeta.lokasiPemeriksaan;
       row.dokumenMeta = dokumenMetaDariTanggal("001", kontrakMeta.tanggalKontrak, kontrakMeta.tanggalSelesai || kontrakMeta.tanggalKontrak);
       Object.keys(nomorLama).forEach((key) => {
         if (nomorLama[key] && !/^001\//.test(nomorLama[key])) row.dokumenMeta[key] = nomorLama[key];
       });
+      if (Array.isArray(lokasiLama) && lokasiLama.length) row.dokumenMeta.lokasiSerahTerimaList = lokasiLama;
+      if (periksaLama) row.dokumenMeta.lokasiPemeriksaan = periksaLama;
     }
     if (!row.dokumenMeta.tanggalLampBaPeny) row.dokumenMeta.tanggalLampBaPeny = row.dokumenMeta.tanggalBaPeny || "";
     if (!row.dokumenMeta.lokasiPemeriksaan) row.dokumenMeta.lokasiPemeriksaan = "Kota Batam";
+    if (typeof salinLokasiKePencairan === "function") salinLokasiKePencairan(state, kontrakMeta, row);
     if (!row.dokumenMeta.jumlahRangkap) row.dokumenMeta.jumlahRangkap = 3;
     if (row.dokumenMeta.persentaseSelesai == null || row.dokumenMeta.persentaseSelesai === "") row.dokumenMeta.persentaseSelesai = 100;
     row.dokumenMeta.jumlahRangkap = Number(row.dokumenMeta.jumlahRangkap) || 3;
@@ -1266,7 +1279,7 @@ function renderDetailPencairan(state) {
         <div class="field"><label>Nomor BA administratif</label><input data-cair-meta="nomorBaPemAdm" value="${escapeHtml(disb.dokumenMeta.nomorBaPemAdm || "")}" /></div>
         <div class="field"><label>Nomor BA pembayaran</label><input data-cair-meta="nomorBaPemb" value="${escapeHtml(disb.dokumenMeta.nomorBaPemb || "")}" /></div>
         <div class="field"><label>Tanggal lampiran BA penyerahan</label><input data-cair-meta="tanggalLampBaPeny" type="date" value="${escapeHtml(disb.dokumenMeta.tanggalLampBaPeny || "")}" /></div>
-        <div class="field"><label>Lokasi pemeriksaan</label><input data-cair-meta="lokasiPemeriksaan" value="${escapeHtml(disb.dokumenMeta.lokasiPemeriksaan || "Kota Batam")}" /></div>
+        <div class="field"><label>Lokasi pemeriksaan</label><input data-cair-meta="lokasiPemeriksaan" value="${escapeHtml(disb.dokumenMeta.lokasiPemeriksaan || "Kota Batam")}" />${typeof tautanGoogleMaps === "function" ? tautanGoogleMaps(disb.dokumenMeta.lokasiPemeriksaan || "Kota Batam") : ""}</div>
         <div class="field"><label>Jumlah rangkap</label><input data-cair-meta="jumlahRangkap" type="number" value="${escapeHtml(disb.dokumenMeta.jumlahRangkap || 3)}" /></div>
         <div class="field"><label>Persentase selesai</label><input data-cair-meta="persentaseSelesai" type="number" value="${escapeHtml(disb.dokumenMeta.persentaseSelesai == null ? 100 : disb.dokumenMeta.persentaseSelesai)}" /></div>
       </div>
@@ -1276,6 +1289,7 @@ function renderDetailPencairan(state) {
         <div class="field"><label>NIP PPK penyerah</label><input data-cair-ppk-menyerahkan="ppkMenyerahkanNip" value="${escapeHtml(contract.pejabat.ppkMenyerahkanNip || "")}" /></div>
       </div>` : ""}
     </div>
+    ${typeof renderEditorLokasiPencairan === "function" ? renderEditorLokasiPencairan(state, contract, disb) : ""}
     ${renderKelengkapanPencairan(contract, disb)}
     ${typeof renderTahap2bRincian === "function" ? renderTahap2bRincian(contract, disb) : ""}` : `<div class="doc-layout">
       <div class="card doc-list no-print">
@@ -1374,6 +1388,7 @@ function simpanDraftPencairan(state) {
 }
 
 function handlePencairanClick(e, state) {
+  if (typeof handleLokasiPencairanClick === "function" && handleLokasiPencairanClick(e, state)) return true;
   if (typeof handleTahap2bClick === "function") {
     const tahap = handleTahap2bClick(e, state);
     if (tahap === "print-bundle") return "print-bundle";
@@ -1487,6 +1502,7 @@ function handlePencairanInput(e, state) {
       disb.dokumenMeta[t.dataset.cairMeta] = t.type === "number" ? Number(t.value) || 0 : t.value;
       return cairPerluGambarUlang(e, t) ? true : "quiet";
     }
+    if (typeof handleLokasiPencairanInput === "function" && handleLokasiPencairanInput(t, state)) return "quiet";
     const contractEdit = disb ? kontrakById(state, disb.contractId) : null;
     if (contractEdit && t.dataset.cairKontrak) {
       contractEdit[t.dataset.cairKontrak] = t.type === "number" ? Number(t.value) || 0 : t.value;
@@ -1496,6 +1512,8 @@ function handlePencairanInput(e, state) {
         ["nomorSppbj", "nomorPpbj", "nomorBapp", "nomorBast", "nomorBaPeny", "nomorBaPemAdm", "nomorBaPemb", "nomorBuktiKas"].forEach((key) => {
           if (nomorLama[key] && !/^001\//.test(nomorLama[key]) && !/^BPK\//.test(nomorLama[key])) disb.dokumenMeta[key] = nomorLama[key];
         });
+        if (Array.isArray(nomorLama.lokasiSerahTerimaList) && nomorLama.lokasiSerahTerimaList.length) disb.dokumenMeta.lokasiSerahTerimaList = nomorLama.lokasiSerahTerimaList;
+        if (nomorLama.lokasiPemeriksaan) disb.dokumenMeta.lokasiPemeriksaan = nomorLama.lokasiPemeriksaan;
       }
       return cairPerluGambarUlang(e, t) ? true : "quiet";
     }

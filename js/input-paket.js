@@ -194,6 +194,7 @@ function renderInputPaket(state) {
         ${field("kontrak.namaPaket", "Nama paket", k.namaPaket)}
         ${field("kontrak.objekPekerjaan", "Objek pekerjaan", k.objekPekerjaan || k.namaPaket)}
         ${field("kontrak.lokasi", "Lokasi pekerjaan", k.lokasi)}
+        <div class="field"><label>Peta lokasi pekerjaan</label>${typeof tautanGoogleMaps === "function" ? tautanGoogleMaps(k.lokasi, "Buka lokasi pekerjaan di Google Maps") : ""}</div>
         ${field("kontrak.masaPelaksanaanHari", "Masa pelaksanaan (hari)", k.masaPelaksanaanHari, "number")}
         ${field("kontrak.tkdnPersen", "TKDN (%)", k.tkdnPersen, "number")}
         ${field("anggaran.kodeRup", "Kode RUP", state.anggaran.kodeRup)}
@@ -201,6 +202,7 @@ function renderInputPaket(state) {
       ${sumber === "EPURCHASING_INAPROC" ? `<div class="field"><label>Syarat khusus Surat Pesanan</label><textarea data-path="kontrak.syaratKhususSp">${escapeHtml(k.syaratKhususSp || "")}</textarea></div>` : ""}
       <label class="check-line"><input type="checkbox" data-path="kontrak.ftzBatamNote" ${k.ftzBatamNote ? "checked" : ""}/> Sertakan klausul FTZ Batam</label>
     </div>
+    ${typeof renderEditorLokasiKontrak === "function" ? renderEditorLokasiKontrak(state) : ""}
     <div class="card">
       <h3>${sumber === "EPURCHASING_INAPROC" ? "Identitas INAPROC" : sumber === "SPSE" ? "Identitas paket SPSE" : "Identitas pencatatan non-tender"}</h3>
       <div class="grid grid-2">
@@ -213,7 +215,6 @@ function renderInputPaket(state) {
           </div>
           ${field("kontrak.kodePaketSistem", "ID paket INAPROC", k.kodePaketSistem || meta.idPaketSistem || "")}
           ${field("kontrak.nomorPesananSistem", "Nomor pesanan sistem", k.nomorPesananSistem || meta.nomorPesananSistem || "")}
-          ${field("kontrakCetak.epurchasingMeta.lokasiSerahTerima", "Lokasi serah terima", meta.lokasiSerahTerima || "")}
         ` : ""}
         ${sumber === "PENCATATAN_NON_TENDER" ? `
           ${field("kontrak.nomorPencatatan", "Nomor pencatatan non-tender", k.nomorPencatatan || "")}
@@ -326,6 +327,7 @@ function renderInputPaket(state) {
         ${field("koreksi.jamMulai", "Jam mulai", cfg.jamMulai)}
         ${field("koreksi.jamSelesai", "Jam selesai", cfg.jamSelesai)}
         ${field("koreksi.tempatPelaksanaan", "Tempat pelaksanaan", cfg.tempatPelaksanaan)}
+        <div class="field"><label>Peta tempat pelaksanaan</label>${typeof tautanGoogleMaps === "function" ? tautanGoogleMaps(cfg.tempatPelaksanaan, "Buka tempat pelaksanaan di Google Maps") : ""}</div>
         ${field("koreksi.metodePengadaan", "Metode pengadaan", cfg.metodePengadaan)}
         ${field("koreksi.totalPenawaranTertulis", "Total penawaran tertulis", cfg.totalPenawaranTertulis == null ? "" : cfg.totalPenawaranTertulis, "number")}
         ${field("koreksi.tarifPpnPersen", "Tarif PPN (%)", cfg.tarifPpnPersen, "number")}

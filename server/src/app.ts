@@ -82,7 +82,8 @@ export async function buildApp(env: Env) {
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'"],
-        imgSrc: ["'self'", "data:"],
+        imgSrc: ["'self'", "data:", "https://maps.gstatic.com", "https://maps.google.com", "https://www.google.com"],
+        frameSrc: ["'self'", "https://www.google.com", "https://maps.google.com"],
         frameAncestors: ["'none'"],
         upgradeInsecureRequests: env.COOKIE_SECURE ? [] : null
       }

@@ -197,6 +197,8 @@ function renderPpbj(state, contract, disb) {
       <tr><td>Nama Perusahaan</td><td>:</td><td>${escapeHtml(s.nama || "-")}</td></tr>
       <tr><td>Alamat</td><td>:</td><td>${escapeHtml(s.alamat || "-")}</td></tr>
       <tr><td>Dasar ${escapeHtml(labelKontrak(contract))}</td><td>:</td><td>Nomor ${escapeHtml(contract.nomorKontrak || "-")} tanggal ${escapeHtml(formatTanggalIndo(contract.tanggalKontrak))}</td></tr>
+      <tr><td>Lokasi pemeriksaan</td><td>:</td><td>${escapeHtml(meta.lokasiPemeriksaan || "Kota Batam")}</td></tr>
+      <tr><td>Lokasi serah terima</td><td>:</td><td>${typeof htmlLokasiSerahTerimaCetak === "function" ? htmlLokasiSerahTerimaCetak(typeof daftarLokasiPencairan === "function" ? daftarLokasiPencairan(state, contract, disb) : meta.lokasiSerahTerimaList) : escapeHtml(meta.lokasiPemeriksaan || "Kota Batam")}</td></tr>
       <tr><td>Keterangan</td><td>:</td><td>dengan hasil pemeriksaan terlampir</td></tr>
     </table>
     <p class="ka-p">Demikian Berita Acara Pemeriksaan Pekerjaan ini dibuat dengan sebenarnya untuk dipergunakan sebagaimana mestinya.</p>
@@ -222,7 +224,8 @@ function renderLampPpbj(state, contract, disb) {
     ${barisMetaK2("Sub Kegiatan", escapeHtml(contract.subKegiatan || "-"))}
     ${barisMetaK2("Pekerjaan", escapeHtml(contract.namaPaket || "-"))}
     ${barisMetaK2("Tahun Anggaran / Sumber Dana", escapeHtml(String(contract.tahunAnggaran || "")) + " / " + escapeHtml(contract.sumberDana || "-"))}
-    ${barisMetaK2("Lokasi", escapeHtml(meta.lokasiPemeriksaan || "Kota Batam"))}
+    ${barisMetaK2("Lokasi pemeriksaan", escapeHtml(meta.lokasiPemeriksaan || "Kota Batam"))}
+    ${barisMetaK2("Lokasi serah terima", typeof htmlLokasiSerahTerimaCetak === "function" ? htmlLokasiSerahTerimaCetak(typeof daftarLokasiPencairan === "function" ? daftarLokasiPencairan(state, contract, disb) : meta.lokasiSerahTerimaList) : escapeHtml(meta.lokasiPemeriksaan || "Kota Batam"))}
     ${bannerItemKosong(contract)}
     <table class="ka-table">
       <thead><tr><th>No</th><th>Uraian Pekerjaan</th><th>Jumlah</th><th>Satuan</th><th>Hasil</th></tr></thead>
@@ -300,9 +303,10 @@ function renderBast(state, contract, disb) {
     ${barisMetaK2("Kegiatan", escapeHtml(contract.kegiatan || "-"))}
     ${barisMetaK2("Sub Kegiatan", escapeHtml(contract.subKegiatan || "-"))}
     ${barisMetaK2("Pekerjaan", escapeHtml(contract.namaPaket || "-"))}
+    ${barisMetaK2("Lokasi serah terima", typeof htmlLokasiSerahTerimaCetak === "function" ? htmlLokasiSerahTerimaCetak(typeof daftarLokasiPencairan === "function" ? daftarLokasiPencairan(state, contract, disb) : meta.lokasiSerahTerimaList) : escapeHtml(meta.lokasiPemeriksaan || "Kota Batam"))}
     <p class="k2-pasal"><strong>Pasal I</strong></p>
     <ol class="ka-ol">
-      <li>Pihak Kedua menyerahkan hasil pekerjaan ${escapeHtml(contract.namaPaket || "")} sesuai ${escapeHtml(labelKontrak(contract))} Nomor ${escapeHtml(contract.nomorKontrak || "-")} tanggal ${escapeHtml(formatTanggalIndo(contract.tanggalKontrak))} kepada Pihak Pertama.</li>
+      <li>Pihak Kedua menyerahkan hasil pekerjaan ${escapeHtml(contract.namaPaket || "")} sesuai ${escapeHtml(labelKontrak(contract))} Nomor ${escapeHtml(contract.nomorKontrak || "-")} tanggal ${escapeHtml(formatTanggalIndo(contract.tanggalKontrak))} kepada Pihak Pertama pada lokasi ${escapeHtml(typeof kalimatLokasiSerahTerima === "function" ? kalimatLokasiSerahTerima(typeof daftarLokasiPencairan === "function" ? daftarLokasiPencairan(state, contract, disb) : meta.lokasiSerahTerimaList) : (meta.lokasiPemeriksaan || "Kota Batam"))}.</li>
       <li>Pihak Pertama menerima hasil pekerjaan tersebut yang dibiayai dari ${escapeHtml(contract.sumberDana || "-")} dan dilaksanakan oleh ${escapeHtml(s.nama || "-")}.</li>
     </ol>
     <p class="ka-p">Berita Acara Serah Terima Pekerjaan ini dibuat dalam ${rangkap} (${escapeHtml(terbilangCore(rangkap).toLowerCase())}) rangkap asli untuk dipergunakan sebagaimana mestinya.</p>

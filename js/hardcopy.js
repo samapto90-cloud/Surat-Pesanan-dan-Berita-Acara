@@ -11,6 +11,7 @@ function hardcopyStatus(disb) {
   const raw = disb && disb.status;
   if (HARDCOPY_STEPS.some((s) => s[0] === raw)) return raw;
   if (raw === "SUDAH_DIBAYAR") return "SUDAH_DIBAYAR";
+  if (raw === "SERAH_TERIMA" || raw === "VERIFIKASI_ADM" || raw === "PROSES_CAIR") return "MENUNGGU_TTD_HARDCOPY";
   return "DRAFT";
 }
 
@@ -45,6 +46,9 @@ function renderHardcopyPanel(state, contract, disb) {
 }
 
 async function ensureServerRecords(state, contract, disb) {
+  if (typeof apiAvailable === "function" && !(await apiAvailable())) {
+    return { contractId: contract.id, disbursementId: disb.id, local: true };
+  }
   if (disb.serverId && contract.serverId) return { contractId: contract.serverId, disbursementId: disb.serverId };
   const created = await api("/api/contracts", {
     method: "POST",
@@ -88,6 +92,15 @@ async function advanceHardcopy(state) {
     payload.sp2dRef = disb.nomorSp2dAtauRefCms || prompt("Nomor SP2D") || "";
     payload.tanggalBayar = disb.tanggalBayar || prompt("Tanggal bayar (YYYY-MM-DD)") || "";
   }
+  if (ids.local) {
+    disb.status = next;
+    if (payload.sp2dRef) disb.nomorSp2dAtauRefCms = payload.sp2dRef;
+    if (payload.tanggalBayar) disb.tanggalBayar = payload.tanggalBayar;
+    persist();
+    navigate("pencairan");
+    toast("Status menjadi " + (STATUS_LABEL[disb.status] || disb.status));
+    return;
+  }
   const result = await api("/api/disbursements/" + ids.disbursementId + "/transition", { method: "POST", body: JSON.stringify(payload) });
   disb.status = result.disbursement.status;
   disb.docCode = result.verification && result.verification.docCode;
@@ -102,6 +115,17 @@ async function uploadHardcopy(state) {
   const disb = disbursementById(state, state.ui.cairDetailId);
   const contract = kontrakById(state, disb.contractId);
   const ids = await ensureServerRecords(state, contract, disb);
+  if (ids.local) {
+    disb.hardcopyScans = Array.isArray(disb.hardcopyScans) ? disb.hardcopyScans : [];
+    disb.hardcopyScans.push({
+      name: file.name,
+      kategori: document.getElementById("hardcopy-kategori").value,
+      uploadedAt: new Date().toISOString()
+    });
+    persist();
+    toast("Scan dicatat di peramban ini.");
+    return;
+  }
   const fd = new FormData();
   fd.append("entityType", "Disbursement");
   fd.append("entityId", ids.disbursementId);
@@ -121,6 +145,9 @@ function applyPrintMode(mode) {
 }
 
 async function renderAdminPage() {
+  if (typeof apiAvailable === "function" && !(await apiAvailable())) {
+    return `<div class="card"><h3>Admin & Keamanan</h3><p>Panel akun, sesi, dan audit server aktif setelah API produksi berjalan. Di hosting statis, masuk memakai akun lokal dan data paket tersimpan di peramban.</p></div>`;
+  }
   const [users, sessions, pejabat, pagu, logs, unlocks, integrity] = await Promise.all([
     api("/api/admin/users"),
     api("/api/admin/sessions"),
