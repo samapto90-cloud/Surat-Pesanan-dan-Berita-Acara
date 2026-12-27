@@ -35,6 +35,13 @@ function noteActivity(action, detail) {
   auth = loadAuth();
 }
 
+function koreksiPaperClass(state) {
+  const cfg = state.koreksi || {};
+  const f4 = cfg.ukuranKertas === "F4" ? " paper-f4" : " paper-a4-doc";
+  const land = cfg.orientasi === "landscape" ? " landscape" : "";
+  return ("paper-ka" + f4 + land).trim();
+}
+
 function field(path, label, value, type = "text") {
   return `<div class="field"><label>${label}</label><input data-path="${path}" type="${type}" value="${escapeHtml(value)}" /></div>`;
 }
@@ -181,6 +188,7 @@ function renderMaster() {
     ${field("pejabat." + key + ".jabatan", "Jabatan", p.jabatan)}
     ${field("pejabat." + key + ".nama", "Nama", p.nama)}
     ${field("pejabat." + key + ".nip", "NIP", p.nip)}
+    ${key === "pp" ? field("pejabat.pp.skNomor", "Nomor SK", p.skNomor || "") : ""}
   </div>`).join("");
   return `<div class="grid">
     <div class="card"><h3>Identitas OPD</h3><div class="grid grid-3">
@@ -190,9 +198,14 @@ function renderMaster() {
       ${field("opd.alamat", "Alamat", state.opd.alamat)}
       ${field("opd.kodePos", "Kode pos", state.opd.kodePos)}
       ${field("opd.telepon", "Telepon", state.opd.telepon)}
+      ${field("opd.faksimile", "Faksimile", state.opd.faksimile)}
       ${field("opd.website", "Website", state.opd.website)}
+      ${field("opd.laman", "Laman", state.opd.laman || state.opd.website)}
       ${field("opd.email", "Email", state.opd.email)}
-    </div></div>
+    </div>
+    <div class="field"><label>Logo Pemkot (opsional)</label><input id="logo-file" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" /></div>
+    ${state.opd.logoDataUrl ? `<div class="row-actions"><img src="${state.opd.logoDataUrl}" alt="Logo terunggah" style="height:56px" /><button type="button" class="btn btn-small" id="btn-logo-remove">Hapus logo</button></div>` : `<p class="muted">Jika logo belum diunggah, kop memakai lambang dari kop dinas.</p>`}
+    </div>
     <div class="grid grid-2">${pejabat}</div>
     <div class="grid grid-2">
       <div class="card"><h3>Penyedia</h3>
@@ -201,6 +214,7 @@ function renderMaster() {
         ${field("rekanan.jabatan", "Jabatan", state.rekanan.jabatan)}
         ${field("rekanan.alamat", "Alamat", state.rekanan.alamat)}
         ${field("rekanan.npwp", "NPWP", state.rekanan.npwp)}
+        <div class="field"><label>Status PKP</label><select data-path="rekanan.statusPkp"><option value="" ${!state.rekanan.statusPkp ? "selected" : ""}>Belum dipilih</option><option value="NON_PKP" ${state.rekanan.statusPkp === "NON_PKP" ? "selected" : ""}>Non-PKP</option><option value="PKP" ${state.rekanan.statusPkp === "PKP" ? "selected" : ""}>PKP</option></select></div>
         ${field("rekanan.bank", "Bank", state.rekanan.bank)}
         ${field("rekanan.noRek", "Nomor rekening", state.rekanan.noRek)}
       </div>
@@ -229,7 +243,7 @@ function renderInput() {
     ["nomor", "Nomor & tanggal"],
     ["items", "Item pekerjaan"]
   ];
-  if (k.mode === "SPK") tabs.push(["jadwal", "Jadwal & evaluasi"]);
+  if (k.mode === "SPK") tabs.push(["koreksi", "Koreksi aritmatik"], ["jadwal", "Jadwal & evaluasi"]);
   let body = "";
   if (tab === "umum") {
     body = `<div class="grid grid-2">
@@ -249,6 +263,7 @@ function renderInput() {
         </select>
       </div>
       ${field("kontrak.namaPaket", "Nama paket", k.namaPaket)}
+      ${field("kontrak.objekPekerjaan", "Objek pekerjaan", k.objekPekerjaan || k.namaPaket)}
       ${field("kontrak.lokasi", "Lokasi", k.lokasi)}
       ${field("kontrak.tkdnPersen", "TKDN (%)", k.tkdnPersen, "number")}
       ${field("kontrak.syaratKhususSp", "Syarat khusus SP", k.syaratKhususSp)}
@@ -266,10 +281,13 @@ function renderInput() {
     body = `<div class="row-actions" style="margin-bottom:10px"><button class="btn btn-primary" id="add-item">Tambah item</button></div>` +
       k.items.map((it, idx) => `<div class="item-card">
         <div class="row-actions" style="justify-content:space-between"><strong>Item ${idx + 1}</strong><button class="btn btn-small" data-del-item="${idx}">Hapus</button></div>
-        <div class="grid grid-2">
-          <div class="field"><label>Uraian</label><input data-item="${idx}" data-field="uraian" value="${escapeHtml(it.uraian)}" /></div>
+        <div class="grid grid-4">
+          <div class="field"><label>Kode</label><input data-item="${idx}" data-field="kode" value="${escapeHtml(it.kode || "")}" /></div>
+          <div class="field"><label>Jenis baris</label><select data-item="${idx}" data-field="jenisBaris"><option value="item" ${it.jenisBaris !== "header" ? "selected" : ""}>Item</option><option value="header" ${it.jenisBaris === "header" ? "selected" : ""}>Judul kelompok</option></select></div>
+          <div class="field"><label>Jenis item</label><select data-item="${idx}" data-field="jenisItem"><option value="HS" ${it.jenisItem !== "LS" ? "selected" : ""}>HS</option><option value="LS" ${it.jenisItem === "LS" ? "selected" : ""}>LS</option></select></div>
           <div class="field"><label>Satuan</label><input data-item="${idx}" data-field="satuan" value="${escapeHtml(it.satuan)}" /></div>
         </div>
+        <div class="field"><label>Uraian</label><input data-item="${idx}" data-field="uraian" value="${escapeHtml(it.uraian)}" /></div>
         <div class="field"><label>Spesifikasi</label><textarea data-item="${idx}" data-field="spek">${escapeHtml(it.spek)}</textarea></div>
         <div class="grid grid-4">
           <div class="field"><label>Vol HPS</label><input type="number" data-item="${idx}" data-field="volHps" value="${it.volHps}" /></div>
@@ -277,7 +295,8 @@ function renderInput() {
           <div class="field"><label>Vol nego</label><input type="number" data-item="${idx}" data-field="volNego" value="${it.volNego}" /></div>
           <div class="field"><label>Harga nego</label><input type="number" data-item="${idx}" data-field="hargaNego" value="${it.hargaNego}" /></div>
           <div class="field"><label>Vol penawaran</label><input type="number" data-item="${idx}" data-field="volPen" value="${it.volPen}" /></div>
-          <div class="field"><label>Harga penawaran</label><input type="number" data-item="${idx}" data-field="hargaPen" value="${it.hargaPen}" /></div>
+          <div class="field"><label>Harga penawaran</label><input type="number" data-item="${idx}" data-field="hargaPen" value="${it.hargaPen == null ? "" : it.hargaPen}" /></div>
+          <div class="field"><label>Jumlah tertulis penyedia</label><input type="number" data-item="${idx}" data-field="jumlahPenawaranTertulis" value="${it.jumlahPenawaranTertulis == null ? "" : it.jumlahPenawaranTertulis}" /></div>
           <div class="field"><label>Ongkir</label><input type="number" data-item="${idx}" data-field="ongkir" value="${it.ongkir}" /></div>
           <div class="field"><label>Hasil pemeriksaan</label>
             <select data-item="${idx}" data-field="hasil">
@@ -286,6 +305,19 @@ function renderInput() {
           </div>
         </div>
       </div>`).join("");
+  }
+  if (tab === "koreksi") {
+    const cfg = state.koreksi;
+    body = `<div class="grid grid-2">
+      ${field("koreksi.jamMulai", "Jam mulai", cfg.jamMulai)}
+      ${field("koreksi.jamSelesai", "Jam selesai", cfg.jamSelesai)}
+      ${field("koreksi.tempatPelaksanaan", "Tempat pelaksanaan", cfg.tempatPelaksanaan)}
+      ${field("koreksi.metodePengadaan", "Metode pengadaan", cfg.metodePengadaan)}
+      ${field("koreksi.totalPenawaranTertulis", "Total penawaran tertulis", cfg.totalPenawaranTertulis == null ? "" : cfg.totalPenawaranTertulis, "number")}
+      ${field("koreksi.tarifPpnPersen", "Tarif PPN (%)", cfg.tarifPpnPersen, "number")}
+    </div>
+    <div class="field"><label>Dasar hukum (satu baris satu peraturan)</label><textarea data-koreksi-dasar rows="4">${escapeHtml((cfg.dasarHukum || []).join("\n"))}</textarea></div>
+    <div class="field"><label>Hari libur nasional (tanggal|nama, satu baris satu hari)</label><textarea data-koreksi-libur rows="3">${escapeHtml((state.hariLiburNasional || []).map((row) => row.tanggal + "|" + (row.nama || "")).join("\n"))}</textarea></div>`;
   }
   if (tab === "jadwal") {
     body = k.jadwal.map((j, idx) => `<div class="grid grid-4 item-card">
@@ -324,6 +356,9 @@ function renderKontrakPage() {
   const docs = kontrakDocs(state);
   if (!docs.find((d) => d.id === state.ui.selectedDoc1)) state.ui.selectedDoc1 = docs[0].id;
   const active = docs.find((d) => d.id === state.ui.selectedDoc1);
+  const koreksiOpen = active.id === "koreksi";
+  const paperClass = koreksiOpen ? koreksiPaperClass(state) : "";
+  if (koreksiOpen) applyKoreksiPrintPage(state);
   return `<div class="toolbar no-print" style="margin-bottom:12px">
       <div><strong>${escapeHtml(state.kontrak.nomor.spk || "Nomor kontrak")}</strong><div class="muted">${escapeHtml(state.kontrak.namaPaket)}</div></div>
       <div class="row-actions">
@@ -335,7 +370,8 @@ function renderKontrakPage() {
     <div class="card doc-list no-print">${docs.map((d) => `<button class="${d.id === active.id ? "active" : ""}" data-doc1="${d.id}">${escapeHtml(d.title)}</button>`).join("")}</div>
     <div>
       <div class="toolbar no-print"><strong>${escapeHtml(active.title)}</strong><button class="btn btn-primary" onclick="window.print()">Cetak dokumen ini</button></div>
-      <div class="paper-wrap"><div class="paper">${renderKontrakDoc(state, active.id)}</div></div>
+      ${koreksiOpen ? renderKoreksiToolbar(state) + renderKoreksiGuardPanel(state) : ""}
+      <div class="paper-wrap"><div class="paper ${paperClass}">${renderKontrakDoc(state, active.id)}</div></div>
     </div>
   </div>`;
 }
@@ -507,7 +543,7 @@ document.addEventListener("click", (e) => {
   if (e.target.dataset.doc2) { state.ui.selectedDoc2 = e.target.dataset.doc2; navigate("pencairan"); }
   if (e.target.dataset.termin) { state.ui.selectedTerminIdx = Number(e.target.dataset.termin); navigate("pencairan"); }
   if (e.target.id === "add-item") {
-    state.kontrak.items.push({ id: "it-" + Date.now(), uraian: "Item baru", spek: "", satuan: "Unit", volHps: 1, hargaHps: 0, volPen: 1, hargaPen: 0, volNego: 1, hargaNego: 0, ongkir: 0, hasil: "Baik/Cukup/Sesuai" });
+    state.kontrak.items.push({ id: "it-" + Date.now(), kode: hurufItem(state.kontrak.items.length), jenisBaris: "item", jenisItem: "HS", uraian: "Item baru", spek: "", satuan: "Unit", volHps: 1, hargaHps: 0, volPen: 1, hargaPen: 0, jumlahPenawaranTertulis: null, volNego: 1, hargaNego: 0, ongkir: 0, hasil: "Baik/Cukup/Sesuai" });
     navigate("input");
   }
   if (e.target.dataset.delItem) {
@@ -575,6 +611,11 @@ document.addEventListener("click", (e) => {
   if (e.target.id === "confirm-cancel") { document.getElementById("confirm").hidden = true; confirmCb = null; }
   if (e.target.id === "confirm-ok") { document.getElementById("confirm").hidden = true; if (confirmCb) confirmCb(); confirmCb = null; }
   if (e.target.id === "btn-dpa-open" && dpaUrl) window.open(dpaUrl, "_blank", "noopener");
+  if (e.target.id === "btn-logo-remove") {
+    state.opd.logoDataUrl = "";
+    persist();
+    navigate("master");
+  }
   if (e.target.id === "btn-dpa-remove") {
     document.getElementById("confirm").hidden = false;
     document.getElementById("confirm-title").textContent = "Hapus rujukan DPA?";
@@ -606,6 +647,42 @@ document.addEventListener("drop", (e) => {
 
 document.addEventListener("change", (e) => {
   const t = e.target;
+  if (t.id === "logo-file") {
+    const file = t.files && t.files[0];
+    t.value = "";
+    if (!file || !canEditPage(auth, session, "master")) return;
+    if (file.size > 1500000) return toast("Logo maksimal 1,5 MB.");
+    const reader = new FileReader();
+    reader.onload = () => {
+      state.opd.logoDataUrl = String(reader.result || "");
+      persist();
+      navigate("master");
+      toast("Logo kop disimpan.");
+    };
+    reader.readAsDataURL(file);
+    return;
+  }
+  if (t.dataset.ui === "koreksiMode") {
+    state.ui.koreksiMode = t.value === "lengkap" ? "lengkap" : "ringkas";
+    if (state.ui.koreksiMode === "lengkap") state.koreksi.orientasi = "landscape";
+    if (state.ui.koreksiMode === "ringkas") state.koreksi.orientasi = "portrait";
+    persist();
+    navigate("kontrak");
+    return;
+  }
+  if (t.dataset.koreksiDasar !== undefined) {
+    state.koreksi.dasarHukum = t.value.split("\n").map((line) => line.trim()).filter(Boolean);
+    persist();
+    return;
+  }
+  if (t.dataset.koreksiLibur !== undefined) {
+    state.hariLiburNasional = t.value.split("\n").map((line) => line.trim()).filter(Boolean).map((line) => {
+      const parts = line.split("|");
+      return { tanggal: (parts[0] || "").trim(), nama: (parts[1] || "Libur nasional").trim() };
+    });
+    persist();
+    return;
+  }
   if (t.id === "dpa-file") {
     const file = t.files && t.files[0];
     t.value = "";
@@ -624,14 +701,18 @@ document.addEventListener("change", (e) => {
   if (session && !canEditPage(auth, session, state.ui.page) && t.id !== "year-switch") return;
   if (t.dataset.path) {
     let val = t.type === "checkbox" ? t.checked : t.value;
-    if (t.type === "number") val = Number(t.value);
+    if (t.type === "number") val = t.value === "" ? null : Number(t.value);
     setByPath(state, t.dataset.path, val);
     persist();
     setTimeout(() => navigate(state.ui.page), 0);
   }
   if (t.dataset.item) {
     const item = state.kontrak.items[Number(t.dataset.item)];
-    item[t.dataset.field] = t.type === "number" ? Number(t.value) : t.value;
+    if (t.dataset.field === "hargaPen" || t.dataset.field === "jumlahPenawaranTertulis") {
+      item[t.dataset.field] = t.value === "" ? null : Number(t.value);
+    } else {
+      item[t.dataset.field] = t.type === "number" ? Number(t.value) : t.value;
+    }
     persist();
     setTimeout(() => navigate("input"), 0);
   }

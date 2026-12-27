@@ -177,8 +177,12 @@ function renderKontrakDoc(state, id) {
       ${ttdTwo("", "", "", "", "Pejabat Pengadaan", state.opd.namaOpd, p.pp.nama, "NIP. " + p.pp.nip)}`;
   }
 
-  if (id === "koreksi" || id === "negosiasi") {
-    const nego = id === "negosiasi";
+  if (id === "koreksi") {
+    return renderKoreksiAritmatik(state);
+  }
+
+  if (id === "negosiasi") {
+    const nego = true;
     return `${kopSurat(state)}
       <h3 style="text-align:center;text-decoration:underline">${nego ? "BERITA ACARA NEGOSIASI HARGA" : "BERITA ACARA KOREKSI ARITMATIK"}</h3>
       <p>Nomor: ${escapeHtml(nego ? k.nomor.negosiasi : k.nomor.koreksi)}</p>

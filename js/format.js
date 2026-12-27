@@ -62,6 +62,39 @@ function kalimatTanggalLengkap(dateStr) {
   return `Pada hari ${HARI[d.getDay()]} tanggal ${terbilangCore(d.getDate())} bulan ${BULAN[d.getMonth()]} tahun ${terbilangCore(d.getFullYear())}`;
 }
 
+function formatTanggalDdMmYyyy(dateStr) {
+  const d = parseDateSafe(dateStr);
+  if (!d || isNaN(d.getTime())) return "-";
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  return `${dd}-${mm}-${d.getFullYear()}`;
+}
+
+function kalimatKomparisiTanggal(dateStr) {
+  const d = parseDateSafe(dateStr);
+  if (!d || isNaN(d.getTime())) return "-";
+  return `${HARI[d.getDay()]}, tanggal ${terbilangCore(d.getDate())}, bulan ${BULAN[d.getMonth()]}, tahun ${terbilangCore(d.getFullYear())} (${formatTanggalDdMmYyyy(dateStr)})`;
+}
+
+function formatAngkaId(angka, sen) {
+  const n = Number(angka) || 0;
+  if (sen) return n.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return Math.round(n).toLocaleString("id-ID");
+}
+
+function formatPersenId(angka, digit) {
+  const n = Number(angka);
+  if (!Number.isFinite(n)) return "-";
+  return n.toLocaleString("id-ID", { minimumFractionDigits: digit == null ? 2 : digit, maximumFractionDigits: digit == null ? 2 : digit });
+}
+
+function kotaDariPemda(pemda) {
+  const text = String(pemda || "").replace(/^PEMERINTAH\s+/i, "").trim();
+  if (!text) return "Batam";
+  const nama = text.replace(/^KOTA\s+/i, "").replace(/^KABUPATEN\s+/i, "").toLowerCase();
+  return nama.replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
 function hitungHariKalender(startStr, endStr) {
   const s = parseDateSafe(startStr);
   const e = parseDateSafe(endStr);
