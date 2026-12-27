@@ -4,22 +4,22 @@ export function sha256Hex(input: string | Buffer): string {
   return createHash("sha256").update(input).digest("hex");
 }
 
-export function hmacHex(keyHex: string, value: string): string {
-  return createHmac("sha256", Buffer.from(keyHex, "hex")).update(value).digest("hex");
+export function hmacHex(key: Buffer, value: string): string {
+  return createHmac("sha256", key).update(value).digest("hex");
 }
 
-export function encryptField(keyHex: string, plain: string): string {
+export function encryptField(key: Buffer, plain: string): string {
   const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", Buffer.from(keyHex, "hex"), iv);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
   const enc = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
   const tag = cipher.getAuthTag();
   return `${iv.toString("hex")}:${tag.toString("hex")}:${enc.toString("hex")}`;
 }
 
-export function decryptField(keyHex: string, packed: string): string {
+export function decryptField(key: Buffer, packed: string): string {
   const [ivHex, tagHex, dataHex] = packed.split(":");
   if (!ivHex || !tagHex || !dataHex) throw new Error("Ciphertext tidak valid");
-  const decipher = createDecipheriv("aes-256-gcm", Buffer.from(keyHex, "hex"), Buffer.from(ivHex, "hex"));
+  const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(ivHex, "hex"));
   decipher.setAuthTag(Buffer.from(tagHex, "hex"));
   return Buffer.concat([decipher.update(Buffer.from(dataHex, "hex")), decipher.final()]).toString("utf8");
 }

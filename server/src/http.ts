@@ -11,5 +11,5 @@ export function sendError(reply: FastifyReply, err: unknown) {
 }
 
 export function clientIp(req: FastifyRequest): string {
-  return String(req.headers["x-forwarded-for"] || req.ip || "");
+  return String(req.ip || "");
 }

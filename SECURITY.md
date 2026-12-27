@@ -4,10 +4,13 @@ Aplikasi produksi memakai backend di `/server`. Rahasia hanya dibaca dari enviro
 
 ## Rahasia
 
-- `DATABASE_URL`
-- `SESSION_SECRET`
-- `FIELD_ENCRYPTION_KEY` (64 karakter hex)
-- `GOOGLE_DRIVE_CREDENTIALS`
+- `DATABASE_URL` untuk runtime API (`app_user`, hak terbatas)
+- `DATABASE_MIGRATE_URL` untuk migrasi Prisma dan backup (`db_owner`)
+- `SESSION_SECRET` (`openssl rand -base64 32`)
+- `FIELD_ENCRYPTION_KEY` (tepat 32 byte setelah base64-decode)
+- `NPWP_HMAC_KEY` (`openssl rand -base64 32`)
+- `GOOGLE_SERVICE_ACCOUNT_JSON_BASE64` dan `GOOGLE_DRIVE_ROOT_FOLDER_ID`
+- `BACKUP_PASSPHRASE`
 
 Jangan menaruh nilai ini di `VITE_*`, `localStorage`, atau berkas frontend.
 
@@ -17,15 +20,15 @@ Jangan menaruh nilai ini di `VITE_*`, `localStorage`, atau berkas frontend.
 - Sesi memakai cookie opaque `HttpOnly`, `SameSite=Lax`, dan `Secure` di produksi.
 - Idle timeout 20 menit, batas absolut 8 jam.
 - Lima kali gagal masuk mengunci akun secara bertahap.
-- MFA TOTP wajib untuk Admin. Operator mengikuti sakelar `mfaRequired`.
+- MFA TOTP wajib untuk Admin. Operator mengikuti sakelar `mfaRequired`. Issuer MFA: `DisdikBatam-PBJ`.
 
 ## Data sensitif
 
-NPWP dan nomor rekening dienkripsi AES-256-GCM. Daftar API hanya menampilkan versi tersamar. Membuka data lengkap wajib mengisi alasan dan tercatat di `AuditLog`.
+NPWP dan nomor rekening dienkripsi AES-256-GCM. Hash grouping NPWP memakai HMAC-SHA256 dengan `NPWP_HMAC_KEY`. Daftar API hanya menampilkan versi tersamar. Membuka data lengkap wajib mengisi alasan dan tercatat di `AuditLog`.
 
 ## Unggahan
 
-Hanya PDF, JPG, PNG, dan XLSX. Berkas diperiksa dari ekstensi dan magic bytes, maksimal 10 MB, lalu diunduh melalui proxy backend.
+Hanya PDF, JPG, PNG, dan XLSX. Berkas diperiksa dari ekstensi dan magic bytes, maksimal 10 MB, lalu diunggah ke folder Drive privat dan diunduh melalui proxy backend.
 
 ## Audit
 

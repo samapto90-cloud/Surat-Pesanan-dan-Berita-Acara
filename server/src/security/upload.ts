@@ -23,8 +23,8 @@ export function detectMagic(buf: Buffer): DetectedFile | null {
   return null;
 }
 
-export function assertSafeUpload(originalName: string, buf: Buffer): DetectedFile {
-  if (buf.length > 10 * 1024 * 1024) throw Object.assign(new Error("Berkas melebihi 10 MB"), { statusCode: 400 });
+export function assertSafeUpload(originalName: string, buf: Buffer, maxBytes = 10_485_760): DetectedFile {
+  if (buf.length > maxBytes) throw Object.assign(new Error("Berkas melebihi batas unggah"), { statusCode: 400 });
   const ext = extensionOf(originalName);
   if (BLOCKED_EXT.has(ext) || !ALLOWED_EXT.has(ext)) {
     throw Object.assign(new Error("Jenis berkas ditolak"), { statusCode: 400 });

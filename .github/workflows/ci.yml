@@ -26,13 +26,18 @@ jobs:
           --health-retries 5
     env:
       DATABASE_URL: postgresql://spba:spba_ci@127.0.0.1:5432/spba_test
+      DATABASE_MIGRATE_URL: postgresql://spba:spba_ci@127.0.0.1:5432/spba_test
       TEST_DATABASE_URL: postgresql://spba:spba_ci@127.0.0.1:5432/spba_test
       SESSION_SECRET: ci-session-secret-change-me-32chars
       FIELD_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      NPWP_HMAC_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
       GOOGLE_DRIVE_CREDENTIALS: '{"mode":"local","root":"/tmp/spba-ci-uploads"}'
       ALLOWED_ORIGINS: http://127.0.0.1:8787
       COOKIE_SECURE: "false"
       NODE_ENV: test
+      AUDIT_THRESHOLD_RP: "2000000000"
+      MAX_UPLOAD_BYTES: "10485760"
+      MFA_ISSUER: DisdikBatam-PBJ
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -42,7 +47,7 @@ jobs:
           cache-dependency-path: server/package-lock.json
       - run: npm ci
       - run: npx prisma generate
-      - run: npx prisma migrate deploy
+      - run: DATABASE_URL="$DATABASE_MIGRATE_URL" npx prisma migrate deploy
       - run: npm run typecheck
       - run: npm run lint
       - run: npm audit --audit-level=high

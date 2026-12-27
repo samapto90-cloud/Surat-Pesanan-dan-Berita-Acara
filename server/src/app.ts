@@ -21,14 +21,12 @@ import { assertSafeUpload } from "./security/upload.js";
 import { sanitizeFileName, sanitizeFormula } from "./security/sanitize.js";
 import { writeAuditLog, verifyAuditChain } from "./services/audit.js";
 import { blockersOf, evaluateGuards, validateNipGender } from "./services/smartAudit.js";
-import { parseDriveConfig, readUpload, storeUpload } from "./services/drive.js";
+import { readUpload, storeUpload } from "./services/drive.js";
 import { isImmutablePaid, isLockedStatus, nextStatus } from "./services/workflow.js";
 import { clientIp, httpError, sendError } from "./http.js";
 import { buildWorkbook } from "./xlsx.js";
 
 const uuid = z.string().uuid();
-const IDLE_MS = 20 * 60 * 1000;
-const ABS_MS = 8 * 60 * 60 * 1000;
 
 type Authed = { user: User; sessionId: string; actorMode: string };
 
@@ -42,10 +40,12 @@ function inScope(user: User, subKegiatan: string): boolean {
 }
 
 export async function buildApp(env: Env) {
-  const app = Fastify({ logger: false, trustProxy: true });
+  const app = Fastify({ logger: false, trustProxy: env.TRUST_PROXY });
   const origins = allowedOrigins(env);
-  const drive = parseDriveConfig(env.GOOGLE_DRIVE_CREDENTIALS, env.UPLOAD_DIR);
+  const drive = env.drive;
   const cookieSecure = env.COOKIE_SECURE === "true";
+  const idleMs = env.SESSION_IDLE_MINUTES * 60 * 1000;
+  const absMs = env.SESSION_MAX_HOURS * 60 * 60 * 1000;
 
   await app.register(helmet, {
     contentSecurityPolicy: {
@@ -62,7 +62,7 @@ export async function buildApp(env: Env) {
   });
   await app.register(cors, { origin: origins, credentials: true });
   await app.register(cookie);
-  await app.register(multipart, { limits: { fileSize: 10 * 1024 * 1024 } });
+  await app.register(multipart, { limits: { fileSize: env.MAX_UPLOAD_BYTES } });
   await app.register(rateLimit, { global: false });
 
   app.setErrorHandler((err, _req, reply) => sendError(reply, err));
@@ -85,7 +85,7 @@ export async function buildApp(env: Env) {
     if (!token) throw httpError(401, "Belum masuk");
     const session = await prisma.session.findUnique({ where: { tokenHash: sha256Hex(token) }, include: { user: true } });
     if (!session || session.revokedAt || session.expiresAt < new Date()) throw httpError(401, "Sesi berakhir");
-    if (Date.now() - session.lastSeenAt.getTime() > IDLE_MS) {
+    if (Date.now() - session.lastSeenAt.getTime() > idleMs) {
       await prisma.session.update({ where: { id: session.id }, data: { revokedAt: new Date() } });
       throw httpError(401, "Sesi menganggur berakhir");
     }
@@ -127,7 +127,7 @@ export async function buildApp(env: Env) {
         csrfToken: csrf,
         ipAddress: clientIp(req),
         userAgent: String(req.headers["user-agent"] || ""),
-        expiresAt: new Date(Date.now() + ABS_MS),
+        expiresAt: new Date(Date.now() + absMs),
         mfaSatisfied
       }
     });
@@ -173,7 +173,7 @@ export async function buildApp(env: Env) {
     const secret = authenticator.generateSecret();
     const packed = encryptField(env.FIELD_ENCRYPTION_KEY, secret);
     await prisma.mfaSecret.upsert({ where: { userId: session.userId }, update: { secretEnc: packed }, create: { userId: session.userId, secretEnc: packed } });
-    const otpauth = authenticator.keyuri(session.user.email, "SP dan BA", secret);
+    const otpauth = authenticator.keyuri(session.user.email, env.MFA_ISSUER, secret);
     return { secret, otpauth, qr: await QRCode.toDataURL(otpauth) };
   });
 
@@ -248,7 +248,7 @@ export async function buildApp(env: Env) {
       data: {
         nama: body.nama, direktur: body.direktur, alamat: body.alamat, bankNama: body.bankNama,
         npwpEncrypted: encryptField(env.FIELD_ENCRYPTION_KEY, npwp),
-        npwpHash: hmacHex(env.FIELD_ENCRYPTION_KEY, npwp),
+        npwpHash: hmacHex(env.NPWP_HMAC_KEY, npwp),
         npwpLast4: npwp.slice(-4),
         rekeningEncrypted: encryptField(env.FIELD_ENCRYPTION_KEY, rekening),
         rekeningLast4: rekening.slice(-4)
@@ -567,7 +567,7 @@ export async function buildApp(env: Env) {
     const entityType = String(fields.entityType?.value || "");
     const entityId = String(fields.entityId?.value || "");
     const kategori = z.enum(["SCAN_SPK_TTD", "SCAN_BA_TTD", "SCAN_BUKTI_KAS_TTD", "FOTO_DOKUMENTASI", "BUKTI_INAPROC", "BUKTI_SIPD_RI", "BUKTI_TRANSFER_SP2D", "SK_PEJABAT"]).parse(fields.kategoriBukti?.value);
-    const detected = assertSafeUpload(file.filename, buf);
+    const detected = assertSafeUpload(file.filename, buf, env.MAX_UPLOAD_BYTES);
     const folder = `TA_${fields.tahun?.value || "2026"}/${fields.kodeRekening?.value || "umum"}/${fields.noSPK?.value || "tanpa-spk"}`;
     const stored = await storeUpload(drive, folder, buf, detected.ext);
     const row = await prisma.attachment.create({

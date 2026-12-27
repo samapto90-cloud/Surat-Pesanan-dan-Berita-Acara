@@ -2,7 +2,7 @@
 
 Aplikasi penyusunan **Surat Pesanan** dan **Berita Acara pencairan** untuk Dinas Pendidikan Kota Batam.
 
-Target host: `https://sampan.sakubijak.com`
+Target host frontend produksi: `https://pengadaan.sakubijak.com`. Host statis sebelumnya: `https://sampan.sakubijak.com`.
 
 ## Isi aplikasi
 
@@ -25,7 +25,7 @@ Data contoh memakai nama jabatan dan placeholder. Tidak ada NIP, NPWP, atau reke
 
 Frontend yang ada tetap HTML/CSS/JavaScript. Backend produksi ada di `server/` (Fastify, Prisma, PostgreSQL).
 
-1. Salin `.env.example` menjadi environment server.
+1. Salin `.env.example` menjadi environment server. Produksi memakai user `app_user` untuk `DATABASE_URL` dan `db_owner` untuk `DATABASE_MIGRATE_URL`. Lokal boleh memakai penyimpanan unggah lokal.
 2. Jalankan migrasi dan API:
 
 ```bash
