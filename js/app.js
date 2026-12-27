@@ -88,7 +88,10 @@ function navigate(page) {
   }
   if (page === "pencairan") {
     view.innerHTML = renderPencairanPembayaranPage(state);
-    if (state.ui.cairDetailId && state.ui.cairDetailTab === "cetak" && typeof applyKlaster2PrintPage === "function") applyKlaster2PrintPage(state);
+    if (state.ui.cairDetailId && state.ui.cairDetailTab === "cetak") {
+      if (typeof applyTahap2bPrintPage === "function") applyTahap2bPrintPage(state);
+      else if (typeof applyKlaster2PrintPage === "function") applyKlaster2PrintPage(state);
+    }
     document.getElementById("page-sub").textContent = state.ui.cairDetailId
       ? "Detail pencairan dan 17 dokumen cetak"
       : "Riwayat pembayaran, kontrak siap cair, dan kartu kendali pagu";
@@ -613,6 +616,13 @@ document.addEventListener("click", (e) => {
     const handled = handlePencairanClick(e, state);
     if (handled) {
       if (e.target.closest("[data-cair-print]")) return;
+      if (handled === "print-bundle") {
+        persist();
+        navigate("pencairan");
+        if (typeof applyTahap2bPrintPage === "function") applyTahap2bPrintPage(state);
+        window.print();
+        return;
+      }
       if (handled === "saved") {
         persist();
         noteActivity("Tambah pencairan", "Menyimpan transaksi pembayaran");
