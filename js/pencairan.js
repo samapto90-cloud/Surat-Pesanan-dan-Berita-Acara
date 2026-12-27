@@ -761,6 +761,8 @@ function stateCetakDariKontrak(appState, contract, disb) {
     bruto: disb.nilaiBruto,
     ppnMode: disb.ppnMode || "FTZ_0",
     pphMode: disb.pphMode || ((disb.pajak && disb.pajak.pph23) ? "PPH23" : "NONE"),
+    pph42Kategori: disb.pph42Kategori || "",
+    pph42Sertifikasi: disb.pph42Sertifikasi || "",
     dendaMode: disb.dendaMode || "NONE",
     tglBast: (disb.dokumenMeta && disb.dokumenMeta.tanggalBast) || "",
     label: disb.labelPembayaran
@@ -1705,6 +1707,7 @@ function handlePencairanInput(e, state) {
     }
     if (disb && t.dataset.cairModePajakEdit) {
       disb[t.dataset.cairModePajakEdit] = t.value;
+      if (t.dataset.cairModePajakEdit === "pph42Kategori") disb.pph42Sertifikasi = "";
       if (typeof terapkanHitungPajakDisb === "function") terapkanHitungPajakDisb(disb, kontrakById(state, disb.contractId), state);
       return true;
     }
@@ -1741,6 +1744,7 @@ function handlePencairanInput(e, state) {
   }
   if (t.dataset.cairModePajak) {
     pencairanDraft.disbursement[t.dataset.cairModePajak] = t.value;
+    if (t.dataset.cairModePajak === "pph42Kategori") pencairanDraft.disbursement.pph42Sertifikasi = "";
     if (typeof terapkanHitungPajakDisb === "function") terapkanHitungPajakDisb(pencairanDraft.disbursement, pencairanDraft.contract, state);
     return true;
   }

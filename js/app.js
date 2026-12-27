@@ -1579,6 +1579,7 @@ document.addEventListener("change", (e) => {
   if (t.dataset.term) {
     const term = state.pencairan[state.ui.selectedTerminIdx];
     term[t.dataset.term] = t.type === "number" ? Number(t.value) : t.value;
+    if (t.dataset.term === "pph42Kategori") term.pph42Sertifikasi = "";
     persist();
     setTimeout(() => navigate("pencairan"), 0);
   }

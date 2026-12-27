@@ -430,6 +430,7 @@ input, select, textarea {
 }
 .field { margin-bottom: 10px; }
 .pajak-pilih { margin-top: 4px; }
+.pajak-pph42 { margin-top: 10px; }
 .pajak-ringkas { margin: 8px 0 12px; padding: 10px 12px; border-radius: 16px; background: rgba(255,255,255,.28); }
 .pajak-baris { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 13px; }
 .pajak-bersih { margin-top: 4px; border-top: 1px solid rgba(255,255,255,.55); padding-top: 6px; }
