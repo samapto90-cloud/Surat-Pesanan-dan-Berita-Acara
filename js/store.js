@@ -314,6 +314,11 @@ function getDefaultState() {
     },
     kontrak: {
       mode: "SPK",
+      sumberProses: "PENCATATAN_NON_TENDER",
+      metodePemilihan: "Pengadaan Langsung",
+      kodePaketSistem: "",
+      nomorPesananSistem: "",
+      nomorPencatatan: "",
       jenisPengadaan: "JASA_LAINNYA",
       jenisBelanja: "BARANG_JASA",
       namaPaket: "Belanja Perawatan Kendaraan Dinas Operasional Roda Empat (Body Repair)",
@@ -474,6 +479,18 @@ function ensureStateShape(state) {
   const active = state.paketList.find((p) => p.id === state.ui.selectedPaketId);
   state.kontrak = active.kontrak;
   state.pencairan = active.pencairan;
+  if (typeof pastikanSumberKontrak === "function") {
+    pastikanSumberKontrak(state.kontrak);
+    state.paketList.forEach((paket) => pastikanSumberKontrak(paket.kontrak));
+  }
+  if (state.koreksi && typeof labelMetodePaket === "function" && typeof sumberProsesKontrak === "function") {
+    const sumber = sumberProsesKontrak(state.kontrak);
+    const metodeLama = state.koreksi.metodePengadaan || "";
+    if (sumber !== "PENCATATAN_NON_TENDER" && (!metodeLama || /Pengadaan Langsung/.test(metodeLama))) {
+      state.koreksi.metodePengadaan = labelMetodePaket(state);
+    }
+  }
+  if (typeof sinkronIdentitasSistem === "function") sinkronIdentitasSistem(state);
   return state;
 }
 
@@ -491,6 +508,7 @@ function ensureKoreksiShape(state) {
   if (!state.rekanan.statusPkp) state.rekanan.statusPkp = "";
   if (!state.kontrak) state.kontrak = fresh.kontrak;
   if (!state.kontrak.objekPekerjaan) state.kontrak.objekPekerjaan = state.kontrak.namaPaket || "";
+  if (typeof pastikanSumberKontrak === "function") pastikanSumberKontrak(state.kontrak);
   const cfg = defaultKoreksiConfig();
   if (!state.koreksi || typeof state.koreksi !== "object") {
     state.koreksi = { ...cfg, totalPenawaranTertulis: null };
@@ -520,6 +538,7 @@ function ensureKoreksiShape(state) {
   (state.paketList || []).forEach((paket) => {
     if (!paket.kontrak) return;
     if (!paket.kontrak.objekPekerjaan) paket.kontrak.objekPekerjaan = paket.kontrak.namaPaket || "";
+    if (typeof pastikanSumberKontrak === "function") pastikanSumberKontrak(paket.kontrak);
     (paket.kontrak.items || []).forEach((it, idx) => {
       if (!it.kode) it.kode = hurufItem(idx);
       if (!it.jenisBaris) it.jenisBaris = "item";
@@ -907,7 +926,7 @@ function runGuardrails(state) {
   if (tot.nego > tot.hps && k.mode === "SPK") {
     issues.push({ level: "error", title: "Nilai negosiasi melebihi HPS", detail: `${formatRupiah(tot.nego)} > ${formatRupiah(tot.hps)}` });
   }
-  if (k.mode === "SPK") {
+  if (k.mode === "SPK" && (typeof paketProsesNonTender !== "function" || paketProsesNonTender(k))) {
     const limitMap = { BARANG: 200000000, JASA_LAINNYA: 200000000, KONSTRUKSI: 400000000, JASA_KONSULTANSI: 100000000 };
     const lim = limitMap[k.jenisPengadaan] || 200000000;
     if (tot.totalKontrak > lim) {
@@ -915,7 +934,7 @@ function runGuardrails(state) {
     }
   }
   const seq = [];
-  if (k.mode === "SPK") seq.push(["Undangan", t.undangan], ["Penawaran", t.penawaran], ["Negosiasi", t.negosiasi]);
+  if (typeof paketProsesNonTender === "function" ? paketProsesNonTender(k) : k.mode === "SPK") seq.push(["Undangan", t.undangan], ["Penawaran", t.penawaran], ["Negosiasi", t.negosiasi]);
   seq.push(["SPPBJ", t.sppbj], [k.mode, t.spk], ["SPMK", t.spmk]);
   for (let i = 0; i < seq.length - 1; i++) {
     const a = parseDateSafe(seq[i][1]);
@@ -961,16 +980,16 @@ function runGuardrails(state) {
     addNo(`BA ADM T${i + 1}`, tr.noBaPemAdm);
     addNo(`BA PEMB T${i + 1}`, tr.noBaPemb);
   });
-  if (state.kontrak && state.kontrak.mode === "SPK" && typeof guardKoreksiAritmatik === "function") {
+  if (state.kontrak && (typeof paketProsesNonTender === "function" ? paketProsesNonTender(state.kontrak) : state.kontrak.mode === "SPK") && typeof guardKoreksiAritmatik === "function") {
     const data = buildKoreksiData(state);
     guardKoreksiAritmatik(data, hitungKoreksiAritmatik(data)).forEach((issue) => issues.push(issue));
   }
-  if (state.kontrak && state.kontrak.mode === "SPK" && typeof guardNegosiasi === "function") {
+  if (state.kontrak && (typeof paketProsesNonTender === "function" ? paketProsesNonTender(state.kontrak) : state.kontrak.mode === "SPK") && typeof guardNegosiasi === "function") {
     const dataNego = buildNegosiasiData(state);
     const koreksi = hitungKoreksiAritmatik(buildKoreksiData(state));
     guardNegosiasi(dataNego, hitungNegosiasi(dataNego, koreksi)).forEach((issue) => issues.push(issue));
   }
-  if (state.kontrak && state.kontrak.mode === "SPK" && typeof guardEvaluasi === "function") {
+  if (state.kontrak && (typeof paketProsesNonTender === "function" ? paketProsesNonTender(state.kontrak) : state.kontrak.mode === "SPK") && typeof guardEvaluasi === "function") {
     const dataEva = buildEvaluasiData(state);
     const koreksiEva = hitungKoreksiAritmatik(buildKoreksiData(state));
     guardEvaluasi(dataEva, hitungEvaluasi(dataEva, koreksiEva)).forEach((issue) => issues.push(issue));

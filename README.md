@@ -8,7 +8,7 @@ Target host: `https://sampan.sakubijak.com`
 
 - Master data OPD, pejabat (PA dan PPK terpisah), penyedia, dan anggaran
 - Unggah DPA (PDF atau gambar) sebagai rujukan pagu, kegiatan, dan kode rekening
-- Input paket Surat Pesanan (e-purchasing) atau SPK (pengadaan langsung)
+- Input paket berdasarkan sumber kontraknya: e-purchasing INAPROC (Surat Pesanan), pencatatan non-tender (SPK pengadaan langsung), atau SPSE untuk konstruksi dan konsultan
 - Pratinjau dan cetak dokumen kontrak, termasuk undangan pengadaan langsung, HPS atau daftar kuantitas kosong, Berita Acara Koreksi Aritmatik, Berita Acara Evaluasi Penawaran, Berita Acara Klarifikasi dan Negosiasi Teknis dan Harga, Surat Penawaran Penyedia, Surat Penunjukan Penyedia Barang/Jasa, SPK atau Surat Pesanan beserta syarat umumnya, Surat Perintah Mulai Kerja, dan Surat Pernyataan Penggunaan Produk Dalam Negeri
 - Register Pencairan & Pembayaran untuk kontrak aplikasi maupun kontrak eksternal INAPROC, SPSE, atau sistem lain, dengan 15 dokumen cetak yang sama pada setiap transaksi. Surat Pernyataan Penggunaan PDN dan SPMK tetap di menu Dokumen Kontrak.
 - Tujuh dokumen Klaster 2 siap cetak: PPBJ, lampiran PPBJ, BAPP, BAST, lampiran BAST, BA Penyerahan, dan lampiran BA Penyerahan, dibaca dari kontrak dan pencairan yang sama

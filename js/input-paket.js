@@ -1,0 +1,349 @@
+const SUMBER_PROSES = [
+  {
+    id: "EPURCHASING_INAPROC",
+    judul: "E-Purchasing INAPROC",
+    ket: "Pesanan katalog elektronik atau toko daring. Dokumen kontraknya Surat Pesanan.",
+    mode: "SP"
+  },
+  {
+    id: "PENCATATAN_NON_TENDER",
+    judul: "Pencatatan Non Tender",
+    ket: "Pengadaan langsung yang dicatat sebagai non-tender. Dokumen kontraknya SPK.",
+    mode: "SPK"
+  },
+  {
+    id: "SPSE",
+    judul: "SPSE Konstruksi dan Konsultan",
+    ket: "Tender konstruksi atau seleksi konsultan melalui SPSE. Dokumen kontraknya SPK.",
+    mode: "SPK"
+  }
+];
+
+const JENIS_PENGADAAN_LABEL = {
+  BARANG: "Barang",
+  JASA_LAINNYA: "Jasa lainnya",
+  KONSTRUKSI: "Konstruksi",
+  JASA_KONSULTANSI: "Jasa konsultansi"
+};
+
+function sumberProsesKontrak(kontrak) {
+  const k = kontrak || {};
+  if (SUMBER_PROSES.some((row) => row.id === k.sumberProses)) return k.sumberProses;
+  return k.mode === "SP" ? "EPURCHASING_INAPROC" : "PENCATATAN_NON_TENDER";
+}
+
+function labelSumberProses(kontrak) {
+  const id = sumberProsesKontrak(kontrak);
+  const row = SUMBER_PROSES.find((item) => item.id === id);
+  return row ? row.judul : "Pencatatan Non Tender";
+}
+
+function labelJenisPengadaan(kode) {
+  return JENIS_PENGADAAN_LABEL[kode] || kode || "-";
+}
+
+function labelMetodePaket(state) {
+  const k = (state && state.kontrak) || {};
+  const sumber = sumberProsesKontrak(k);
+  if (sumber === "EPURCHASING_INAPROC") {
+    const platform = state.kontrakCetak && state.kontrakCetak.epurchasingMeta && state.kontrakCetak.epurchasingMeta.platform;
+    return platform === "TOKO_DARING" ? "E-Purchasing Toko Daring" : "E-Purchasing Katalog Elektronik INAPROC";
+  }
+  if (sumber === "SPSE") {
+    return k.jenisPengadaan === "JASA_KONSULTANSI" ? "Seleksi Jasa Konsultansi melalui SPSE" : "Tender Pekerjaan Konstruksi melalui SPSE";
+  }
+  return "Pencatatan Non Tender (Pengadaan Langsung)";
+}
+
+function metodeKodeDariState(state) {
+  const sumber = sumberProsesKontrak(state && state.kontrak);
+  if (sumber === "EPURCHASING_INAPROC") return "E_PURCHASING";
+  if (sumber === "SPSE") return "SPSE";
+  return "PENGADAAN_LANGSUNG";
+}
+
+function paketProsesNonTender(kontrak) {
+  return sumberProsesKontrak(kontrak) === "PENCATATAN_NON_TENDER";
+}
+
+function jenisUntukSumber(sumber, jenisSekarang) {
+  if (sumber === "SPSE") {
+    return jenisSekarang === "JASA_KONSULTANSI" ? "JASA_KONSULTANSI" : "KONSTRUKSI";
+  }
+  if (sumber === "EPURCHASING_INAPROC") {
+    return jenisSekarang === "JASA_LAINNYA" ? "JASA_LAINNYA" : "BARANG";
+  }
+  if (["BARANG", "JASA_LAINNYA", "KONSTRUKSI", "JASA_KONSULTANSI"].includes(jenisSekarang)) return jenisSekarang;
+  return "JASA_LAINNYA";
+}
+
+function opsiJenisUntukSumber(sumber) {
+  if (sumber === "SPSE") return ["KONSTRUKSI", "JASA_KONSULTANSI"];
+  if (sumber === "EPURCHASING_INAPROC") return ["BARANG", "JASA_LAINNYA"];
+  return ["BARANG", "JASA_LAINNYA", "KONSTRUKSI", "JASA_KONSULTANSI"];
+}
+
+function pastikanSumberKontrak(kontrak) {
+  if (!kontrak || typeof kontrak !== "object") return kontrak;
+  kontrak.sumberProses = sumberProsesKontrak(kontrak);
+  const sumber = SUMBER_PROSES.find((row) => row.id === kontrak.sumberProses);
+  kontrak.mode = sumber ? sumber.mode : (kontrak.mode === "SP" ? "SP" : "SPK");
+  kontrak.jenisPengadaan = jenisUntukSumber(kontrak.sumberProses, kontrak.jenisPengadaan);
+  if (!kontrak.metodePemilihan) {
+    kontrak.metodePemilihan = kontrak.sumberProses === "SPSE"
+      ? (kontrak.jenisPengadaan === "JASA_KONSULTANSI" ? "Seleksi" : "Tender")
+      : kontrak.sumberProses === "EPURCHASING_INAPROC" ? "E-Purchasing" : "Pengadaan Langsung";
+  }
+  if (kontrak.kodePaketSistem == null) kontrak.kodePaketSistem = "";
+  if (kontrak.nomorPencatatan == null) kontrak.nomorPencatatan = "";
+  if (kontrak.nomorPesananSistem == null) kontrak.nomorPesananSistem = "";
+  return kontrak;
+}
+
+function terapkanSumberProses(state, sumber) {
+  const row = SUMBER_PROSES.find((item) => item.id === sumber) || SUMBER_PROSES[1];
+  const k = state.kontrak;
+  k.sumberProses = row.id;
+  k.mode = row.mode;
+  k.jenisPengadaan = jenisUntukSumber(row.id, k.jenisPengadaan);
+  k.metodePemilihan = row.id === "SPSE"
+    ? (k.jenisPengadaan === "JASA_KONSULTANSI" ? "Seleksi" : "Tender")
+    : row.id === "EPURCHASING_INAPROC" ? "E-Purchasing" : "Pengadaan Langsung";
+  if (state.kontrakCetak) state.kontrakCetak.jenisKontrak = row.mode;
+  if (state.koreksi) state.koreksi.metodePengadaan = labelMetodePaket(state);
+  if (row.id === "EPURCHASING_INAPROC" && state.ui.inputTab === "koreksi") state.ui.inputTab = "umum";
+  if (row.id === "EPURCHASING_INAPROC" && state.ui.inputTab === "jadwal") state.ui.inputTab = "umum";
+  if (row.id === "SPSE" && (state.ui.inputTab === "koreksi" || state.ui.inputTab === "jadwal")) state.ui.inputTab = "umum";
+  if (typeof sinkronkanKontrakAktif === "function") sinkronkanKontrakAktif(state);
+}
+
+function sinkronIdentitasSistem(state) {
+  const k = state.kontrak || {};
+  if (!state.kontrakCetak) return;
+  if (!state.kontrakCetak.epurchasingMeta) state.kontrakCetak.epurchasingMeta = defaultKontrakCetakConfig().epurchasingMeta;
+  if (k.kodePaketSistem) state.kontrakCetak.epurchasingMeta.idPaketSistem = k.kodePaketSistem;
+  if (k.nomorPesananSistem) state.kontrakCetak.epurchasingMeta.nomorPesananSistem = k.nomorPesananSistem;
+}
+
+function nilaiItemInput(it, kontrak) {
+  const vol = kontrak.mode === "SPK" ? (Number(it.volHps) || 0) : (Number(it.volNego) || Number(it.volHps) || 0);
+  const harga = Number(it.hsNegosiasi == null || it.hsNegosiasi === "" ? it.hargaNego : it.hsNegosiasi) || 0;
+  return vol * harga + (Number(it.ongkir) || 0);
+}
+
+function renderInputPaket(state) {
+  pastikanSumberKontrak(state.kontrak);
+  const k = state.kontrak;
+  const sumber = sumberProsesKontrak(k);
+  const tab = state.ui.inputTab || "umum";
+  const tabs = [
+    ["umum", "Identitas paket"],
+    ["nomor", "Nomor dan tanggal"],
+    ["items", "Item pekerjaan"]
+  ];
+  if (paketProsesNonTender(k)) tabs.push(["koreksi", "Koreksi aritmatik"], ["jadwal", "Jadwal dan evaluasi"]);
+  const tabAktif = tabs.some((row) => row[0] === tab) ? tab : "umum";
+  const tot = typeof calcTotals === "function" ? calcTotals(state) : { totalKontrak: 0, totalHps: 0 };
+  const canEdit = canEditPage(auth, session, "input");
+  const meta = (state.kontrakCetak && state.kontrakCetak.epurchasingMeta) || {};
+
+  const daftar = `<div class="card input-paket-head">
+    <div class="input-paket-head-row">
+      <div class="field">
+        <label>Paket yang sedang diisi</label>
+        <select id="input-paket">${state.paketList.map((p) => `<option value="${escapeHtml(p.id)}" ${p.id === state.ui.selectedPaketId ? "selected" : ""}>${escapeHtml(paketLabel(p))} · ${escapeHtml(p.kontrak.namaPaket || "Paket belum diisi")}</option>`).join("")}</select>
+      </div>
+      ${canEdit ? `<button type="button" class="btn btn-primary" id="btn-add-paket">Tambah paket</button>` : ""}
+    </div>
+    <div class="input-paket-kpi">
+      <div><span>Sumber</span><strong>${escapeHtml(labelSumberProses(k))}</strong></div>
+      <div><span>Dokumen</span><strong>${k.mode === "SP" ? "Surat Pesanan" : "SPK"}</strong></div>
+      <div><span>Jenis</span><strong>${escapeHtml(labelJenisPengadaan(k.jenisPengadaan))}</strong></div>
+      <div><span>Nilai kontrak</span><strong>${formatRupiah(tot.totalKontrak)}</strong></div>
+    </div>
+  </div>`;
+
+  const sumberKartu = `<div class="card">
+    <h3>Sumber kontrak</h3>
+    <p class="muted">Pilih asal paket. Isian, nomor surat, dan daftar dokumen mengikuti sumber ini.</p>
+    <div class="sumber-grid">
+      ${SUMBER_PROSES.map((row) => `<button type="button" class="sumber-card ${sumber === row.id ? "active" : ""}" data-sumber-proses="${row.id}">
+        <strong>${escapeHtml(row.judul)}</strong>
+        <span>${escapeHtml(row.ket)}</span>
+      </button>`).join("")}
+    </div>
+  </div>`;
+
+  let body = "";
+  if (tabAktif === "umum") {
+    const jenisOpsi = opsiJenisUntukSumber(sumber).map((kode) => `<option value="${kode}" ${k.jenisPengadaan === kode ? "selected" : ""}>${labelJenisPengadaan(kode)}</option>`).join("");
+    body = `${sumberKartu}
+    <div class="card">
+      <h3>Identitas paket</h3>
+      <div class="grid grid-2">
+        <div class="field"><label>Jenis pengadaan</label><select data-path="kontrak.jenisPengadaan">${jenisOpsi}</select></div>
+        <div class="field"><label>Jenis belanja</label>
+          <select data-path="kontrak.jenisBelanja">
+            <option value="BARANG_JASA" ${k.jenisBelanja === "BARANG_JASA" ? "selected" : ""}>Barang / Jasa</option>
+            <option value="MODAL" ${k.jenisBelanja === "MODAL" ? "selected" : ""}>Modal</option>
+          </select>
+        </div>
+        ${field("kontrak.namaPaket", "Nama paket", k.namaPaket)}
+        ${field("kontrak.objekPekerjaan", "Objek pekerjaan", k.objekPekerjaan || k.namaPaket)}
+        ${field("kontrak.lokasi", "Lokasi pekerjaan", k.lokasi)}
+        ${field("kontrak.masaPelaksanaanHari", "Masa pelaksanaan (hari)", k.masaPelaksanaanHari, "number")}
+        ${field("kontrak.tkdnPersen", "TKDN (%)", k.tkdnPersen, "number")}
+        ${field("anggaran.kodeRup", "Kode RUP", state.anggaran.kodeRup)}
+      </div>
+      ${sumber === "EPURCHASING_INAPROC" ? `<div class="field"><label>Syarat khusus Surat Pesanan</label><textarea data-path="kontrak.syaratKhususSp">${escapeHtml(k.syaratKhususSp || "")}</textarea></div>` : ""}
+      <label class="check-line"><input type="checkbox" data-path="kontrak.ftzBatamNote" ${k.ftzBatamNote ? "checked" : ""}/> Sertakan klausul FTZ Batam</label>
+    </div>
+    <div class="card">
+      <h3>${sumber === "EPURCHASING_INAPROC" ? "Identitas INAPROC" : sumber === "SPSE" ? "Identitas paket SPSE" : "Identitas pencatatan non-tender"}</h3>
+      <div class="grid grid-2">
+        ${sumber === "EPURCHASING_INAPROC" ? `
+          <div class="field"><label>Platform</label>
+            <select data-path="kontrakCetak.epurchasingMeta.platform">
+              <option value="KATALOG_ELEKTRONIK_INAPROC" ${meta.platform !== "TOKO_DARING" ? "selected" : ""}>Katalog Elektronik INAPROC</option>
+              <option value="TOKO_DARING" ${meta.platform === "TOKO_DARING" ? "selected" : ""}>Toko Daring</option>
+            </select>
+          </div>
+          ${field("kontrak.kodePaketSistem", "ID paket INAPROC", k.kodePaketSistem || meta.idPaketSistem || "")}
+          ${field("kontrak.nomorPesananSistem", "Nomor pesanan sistem", k.nomorPesananSistem || meta.nomorPesananSistem || "")}
+          ${field("kontrakCetak.epurchasingMeta.lokasiSerahTerima", "Lokasi serah terima", meta.lokasiSerahTerima || "")}
+        ` : ""}
+        ${sumber === "PENCATATAN_NON_TENDER" ? `
+          ${field("kontrak.nomorPencatatan", "Nomor pencatatan non-tender", k.nomorPencatatan || "")}
+          ${field("kontrak.metodePemilihan", "Metode", k.metodePemilihan || "Pengadaan Langsung")}
+          ${field("kontrak.kodePaketSistem", "Kode paket SPSE, jika ada", k.kodePaketSistem || "")}
+        ` : ""}
+        ${sumber === "SPSE" ? `
+          <div class="field"><label>Metode pemilihan</label>
+            <select data-path="kontrak.metodePemilihan">
+              <option value="Tender" ${k.metodePemilihan !== "Seleksi" && k.metodePemilihan !== "Tender Cepat" ? "selected" : ""}>Tender</option>
+              <option value="Tender Cepat" ${k.metodePemilihan === "Tender Cepat" ? "selected" : ""}>Tender Cepat</option>
+              <option value="Seleksi" ${k.metodePemilihan === "Seleksi" ? "selected" : ""}>Seleksi</option>
+            </select>
+          </div>
+          ${field("kontrak.kodePaketSistem", "Kode paket SPSE", k.kodePaketSistem || "")}
+          ${field("kontrak.nomorPencatatan", "Nomor atau kode tender", k.nomorPencatatan || "")}
+        ` : ""}
+      </div>
+    </div>
+    <div class="grid grid-2">
+      <div class="card">
+        <h3>Penyedia</h3>
+        <p class="muted">Data ini ikut tercetak pada SP, SPK, dan berita acara.</p>
+        ${field("rekanan.nama", "Nama penyedia", state.rekanan.nama)}
+        ${field("rekanan.direktur", "Direktur atau penanggung jawab", state.rekanan.direktur)}
+        ${field("rekanan.jabatan", "Jabatan", state.rekanan.jabatan)}
+        ${field("rekanan.alamat", "Alamat", state.rekanan.alamat)}
+        ${field("rekanan.npwp", "NPWP", state.rekanan.npwp)}
+      </div>
+      <div class="card">
+        <h3>Anggaran paket</h3>
+        <p class="muted">${hasDpaFile(state) ? "Rujukan DPA: " + escapeHtml(state.dpa.fileName) : "DPA belum diunggah."} <button type="button" class="btn btn-small" data-nav="dpa">Buka DPA</button></p>
+        ${field("anggaran.kegiatan", "Kegiatan", state.anggaran.kegiatan)}
+        ${field("anggaran.subKegiatan", "Sub kegiatan", state.anggaran.subKegiatan)}
+        ${field("anggaran.kodeRekening", "Kode rekening", state.anggaran.kodeRekening)}
+        ${field("anggaran.pagu", "Pagu DPA", state.anggaran.pagu, "number")}
+        ${field("anggaran.sumberDana", "Sumber dana", state.anggaran.sumberDana)}
+      </div>
+    </div>`;
+  }
+
+  if (tabAktif === "nomor") {
+    const proses = paketProsesNonTender(k)
+      ? [["undangan", "Undangan"], ["penawaran", "Penawaran"], ["koreksi", "Koreksi aritmatik"], ["evaluasi", "Evaluasi"], ["negosiasi", "Negosiasi"]]
+      : [];
+    const kontrakLabel = k.mode === "SP" ? "Surat Pesanan" : "SPK";
+    const blok = (judul, pairs) => `<div class="card"><h3>${judul}</h3>${pairs.map(([key, label]) => `<div class="grid grid-2">${field("kontrak.nomor." + key, "Nomor " + label, (k.nomor && k.nomor[key]) || "")}${field("kontrak.tanggal." + key, "Tanggal " + label, (k.tanggal && k.tanggal[key]) || "", "date")}</div>`).join("")}</div>`;
+    body = `${proses.length ? blok("Proses pemilihan", proses) : ""}
+      ${blok("Penetapan dan kontrak", [["sppbj", "SPPBJ"], ["spk", kontrakLabel]])}
+      <div class="card">
+        <h3>Pelaksanaan</h3>
+        <div class="grid grid-2">
+          ${field("kontrak.nomor.spmk", "Nomor SPMK", k.nomor.spmk)}
+          ${field("kontrak.tanggal.spmk", "Tanggal SPMK", k.tanggal.spmk, "date")}
+          ${field("kontrak.tanggal.mulai", "Mulai pelaksanaan", k.tanggal.mulai, "date")}
+          ${field("kontrak.tanggal.selesai", "Selesai pelaksanaan", k.tanggal.selesai, "date")}
+          ${field("kontrak.masaPelaksanaanHari", "Masa pelaksanaan (hari)", k.masaPelaksanaanHari, "number")}
+        </div>
+      </div>
+      ${blok("Produk dalam negeri", [["tkdn", "Surat Pernyataan PDN"]])}`;
+  }
+
+  if (tabAktif === "items") {
+    const inaproc = sumber === "EPURCHASING_INAPROC";
+    const nonTender = paketProsesNonTender(k);
+    body = `<div class="card">
+      <div class="input-paket-head-row">
+        <div>
+          <h3>Item pekerjaan</h3>
+          <p class="muted">${inaproc ? "Isi volume dan harga pesanan. Ongkir dipakai pada Surat Pesanan." : "Isi volume, HPS, dan harga hasil proses."}</p>
+        </div>
+        <div class="row-actions">
+          <button class="btn btn-primary" id="add-item">Tambah item</button>
+          ${nonTender ? `<button type="button" class="btn" id="btn-salin-koreksi">Salin dari harga koreksi</button>` : ""}
+        </div>
+      </div>
+      ${k.items.map((it, idx) => `<div class="item-card">
+        <div class="row-actions" style="justify-content:space-between"><strong>Item ${idx + 1}</strong><span class="muted">${formatRupiah(nilaiItemInput(it, k))}</span><button class="btn btn-small" data-del-item="${idx}">Hapus</button></div>
+        <div class="grid grid-4">
+          <div class="field"><label>Kode</label><input data-item="${idx}" data-field="kode" value="${escapeHtml(it.kode || "")}" /></div>
+          <div class="field"><label>Jenis baris</label><select data-item="${idx}" data-field="jenisBaris"><option value="item" ${it.jenisBaris !== "header" ? "selected" : ""}>Item</option><option value="header" ${it.jenisBaris === "header" ? "selected" : ""}>Judul kelompok</option></select></div>
+          <div class="field"><label>Jenis item</label><select data-item="${idx}" data-field="jenisItem"><option value="HS" ${it.jenisItem !== "LS" ? "selected" : ""}>Harga satuan</option><option value="LS" ${it.jenisItem === "LS" ? "selected" : ""}>Lumsum</option></select></div>
+          <div class="field"><label>Satuan</label><input data-item="${idx}" data-field="satuan" value="${escapeHtml(it.satuan)}" /></div>
+        </div>
+        <div class="field"><label>Uraian</label><input data-item="${idx}" data-field="uraian" value="${escapeHtml(it.uraian)}" /></div>
+        <div class="field"><label>Spesifikasi</label><textarea data-item="${idx}" data-field="spek">${escapeHtml(it.spek)}</textarea></div>
+        <div class="grid grid-4">
+          <div class="field"><label>${inaproc ? "Volume" : "Volume HPS"}</label><input type="number" data-item="${idx}" data-field="volHps" value="${it.volHps}" /></div>
+          ${inaproc ? "" : `<div class="field"><label>Harga HPS</label><input type="number" data-item="${idx}" data-field="hargaHps" value="${it.hargaHps}" /></div>`}
+          ${nonTender ? `<div class="field"><label>Volume penawaran</label><input type="number" data-item="${idx}" data-field="volPen" value="${it.volPen}" /></div>
+          <div class="field"><label>Harga penawaran</label><input type="number" data-item="${idx}" data-field="hargaPen" value="${it.hargaPen == null ? "" : it.hargaPen}" /></div>` : ""}
+          <div class="field"><label>${inaproc ? "Harga pesanan" : "Harga hasil proses"}</label><input type="number" data-item="${idx}" data-field="hsNegosiasi" value="${it.hsNegosiasi == null ? it.hargaNego : it.hsNegosiasi}" /></div>
+          ${inaproc ? `<div class="field"><label>Ongkir</label><input type="number" data-item="${idx}" data-field="ongkir" value="${it.ongkir}" /></div>` : ""}
+          <div class="field"><label>Hasil pemeriksaan</label>
+            <select data-item="${idx}" data-field="hasil">
+              ${["Baik/Cukup/Sesuai", "Perlu Perbaikan", "Tidak Sesuai"].map((v) => `<option ${it.hasil === v ? "selected" : ""}>${v}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+      </div>`).join("")}
+      <p><strong>Jumlah item ${formatRupiah(tot.totalKontrak)}</strong>${inaproc ? "" : ` · HPS ${formatRupiah(tot.totalHps)}`}</p>
+    </div>`;
+  }
+
+  if (tabAktif === "koreksi") {
+    const cfg = state.koreksi;
+    body = `<div class="card">
+      <h3>Koreksi aritmatik</h3>
+      <div class="grid grid-2">
+        ${field("koreksi.jamMulai", "Jam mulai", cfg.jamMulai)}
+        ${field("koreksi.jamSelesai", "Jam selesai", cfg.jamSelesai)}
+        ${field("koreksi.tempatPelaksanaan", "Tempat pelaksanaan", cfg.tempatPelaksanaan)}
+        ${field("koreksi.metodePengadaan", "Metode pengadaan", cfg.metodePengadaan)}
+        ${field("koreksi.totalPenawaranTertulis", "Total penawaran tertulis", cfg.totalPenawaranTertulis == null ? "" : cfg.totalPenawaranTertulis, "number")}
+        ${field("koreksi.tarifPpnPersen", "Tarif PPN (%)", cfg.tarifPpnPersen, "number")}
+      </div>
+      <div class="field"><label>Dasar hukum (satu baris satu peraturan)</label><textarea data-koreksi-dasar rows="4">${escapeHtml((cfg.dasarHukum || []).join("\n"))}</textarea></div>
+      <div class="field"><label>Hari libur nasional (tanggal|nama, satu baris satu hari)</label><textarea data-koreksi-libur rows="3">${escapeHtml((state.hariLiburNasional || []).map((row) => row.tanggal + "|" + (row.nama || "")).join("\n"))}</textarea></div>
+    </div>`;
+  }
+
+  if (tabAktif === "jadwal") {
+    body = `<div class="card"><h3>Jadwal pengadaan langsung</h3>${k.jadwal.map((j, idx) => `<div class="grid grid-4 item-card">
+      <div>${escapeHtml(j.tahap)}</div>
+      <input type="date" data-jadwal="${idx}" data-field="mulai" value="${j.mulai}" />
+      <input type="date" data-jadwal="${idx}" data-field="selesai" value="${j.selesai}" />
+      <input data-jadwal="${idx}" data-field="jam" value="${escapeHtml(j.jam)}" />
+    </div>`).join("")}</div>` + ["adm", "teknis", "kualifikasi"].map((key) => `<div class="card"><h3>Evaluasi ${key}</h3>${k.evaluasi[key].map((row, idx) => `<div class="grid grid-3">
+      <div>${escapeHtml(row.label)}</div>
+      <select data-eval="${key}" data-idx="${idx}" data-field="status"><option ${row.status === "MS" ? "selected" : ""}>MS</option><option ${row.status === "TMS" ? "selected" : ""}>TMS</option></select>
+      <input data-eval="${key}" data-idx="${idx}" data-field="ket" value="${escapeHtml(row.ket)}" />
+    </div>`).join("")}</div>`).join("");
+  }
+
+  return `<div class="input-paket">${daftar}<div class="tabs">${tabs.map(([id, label]) => `<button class="btn ${tabAktif === id ? "active" : ""}" data-tab="${id}">${label}</button>`).join("")}</div>${body}</div>`;
+}

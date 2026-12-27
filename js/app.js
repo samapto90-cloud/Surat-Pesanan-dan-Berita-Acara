@@ -9,7 +9,7 @@ const titles = {
   dashboard: ["Dashboard", "Ringkasan paket, kontrak, dan pembayaran"],
   dpa: ["Rujukan DPA", "Unggah dokumen anggaran untuk dicek saat menyusun SP dan BA"],
   master: ["Master Data", "OPD, pejabat, penyedia, dan anggaran"],
-  input: ["Input Paket", "Satu sumber data untuk Surat Pesanan dan BA"],
+  input: ["Input Paket", "Isi paket dari INAPROC, pencatatan non-tender, atau SPSE"],
   kontrak: ["Dokumen Kontrak", "Pilih nomor kontrak, lalu buka HPS dan berita acara"],
   pencairan: ["Pencairan & Pembayaran", "Register pembayaran internal dan eksternal"],
   jejak: ["Jejak aktivitas", "Catatan siapa mengerjakan apa pada tahun anggaran ini"],
@@ -67,7 +67,7 @@ function navigate(page) {
   document.querySelectorAll("[data-nav]").forEach((btn) => btn.classList.toggle("active", btn.dataset.nav === page));
   document.getElementById("page-title").textContent = titles[page][0];
   document.getElementById("page-sub").textContent = titles[page][1];
-  document.getElementById("mode-badge").textContent = state.kontrak.mode;
+  document.getElementById("mode-badge").textContent = (typeof labelSumberProses === "function" ? labelSumberProses(state.kontrak) : state.kontrak.mode);
   document.getElementById("pkg-title").textContent = state.kontrak.namaPaket || "Paket belum diisi";
   document.getElementById("ta-label").textContent = state.opd.tahunAnggaran;
   const issues = runGuardrails(state);
@@ -109,7 +109,7 @@ function renderDashboard() {
       <div>
         <div class="muted" style="color:#d4a63e">${escapeHtml(state.opd.pemda)} · ${escapeHtml(state.opd.namaOpd)}</div>
         <h2>${escapeHtml(state.kontrak.namaPaket)}</h2>
-        <p>Mode ${escapeHtml(state.kontrak.mode)} · RUP ${escapeHtml(state.anggaran.kodeRup)} · TA ${escapeHtml(state.opd.tahunAnggaran)}${session ? " · " + escapeHtml(session.nama) + " (" + escapeHtml(roleLabel(auth, session.roleId)) + ")" : ""}</p>
+        <p>${escapeHtml(typeof labelSumberProses === "function" ? labelSumberProses(state.kontrak) : state.kontrak.mode)} · ${escapeHtml(state.kontrak.mode)} · RUP ${escapeHtml(state.anggaran.kodeRup)} · TA ${escapeHtml(state.opd.tahunAnggaran)}${session ? " · " + escapeHtml(session.nama) + " (" + escapeHtml(roleLabel(auth, session.roleId)) + ")" : ""}</p>
       </div>
       <div class="row-actions">
         <button class="btn" data-nav="dpa">Rujukan DPA</button>
@@ -246,103 +246,7 @@ function renderMaster() {
 }
 
 function renderInput() {
-  const k = state.kontrak;
-  const tab = state.ui.inputTab;
-  const tabs = [
-    ["umum", "Mode & paket"],
-    ["nomor", "Nomor & tanggal"],
-    ["items", "Item pekerjaan"]
-  ];
-  if (k.mode === "SPK") tabs.push(["koreksi", "Koreksi aritmatik"], ["jadwal", "Jadwal & evaluasi"]);
-  let body = "";
-  if (tab === "umum") {
-    body = `<div class="grid grid-2">
-      <button class="btn ${k.mode === "SP" ? "btn-primary" : ""}" data-mode="SP">SP — Surat Pesanan</button>
-      <button class="btn ${k.mode === "SPK" ? "btn-primary" : ""}" data-mode="SPK">SPK — Pengadaan Langsung</button>
-    </div>
-    <div class="grid grid-2" style="margin-top:12px">
-      <div class="field"><label>Jenis pengadaan</label>
-        <select data-path="kontrak.jenisPengadaan">
-          ${["BARANG","JASA_LAINNYA","KONSTRUKSI","JASA_KONSULTANSI"].map((v) => `<option ${k.jenisPengadaan === v ? "selected" : ""}>${v}</option>`).join("")}
-        </select>
-      </div>
-      <div class="field"><label>Jenis belanja</label>
-        <select data-path="kontrak.jenisBelanja">
-          <option value="BARANG_JASA" ${k.jenisBelanja === "BARANG_JASA" ? "selected" : ""}>Barang / Jasa</option>
-          <option value="MODAL" ${k.jenisBelanja === "MODAL" ? "selected" : ""}>Modal</option>
-        </select>
-      </div>
-      ${field("kontrak.namaPaket", "Nama paket", k.namaPaket)}
-      ${field("kontrak.objekPekerjaan", "Objek pekerjaan", k.objekPekerjaan || k.namaPaket)}
-      ${field("kontrak.lokasi", "Lokasi", k.lokasi)}
-      ${field("kontrak.tkdnPersen", "TKDN (%)", k.tkdnPersen, "number")}
-      ${field("kontrak.syaratKhususSp", "Syarat khusus SP", k.syaratKhususSp)}
-    </div>
-    <label><input type="checkbox" data-path="kontrak.ftzBatamNote" ${k.ftzBatamNote ? "checked" : ""}/> Sertakan klausul FTZ Batam</label>`;
-  }
-  if (tab === "nomor") {
-    const pairs = k.mode === "SPK"
-      ? [["undangan","Undangan"],["penawaran","Penawaran"],["koreksi","Koreksi"],["negosiasi","Negosiasi"],["sppbj","SPPBJ"],["spk", k.mode],["spmk","SPMK"],["tkdn","TKDN"]]
-      : [["sppbj","SPPBJ"],["spk","SP"],["spmk","SPMK"],["tkdn","TKDN"]];
-    body = pairs.map(([key, label]) => `<div class="grid grid-2">${field("kontrak.nomor." + key, "Nomor " + label, k.nomor[key])}${field("kontrak.tanggal." + key, "Tanggal " + label, k.tanggal[key], "date")}</div>`).join("")
-      + `<div class="grid grid-2">${field("kontrak.tanggal.mulai", "Mulai pelaksanaan", k.tanggal.mulai, "date")}${field("kontrak.tanggal.selesai", "Selesai pelaksanaan", k.tanggal.selesai, "date")}</div>`;
-  }
-  if (tab === "items") {
-    body = `<div class="row-actions" style="margin-bottom:10px"><button class="btn btn-primary" id="add-item">Tambah item</button><button type="button" class="btn" id="btn-salin-koreksi">Salin dari Harga Koreksi</button></div>` +
-      k.items.map((it, idx) => `<div class="item-card">
-        <div class="row-actions" style="justify-content:space-between"><strong>Item ${idx + 1}</strong><button class="btn btn-small" data-del-item="${idx}">Hapus</button></div>
-        <div class="grid grid-4">
-          <div class="field"><label>Kode</label><input data-item="${idx}" data-field="kode" value="${escapeHtml(it.kode || "")}" /></div>
-          <div class="field"><label>Jenis baris</label><select data-item="${idx}" data-field="jenisBaris"><option value="item" ${it.jenisBaris !== "header" ? "selected" : ""}>Item</option><option value="header" ${it.jenisBaris === "header" ? "selected" : ""}>Judul kelompok</option></select></div>
-          <div class="field"><label>Jenis item</label><select data-item="${idx}" data-field="jenisItem"><option value="HS" ${it.jenisItem !== "LS" ? "selected" : ""}>HS</option><option value="LS" ${it.jenisItem === "LS" ? "selected" : ""}>LS</option></select></div>
-          <div class="field"><label>Satuan</label><input data-item="${idx}" data-field="satuan" value="${escapeHtml(it.satuan)}" /></div>
-        </div>
-        <div class="field"><label>Uraian</label><input data-item="${idx}" data-field="uraian" value="${escapeHtml(it.uraian)}" /></div>
-        <div class="field"><label>Spesifikasi</label><textarea data-item="${idx}" data-field="spek">${escapeHtml(it.spek)}</textarea></div>
-        <div class="grid grid-4">
-          <div class="field"><label>Vol HPS</label><input type="number" data-item="${idx}" data-field="volHps" value="${it.volHps}" /></div>
-          <div class="field"><label>Harga HPS</label><input type="number" data-item="${idx}" data-field="hargaHps" value="${it.hargaHps}" /></div>
-          <div class="field"><label>Vol nego</label><input type="number" data-item="${idx}" data-field="volNego" value="${it.volNego}" /></div>
-          <div class="field"><label>Harga negosiasi</label><input type="number" data-item="${idx}" data-field="hsNegosiasi" value="${it.hsNegosiasi == null ? it.hargaNego : it.hsNegosiasi}" /></div>
-          <div class="field"><label>Vol penawaran</label><input type="number" data-item="${idx}" data-field="volPen" value="${it.volPen}" /></div>
-          <div class="field"><label>Harga penawaran</label><input type="number" data-item="${idx}" data-field="hargaPen" value="${it.hargaPen == null ? "" : it.hargaPen}" /></div>
-          <div class="field"><label>Jumlah tertulis penyedia</label><input type="number" data-item="${idx}" data-field="jumlahPenawaranTertulis" value="${it.jumlahPenawaranTertulis == null ? "" : it.jumlahPenawaranTertulis}" /></div>
-          <div class="field"><label>Ongkir</label><input type="number" data-item="${idx}" data-field="ongkir" value="${it.ongkir}" /></div>
-          <div class="field"><label>Hasil pemeriksaan</label>
-            <select data-item="${idx}" data-field="hasil">
-              ${["Baik/Cukup/Sesuai","Perlu Perbaikan","Tidak Sesuai"].map((v) => `<option ${it.hasil === v ? "selected" : ""}>${v}</option>`).join("")}
-            </select>
-          </div>
-        </div>
-      </div>`).join("");
-  }
-  if (tab === "koreksi") {
-    const cfg = state.koreksi;
-    body = `<div class="grid grid-2">
-      ${field("koreksi.jamMulai", "Jam mulai", cfg.jamMulai)}
-      ${field("koreksi.jamSelesai", "Jam selesai", cfg.jamSelesai)}
-      ${field("koreksi.tempatPelaksanaan", "Tempat pelaksanaan", cfg.tempatPelaksanaan)}
-      ${field("koreksi.metodePengadaan", "Metode pengadaan", cfg.metodePengadaan)}
-      ${field("koreksi.totalPenawaranTertulis", "Total penawaran tertulis", cfg.totalPenawaranTertulis == null ? "" : cfg.totalPenawaranTertulis, "number")}
-      ${field("koreksi.tarifPpnPersen", "Tarif PPN (%)", cfg.tarifPpnPersen, "number")}
-    </div>
-    <div class="field"><label>Dasar hukum (satu baris satu peraturan)</label><textarea data-koreksi-dasar rows="4">${escapeHtml((cfg.dasarHukum || []).join("\n"))}</textarea></div>
-    <div class="field"><label>Hari libur nasional (tanggal|nama, satu baris satu hari)</label><textarea data-koreksi-libur rows="3">${escapeHtml((state.hariLiburNasional || []).map((row) => row.tanggal + "|" + (row.nama || "")).join("\n"))}</textarea></div>`;
-  }
-  if (tab === "jadwal") {
-    body = k.jadwal.map((j, idx) => `<div class="grid grid-4 item-card">
-      <div>${escapeHtml(j.tahap)}</div>
-      <input type="date" data-jadwal="${idx}" data-field="mulai" value="${j.mulai}" />
-      <input type="date" data-jadwal="${idx}" data-field="selesai" value="${j.selesai}" />
-      <input data-jadwal="${idx}" data-field="jam" value="${escapeHtml(j.jam)}" />
-    </div>`).join("") + ["adm","teknis","kualifikasi"].map((key) => `<div class="card"><h3>Evaluasi ${key}</h3>${k.evaluasi[key].map((row, idx) => `<div class="grid grid-3">
-      <div>${escapeHtml(row.label)}</div>
-      <select data-eval="${key}" data-idx="${idx}" data-field="status"><option ${row.status === "MS" ? "selected" : ""}>MS</option><option ${row.status === "TMS" ? "selected" : ""}>TMS</option></select>
-      <input data-eval="${key}" data-idx="${idx}" data-field="ket" value="${escapeHtml(row.ket)}" />
-    </div>`).join("")}</div>`).join("");
-  }
-  const paketPick = `<div class="card" style="margin-bottom:14px"><div class="field"><label>Nomor kontrak yang sedang diisi</label><select id="input-paket">${state.paketList.map((p) => `<option value="${escapeHtml(p.id)}" ${p.id === state.ui.selectedPaketId ? "selected" : ""}>${escapeHtml(paketLabel(p))} · ${escapeHtml(p.kontrak.namaPaket)}</option>`).join("")}</select></div></div>`;
-  return `${paketPick}<div class="tabs">${tabs.map(([id, label]) => `<button class="btn ${tab === id ? "active" : ""}" data-tab="${id}">${label}</button>`).join("")}</div><div class="card">${body}</div>`;
+  return renderInputPaket(state);
 }
 
 function renderKontrakPicker() {
@@ -354,7 +258,7 @@ function renderKontrakPicker() {
       ${state.paketList.map((paket) => `<button type="button" class="contract-card" data-pick-paket="${escapeHtml(paket.id)}">
         <strong>${escapeHtml(paketLabel(paket))}</strong>
         <span>${escapeHtml(paket.kontrak.namaPaket || "Paket belum diisi")}</span>
-        <small>${escapeHtml(paket.kontrak.mode)} · ${formatTanggalIndo(paket.kontrak.tanggal.spk)}</small>
+        <small>${escapeHtml(typeof labelSumberProses === "function" ? labelSumberProses(paket.kontrak) : paket.kontrak.mode)} · ${escapeHtml(paket.kontrak.mode)} · ${formatTanggalIndo(paket.kontrak.tanggal.spk)}</small>
       </button>`).join("")}
     </div>
     ${canEdit ? `<div class="row-actions" style="margin-top:14px"><button type="button" class="btn btn-primary" id="btn-add-paket">Tambah nomor kontrak</button></div>` : ""}
@@ -464,7 +368,7 @@ function renderPembayaranKontrakPicker() {
       ${paketTampil.map((paket) => `<button type="button" class="contract-card" data-pick-bayar-paket="${escapeHtml(paket.id)}">
         <strong>${escapeHtml(paketLabel(paket))}</strong>
         <span>${escapeHtml(paket.kontrak.namaPaket || "Paket belum diisi")}</span>
-        <small>${escapeHtml(paket.kontrak.mode)} · ${formatTanggalIndo(paket.kontrak.tanggal.spk)}</small>
+        <small>${escapeHtml(typeof labelSumberProses === "function" ? labelSumberProses(paket.kontrak) : paket.kontrak.mode)} · ${escapeHtml(paket.kontrak.mode)} · ${formatTanggalIndo(paket.kontrak.tanggal.spk)}</small>
       </button>`).join("")}
     </div>
     ${paketTampil.length ? "" : `<p class="muted">Tidak ada kontrak yang cocok.</p>`}
@@ -645,6 +549,14 @@ document.addEventListener("click", (e) => {
     navigate(nav.dataset.nav);
   }
   if (e.target.dataset.tab) { state.ui.inputTab = e.target.dataset.tab; navigate("input"); }
+  if (e.target.closest("[data-sumber-proses]")) {
+    if (session && !canEditPage(auth, session, "input")) return;
+    terapkanSumberProses(state, e.target.closest("[data-sumber-proses]").dataset.sumberProses);
+    persist();
+    noteActivity("Ubah sumber paket", labelSumberProses(state.kontrak));
+    navigate("input");
+    return;
+  }
   if (e.target.dataset.mode) {
     state.kontrak.mode = e.target.dataset.mode;
     if (state.kontrakCetak) state.kontrakCetak.jenisKontrak = e.target.dataset.mode === "SP" ? "SP" : "SPK";
@@ -1139,6 +1051,17 @@ document.addEventListener("change", (e) => {
     if (String(t.dataset.path || "").indexOf("penawaran.") === 0 || t.dataset.path === "kontrak.nomor.penawaran" || t.dataset.path === "kontrak.tanggal.penawaran") sinkronPenawaranKeModulLain(state);
     if (t.dataset.path === "kontrak.nomor.undangan") state.kontrak.nomor.undangan = rapikanNomorUndangan(state.kontrak.nomor.undangan);
     if (String(t.dataset.path || "").indexOf("undangan.jadwalPengadaan.") === 0) salinJadwalKeKontrak(state);
+    if (t.dataset.path === "kontrak.jenisPengadaan" && typeof pastikanSumberKontrak === "function") {
+      pastikanSumberKontrak(state.kontrak);
+      if (state.kontrak.sumberProses === "SPSE") {
+        state.kontrak.metodePemilihan = state.kontrak.jenisPengadaan === "JASA_KONSULTANSI" ? "Seleksi" : (state.kontrak.metodePemilihan === "Tender Cepat" ? "Tender Cepat" : "Tender");
+      }
+      if (state.koreksi) state.koreksi.metodePengadaan = labelMetodePaket(state);
+    }
+    if (t.dataset.path === "kontrak.kodePaketSistem" || t.dataset.path === "kontrak.nomorPesananSistem" || t.dataset.path === "kontrakCetak.epurchasingMeta.platform") {
+      if (typeof sinkronIdentitasSistem === "function") sinkronIdentitasSistem(state);
+      if (state.koreksi && typeof labelMetodePaket === "function") state.koreksi.metodePengadaan = labelMetodePaket(state);
+    }
     if (String(t.dataset.path || "").indexOf("kontrakCetak.") === 0 && typeof sinkronkanKontrakAktif === "function") sinkronkanKontrakAktif(state);
     if (String(t.dataset.path || "").indexOf("spmk.") === 0 && typeof sinkronkanSpmk === "function") sinkronkanSpmk(state);
     if (String(t.dataset.path || "").indexOf("pdn.") === 0 && typeof sinkronkanPdn === "function") sinkronkanPdn(state);
