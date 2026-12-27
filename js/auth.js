@@ -7,7 +7,7 @@ const MENU_OPTIONS = [
   ["master", "Master Data"],
   ["input", "Input Paket"],
   ["kontrak", "Dokumen Kontrak"],
-  ["pencairan", "BA Pencairan"],
+  ["pencairan", "Dokumen Pembayaran"],
   ["jejak", "Jejak aktivitas"],
   ["pengguna", "Pengguna & peran"]
 ];
@@ -17,7 +17,7 @@ function builtinRoles() {
     { id: "admin", label: "Admin", desc: "Mengatur pengguna, peran, tahun, dan semua menu.", builtin: true, canEdit: true, pages: MENU_OPTIONS.map((m) => m[0]) },
     { id: "penyusun", label: "Penyusun dokumen", desc: "Mengisi paket, mengunggah DPA, dan menyusun surat.", builtin: true, canEdit: true, pages: ["dashboard", "dpa", "master", "input", "kontrak", "pencairan", "jejak"] },
     { id: "pemeriksa", label: "Pemeriksa", desc: "Melihat pekerjaan dan mengecek kelengkapan dokumen.", builtin: true, canEdit: false, pages: ["dashboard", "dpa", "kontrak", "pencairan", "jejak"] },
-    { id: "bendahara", label: "Bendahara", desc: "Mengurus pencairan dan status pembayaran.", builtin: true, canEdit: true, pages: ["dashboard", "pencairan", "jejak"] }
+    { id: "bendahara", label: "Bendahara", desc: "Mengurus dokumen pembayaran dan status pencairan.", builtin: true, canEdit: true, pages: ["dashboard", "pencairan", "jejak"] }
   ];
 }
 
@@ -55,7 +55,9 @@ function loadAuth() {
     if (!Array.isArray(parsed.years) || !parsed.years.length) parsed.years = ["2026"];
     if (!Array.isArray(parsed.activity)) parsed.activity = [];
     builtinRoles().forEach((role) => {
-      if (!parsed.roles.find((r) => r.id === role.id)) parsed.roles.unshift(role);
+      const saved = parsed.roles.find((r) => r.id === role.id);
+      if (!saved) parsed.roles.unshift(role);
+      else if (role.id === "bendahara") saved.desc = role.desc;
     });
     return parsed;
   } catch (e) {

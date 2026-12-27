@@ -260,7 +260,7 @@ function hurufItem(idx) {
 
 function getDefaultState() {
   return {
-    ui: { page: "dashboard", inputTab: "umum", selectedDoc1: "undangan", selectedDoc2: "resume_pencairan", selectedTerminIdx: 0, selectedPaketId: "paket-1", kontrakPicked: false, koreksiMode: "ringkas", negoMode: "ringkas" },
+    ui: { page: "dashboard", inputTab: "umum", selectedDoc1: "undangan", selectedDoc2: "resume_pencairan", selectedTerminIdx: 0, selectedPaketId: "paket-1", kontrakPicked: false, pembayaranView: "hub", pembayaranFilter: "semua", pembayaranCari: "", pembayaranKontrakPicked: false, selectedDocUmum: "rekap_pembayaran", koreksiMode: "ringkas", negoMode: "ringkas" },
     opd: {
       pemda: "PEMERINTAH KOTA BATAM",
       namaOpd: "DINAS PENDIDIKAN",
@@ -440,6 +440,11 @@ function ensureStateShape(state) {
   state.dpa.catatan = state.dpa.catatan || "";
   if (!state.ui) state.ui = getDefaultState().ui;
   if (state.ui.kontrakPicked === undefined) state.ui.kontrakPicked = false;
+  if (!state.ui.pembayaranView) state.ui.pembayaranView = "hub";
+  if (!["kontrak", "umum"].includes(state.ui.pembayaranFilter)) state.ui.pembayaranFilter = "semua";
+  if (state.ui.pembayaranCari == null) state.ui.pembayaranCari = "";
+  if (state.ui.pembayaranKontrakPicked === undefined) state.ui.pembayaranKontrakPicked = false;
+  if (!state.ui.selectedDocUmum) state.ui.selectedDocUmum = "rekap_pembayaran";
   if (!state.ui.koreksiMode) state.ui.koreksiMode = "ringkas";
   if (!state.ui.negoMode) state.ui.negoMode = "ringkas";
   ensureKoreksiShape(state);
