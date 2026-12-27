@@ -261,7 +261,7 @@ function hurufItem(idx) {
 
 function getDefaultState() {
   return {
-    ui: { page: "dashboard", inputTab: "umum", selectedDoc1: "undangan", selectedDoc2: "resume_pencairan", selectedTerminIdx: 0, selectedPaketId: "paket-1", kontrakPicked: false, pembayaranView: "hub", pembayaranFilter: "semua", pembayaranCari: "", pembayaranKontrakPicked: false, selectedDocUmum: "rekap_pembayaran", cairTab: "riwayat", cairDetailId: "", cairDocId: "resume", cairDetailTab: "rincian", cairRincianBagian: "pembayaran", cairKontrakBagian: "paket", cairDokumenPilih: "bast", cairFilter: { cari: "", sumber: "semua", status: "semua", rekening: "", bulan: "", tanggal: "" }, koreksiMode: "ringkas", negoMode: "ringkas" },
+    ui: { page: "dashboard", inputTab: "umum", selectedDoc1: "undangan", selectedDoc2: "resume_pencairan", selectedTerminIdx: 0, selectedPaketId: "paket-1", kontrakPicked: false, saringSisaPagu: true, pembayaranView: "hub", pembayaranFilter: "semua", pembayaranCari: "", pembayaranKontrakPicked: false, selectedDocUmum: "rekap_pembayaran", cairTab: "riwayat", cairDetailId: "", cairDocId: "resume", cairDetailTab: "rincian", cairRincianBagian: "pembayaran", cairKontrakBagian: "paket", cairDokumenPilih: "bast", cairFilter: { cari: "", sumber: "semua", status: "semua", rekening: "", bulan: "", tanggal: "" }, koreksiMode: "ringkas", negoMode: "ringkas" },
     opd: {
       pemda: "PEMERINTAH KOTA BATAM",
       namaOpd: "DINAS PENDIDIKAN",
@@ -494,6 +494,11 @@ function createPaket(state) {
   const fresh = getDefaultState();
   const year = state.opd.tahunAnggaran || "2026";
   fresh.kontrak.namaPaket = "Paket baru " + n;
+  fresh.kontrak.objekPekerjaan = "";
+  fresh.kontrak.items = [];
+  fresh.kontrak.nomorPencatatan = "";
+  fresh.kontrak.kodePaketSistem = "";
+  fresh.kontrak.nomorPesananSistem = "";
   fresh.kontrak.nomor.spk = String(n).padStart(3, "0") + "/SP/DISDIK/I/" + year;
   fresh.kontrak.nomor.sppbj = String(n).padStart(3, "0") + "/SPPBJ/DISDIK/I/" + year;
   fresh.kontrak.nomor.spmk = String(n).padStart(3, "0") + "/SPMK/DISDIK/I/" + year;
@@ -502,10 +507,15 @@ function createPaket(state) {
     id: "paket-" + Date.now(),
     kontrak: fresh.kontrak,
     pencairan: [defaultTermin(1, 0)],
-    anggaran: salinAnggaran(state.anggaran)
+    anggaran: salinAnggaran({
+      sumberDana: state.anggaran && state.anggaran.sumberDana,
+      noSk: state.anggaran && state.anggaran.noSk,
+      tglSk: state.anggaran && state.anggaran.tglSk
+    })
   };
   state.paketList.push(paket);
   loadPaket(state, paket.id);
+  if (state.ui) state.ui.inputTab = "umum";
   return paket;
 }
 
@@ -635,9 +645,11 @@ function dokumenDpaUntukAnggaran(state) {
     const byId = docs.find((row) => row.id === a.dpaId);
     if (byId) return byId;
   }
+  const sub = String(a.subKegiatan || "").trim();
+  if (!sub && !String(a.kodeRekening || "").trim()) return null;
   return dpaAktifUntukSub(state, a.subKegiatan) && dpaPunyaKatalog(dpaAktifUntukSub(state, a.subKegiatan))
     ? dpaAktifUntukSub(state, a.subKegiatan)
-    : docs.find((row) => String(row.subKegiatan || "").trim().toLowerCase() === String(a.subKegiatan || "").trim().toLowerCase()) || null;
+    : docs.find((row) => String(row.subKegiatan || "").trim().toLowerCase() === sub.toLowerCase()) || null;
 }
 
 function rekeningDpaUntukAnggaran(state) {
@@ -654,20 +666,55 @@ function pekerjaanDpaUntukAnggaran(state) {
   return (rek.pekerjaan || []).find((row) => row.nama === nama) || null;
 }
 
+function kosongkanPilihanAnggaranDpa(state, opsi) {
+  if (!state.anggaran) return;
+  if (!(opsi && opsi.keepKegiatan)) {
+    state.anggaran.kegiatan = "";
+    state.anggaran.kodeKegiatan = "";
+  }
+  state.anggaran.subKegiatan = "";
+  state.anggaran.kodeSubKegiatan = "";
+  state.anggaran.dpaId = "";
+  state.anggaran.kodeRekening = "";
+  state.anggaran.uraianBelanja = "";
+  state.anggaran.pekerjaan = "";
+  state.anggaran.pagu = 0;
+}
+
 function terapkanPilihanAnggaranDpa(state, pilih) {
   const docs = daftarDpaKatalog(state);
   if (!docs.length) return false;
-  const kegiatan = (pilih && pilih.kegiatan) || (state.anggaran && state.anggaran.kegiatan) || "";
+  const opsi = pilih || {};
+  const bertahap = Boolean(opsi.bertahap);
+  if (bertahap && Object.prototype.hasOwnProperty.call(opsi, "kegiatan") && !opsi.kegiatan) {
+    kosongkanPilihanAnggaranDpa(state);
+    return true;
+  }
+  const kegiatan = opsi.kegiatan || (state.anggaran && state.anggaran.kegiatan) || "";
+  if (bertahap && Object.prototype.hasOwnProperty.call(opsi, "dpaId") && !opsi.dpaId) {
+    const row = daftarKegiatanDpa(state).find((item) => item.nama === kegiatan || item.kode === kegiatan || item.label === kegiatan);
+    kosongkanPilihanAnggaranDpa(state, { keepKegiatan: true });
+    state.anggaran.kegiatan = (row && row.nama) || kegiatan;
+    state.anggaran.kodeKegiatan = (row && row.kode) || "";
+    return true;
+  }
   const subDocs = daftarSubKegiatanDpa(state, kegiatan);
-  const doc = (pilih && pilih.dpaId && docs.find((row) => row.id === pilih.dpaId))
+  const doc = (opsi.dpaId && docs.find((row) => row.id === opsi.dpaId))
     || subDocs.find((row) => row.id === (state.anggaran && state.anggaran.dpaId))
-    || subDocs[0]
-    || docs[0];
+    || (bertahap ? null : (subDocs[0] || docs[0]));
   if (!doc) return false;
   const rekeningList = doc.rincian || [];
-  const rekening = rekeningList.find((row) => row.kode === ((pilih && pilih.kodeRekening) || (state.anggaran && state.anggaran.kodeRekening))) || rekeningList[0] || null;
+  const kodeRekDiminta = Object.prototype.hasOwnProperty.call(opsi, "kodeRekening")
+    ? opsi.kodeRekening
+    : (state.anggaran && state.anggaran.kodeRekening);
+  let rekening = kodeRekDiminta ? rekeningList.find((row) => row.kode === kodeRekDiminta) || null : null;
+  if (!rekening && !bertahap) rekening = rekeningList[0] || null;
   const pekerjaanList = (rekening && rekening.pekerjaan) || [];
-  const pekerjaan = pekerjaanList.find((row) => row.nama === ((pilih && pilih.pekerjaan) || (state.anggaran && state.anggaran.pekerjaan))) || pekerjaanList[0] || null;
+  const namaKerjaDiminta = Object.prototype.hasOwnProperty.call(opsi, "pekerjaan")
+    ? opsi.pekerjaan
+    : (state.anggaran && state.anggaran.pekerjaan);
+  let pekerjaan = rekening && namaKerjaDiminta ? pekerjaanList.find((row) => row.nama === namaKerjaDiminta) || null : null;
+  if (!pekerjaan && rekening && !bertahap) pekerjaan = pekerjaanList[0] || null;
   state.anggaran.dpaId = doc.id;
   state.anggaran.kegiatan = doc.kegiatan || state.anggaran.kegiatan;
   state.anggaran.kodeKegiatan = doc.kodeKegiatan || "";
@@ -676,10 +723,12 @@ function terapkanPilihanAnggaranDpa(state, pilih) {
   if (doc.sumberDana) state.anggaran.sumberDana = doc.sumberDana;
   if (rekening) {
     state.anggaran.kodeRekening = rekening.kode;
-    state.anggaran.uraianBelanja = rekening.uraian || state.anggaran.uraianBelanja;
+    state.anggaran.uraianBelanja = rekening.uraian || "";
     state.anggaran.pagu = Number(pekerjaan && pekerjaan.pagu ? pekerjaan.pagu : rekening.pagu) || Number(doc.pagu) || 0;
-  } else if (Number(doc.pagu) > 0) {
-    state.anggaran.pagu = Number(doc.pagu);
+  } else {
+    state.anggaran.kodeRekening = "";
+    state.anggaran.uraianBelanja = "";
+    state.anggaran.pagu = Number(doc.pagu) || 0;
   }
   state.anggaran.pekerjaan = pekerjaan ? pekerjaan.nama : "";
   state.dpa.selectedId = doc.id;
@@ -703,6 +752,21 @@ function cocokAnggaranPagu(anggaran, filter) {
   if (filter.pekerjaan && String(a.pekerjaan || "") !== String(filter.pekerjaan)) return false;
   if (filter.subKegiatan && String(a.subKegiatan || "").trim().toLowerCase() !== String(filter.subKegiatan).trim().toLowerCase()) return false;
   return true;
+}
+
+function sisaPaguTersedia(state, filter) {
+  return ringkasPaguAnggaran(state, Object.assign({}, filter || {}, { nilaiPaketIni: 0 })).sisa;
+}
+
+function isiIdentitasDariPekerjaan(state) {
+  const kerja = String((state.anggaran && (state.anggaran.pekerjaan || state.anggaran.uraianBelanja)) || "").trim();
+  if (!kerja || !state.kontrak) return;
+  const nama = String(state.kontrak.namaPaket || "").trim();
+  const objek = String(state.kontrak.objekPekerjaan || "").trim();
+  if (!nama || /^Paket baru \d+$/i.test(nama)) state.kontrak.namaPaket = kerja;
+  if (!objek || /^Paket baru \d+$/i.test(objek) || objek === "Perawatan Body Repair Toyota Hilux Single Cabin") {
+    state.kontrak.objekPekerjaan = kerja;
+  }
 }
 
 function ringkasPaguAnggaran(state, filter) {
@@ -783,6 +847,7 @@ function ensureStateShape(state) {
   if (!state.anggaran.dpaId) state.anggaran.dpaId = "";
   sinkronDpaAktif(state);
   if (!state.ui) state.ui = getDefaultState().ui;
+  if (state.ui.saringSisaPagu === undefined) state.ui.saringSisaPagu = true;
   if (state.ui.kontrakPicked === undefined) state.ui.kontrakPicked = false;
   if (!state.ui.pembayaranView) state.ui.pembayaranView = "hub";
   if (!["kontrak", "umum"].includes(state.ui.pembayaranFilter)) state.ui.pembayaranFilter = "semua";

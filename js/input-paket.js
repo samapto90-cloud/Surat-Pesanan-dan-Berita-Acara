@@ -148,68 +148,125 @@ function kartuPaguDpa(judul, ringkas) {
   </div>`;
 }
 
-function renderAnggaranPaketDpa(state) {
+function labelSisaPagu(nama, sisa) {
+  return nama + " · sisa " + formatRupiah(sisa);
+}
+
+function opsiMasihAdaSisa(sisa, terpilih) {
+  return terpilih || Number(sisa) > 0;
+}
+
+function renderPilihPaguPaket(state) {
   const a = state.anggaran || {};
   const katalog = typeof daftarDpaKatalog === "function" ? daftarDpaKatalog(state) : [];
   const tautan = `<p class="muted">${hasDpaFile(state) ? "Rujukan DPA: " + daftarDpa(state).length + " berkas" : "DPA belum diunggah."} <button type="button" class="btn btn-small" data-nav="dpa">Buka DPA</button></p>`;
   if (!katalog.length) {
     return `${tautan}
-      <p class="muted">Unggah DPA PDF agar kegiatan, sub kegiatan, kode rekening, dan pekerjaan bisa dipilih dari dokumen.</p>
+      <p class="muted">Unggah DPA PDF agar paket baru bisa dipilih dari kegiatan, sub kegiatan, rekening, dan pekerjaan.</p>
       ${field("anggaran.kegiatan", "Kegiatan", a.kegiatan)}
       ${field("anggaran.subKegiatan", "Sub kegiatan", a.subKegiatan)}
       ${field("anggaran.kodeRekening", "Kode rekening", a.kodeRekening)}
       ${field("anggaran.pekerjaan", "Pekerjaan", a.pekerjaan || "")}
-      ${field("anggaran.pagu", "Pagu DPA", a.pagu, "number")}
+      ${field("anggaran.pagu", "Pagu DPA", a.pagu, "number")}`;
+  }
+  const saring = !state.ui || state.ui.saringSisaPagu !== false;
+  const kegiatanTerpilih = a.kegiatan || "";
+  const kegiatanSemua = daftarKegiatanDpa(state);
+  const kegiatanList = kegiatanSemua.filter((row) => {
+    const sisa = daftarSubKegiatanDpa(state, row.nama).reduce((max, doc) => Math.max(max, sisaPaguTersedia(state, { subKegiatan: doc.subKegiatan, pagu: Number(doc.pagu) || 0 })), 0);
+    return !saring || opsiMasihAdaSisa(sisa, row.nama === kegiatanTerpilih);
+  });
+  const subSemua = kegiatanTerpilih ? daftarSubKegiatanDpa(state, kegiatanTerpilih) : [];
+  const subList = subSemua.filter((row) => !saring || opsiMasihAdaSisa(sisaPaguTersedia(state, { subKegiatan: row.subKegiatan, pagu: Number(row.pagu) || 0 }), a.dpaId === row.id));
+  const doc = (a.dpaId || a.subKegiatan) ? dokumenDpaUntukAnggaran(state) : null;
+  const rekeningSemua = (doc && doc.rincian) || [];
+  const rekeningList = rekeningSemua.filter((row) => !saring || opsiMasihAdaSisa(sisaPaguTersedia(state, { subKegiatan: doc && doc.subKegiatan, kodeRekening: row.kode, pagu: Number(row.pagu) || 0 }), a.kodeRekening === row.kode));
+  const rekening = rekeningSemua.find((row) => row.kode === a.kodeRekening) || null;
+  const pekerjaanSemua = (rekening && rekening.pekerjaan) || [];
+  const pekerjaanList = pekerjaanSemua.filter((row) => !saring || opsiMasihAdaSisa(sisaPaguTersedia(state, { subKegiatan: doc && doc.subKegiatan, kodeRekening: rekening && rekening.kode, pekerjaan: row.nama, pagu: Number(row.pagu) || 0 }), a.pekerjaan === row.nama));
+  const pekerjaan = pekerjaanSemua.find((row) => row.nama === a.pekerjaan) || null;
+  const nilaiIni = typeof calcTotals === "function" ? calcTotals(state).totalKontrak : 0;
+  const ringkasPilih = pekerjaan
+    ? ringkasPaguAnggaran(state, { subKegiatan: doc && doc.subKegiatan, kodeRekening: rekening && rekening.kode, pekerjaan: pekerjaan.nama, pagu: Number(pekerjaan.pagu) || 0, nilaiPaketIni: nilaiIni })
+    : rekening
+      ? ringkasPaguAnggaran(state, { subKegiatan: doc && doc.subKegiatan, kodeRekening: rekening.kode, pagu: Number(rekening.pagu) || 0, nilaiPaketIni: nilaiIni })
+      : null;
+  const kosongSaring = saring && !kegiatanList.length
+    ? `<p class="muted">Tidak ada kegiatan dengan sisa pagu. Matikan saringan untuk melihat seluruh DPA.</p>`
+    : "";
+  return `${tautan}
+    <p class="muted">Buat paket dengan memilih pagu secara berurutan: kegiatan, sub kegiatan, kode rekening, lalu pekerjaan. Setiap pilihan menampilkan sisa pagu.</p>
+    <label class="check-line"><input type="checkbox" data-ui="saringSisaPagu" ${saring ? "checked" : ""}/> Hanya tampilkan yang masih ada sisa pagu</label>
+    ${kosongSaring}
+    <div class="grid grid-2">
+      <div class="field"><label>1. Kegiatan</label>
+        <select data-dpa-pilih="kegiatan">
+          <option value="">Pilih kegiatan</option>
+          ${kegiatanList.map((row) => {
+            const sisa = daftarSubKegiatanDpa(state, row.nama).reduce((max, item) => Math.max(max, sisaPaguTersedia(state, { subKegiatan: item.subKegiatan, pagu: Number(item.pagu) || 0 })), 0);
+            return opsiSelectDpa(row.nama, labelSisaPagu(row.label, sisa), kegiatanTerpilih);
+          }).join("")}
+        </select>
+      </div>
+      <div class="field"><label>2. Sub kegiatan</label>
+        <select data-dpa-pilih="subKegiatan" ${kegiatanTerpilih ? "" : "disabled"}>
+          <option value="">Pilih sub kegiatan</option>
+          ${subList.map((row) => opsiSelectDpa(row.id, labelSisaPagu(labelSubKegiatanDpa(row), sisaPaguTersedia(state, { subKegiatan: row.subKegiatan, pagu: Number(row.pagu) || 0 })), a.dpaId)).join("")}
+        </select>
+      </div>
+      <div class="field"><label>3. Kode rekening</label>
+        <select data-dpa-pilih="kodeRekening" ${doc ? "" : "disabled"}>
+          <option value="">Pilih kode rekening</option>
+          ${rekeningList.map((row) => opsiSelectDpa(row.kode, labelSisaPagu(row.kode + (row.uraian ? " - " + row.uraian : ""), sisaPaguTersedia(state, { subKegiatan: doc && doc.subKegiatan, kodeRekening: row.kode, pagu: Number(row.pagu) || 0 })), a.kodeRekening)).join("")}
+        </select>
+      </div>
+      <div class="field"><label>4. Pekerjaan</label>
+        <select data-dpa-pilih="pekerjaan" ${rekening ? "" : "disabled"}>
+          <option value="">${rekening && !pekerjaanSemua.length ? "Tidak ada rincian pekerjaan" : "Pilih pekerjaan"}</option>
+          ${pekerjaanList.map((row) => opsiSelectDpa(row.nama, labelSisaPagu(row.nama, sisaPaguTersedia(state, { subKegiatan: doc && doc.subKegiatan, kodeRekening: rekening && rekening.kode, pekerjaan: row.nama, pagu: Number(row.pagu) || 0 })), a.pekerjaan)).join("")}
+        </select>
+      </div>
+    </div>
+    ${ringkasPilih ? `<div class="pagu-ringkas-blok">${kartuPaguDpa(pekerjaan ? "Sisa pagu pekerjaan" : "Sisa pagu rekening", ringkasPilih)}</div>` : ""}`;
+}
+
+function renderAnggaranPaketDpa(state) {
+  const a = state.anggaran || {};
+  const katalog = typeof daftarDpaKatalog === "function" ? daftarDpaKatalog(state) : [];
+  if (!katalog.length) {
+    return `<p class="muted">Pagu paket mengikuti isian di Identitas paket sampai DPA PDF diunggah.</p>
       ${field("anggaran.sumberDana", "Sumber dana", a.sumberDana)}`;
   }
-  const kegiatanList = daftarKegiatanDpa(state);
-  const kegiatanTerpilih = a.kegiatan || (kegiatanList[0] && kegiatanList[0].nama) || "";
-  const subList = daftarSubKegiatanDpa(state, kegiatanTerpilih);
-  const doc = dokumenDpaUntukAnggaran(state) || subList[0] || katalog[0];
-  const rekeningList = (doc && doc.rincian) || [];
-  const rekening = rekeningList.find((row) => row.kode === a.kodeRekening) || rekeningList[0] || null;
-  const pekerjaanList = (rekening && rekening.pekerjaan) || [];
-  const pekerjaan = pekerjaanList.find((row) => row.nama === a.pekerjaan) || null;
+  const doc = dokumenDpaUntukAnggaran(state);
+  const rekening = rekeningDpaUntukAnggaran(state);
+  const pekerjaan = pekerjaanDpaUntukAnggaran(state);
+  if (!doc || !rekening) {
+    return `<p class="muted">Pilih kegiatan, sub kegiatan, kode rekening, dan pekerjaan di Identitas paket. Sisa pagu akan tampil di sini.</p>
+      ${field("anggaran.sumberDana", "Sumber dana", a.sumberDana)}`;
+  }
   const nilaiIni = typeof calcTotals === "function" ? calcTotals(state).totalKontrak : 0;
-  const paguSub = Number(doc && doc.pagu) || 0;
-  const paguRek = Number(rekening && rekening.pagu) || 0;
-  const paguKerja = pekerjaan ? Number(pekerjaan.pagu) || 0 : 0;
-  const ringkasSub = ringkasPaguAnggaran(state, { subKegiatan: doc && doc.subKegiatan, pagu: paguSub, nilaiPaketIni: nilaiIni });
-  const ringkasRek = ringkasPaguAnggaran(state, { subKegiatan: doc && doc.subKegiatan, kodeRekening: rekening && rekening.kode, pagu: paguRek, nilaiPaketIni: nilaiIni });
+  const ringkasSub = ringkasPaguAnggaran(state, { subKegiatan: doc.subKegiatan, pagu: Number(doc.pagu) || 0, nilaiPaketIni: nilaiIni });
+  const ringkasRek = ringkasPaguAnggaran(state, { subKegiatan: doc.subKegiatan, kodeRekening: rekening.kode, pagu: Number(rekening.pagu) || 0, nilaiPaketIni: nilaiIni });
   const ringkasKerja = pekerjaan
-    ? ringkasPaguAnggaran(state, { subKegiatan: doc && doc.subKegiatan, kodeRekening: rekening && rekening.kode, pekerjaan: pekerjaan.nama, pagu: paguKerja, nilaiPaketIni: nilaiIni })
+    ? ringkasPaguAnggaran(state, { subKegiatan: doc.subKegiatan, kodeRekening: rekening.kode, pekerjaan: pekerjaan.nama, pagu: Number(pekerjaan.pagu) || 0, nilaiPaketIni: nilaiIni })
     : null;
-  return `${tautan}
-    <p class="muted">Pilihan diambil dari DPA yang berlaku. Pagu mengikuti pekerjaan, atau rekening jika pekerjaan belum dipilih.</p>
-    <div class="field"><label>Kegiatan</label>
-      <select data-dpa-pilih="kegiatan">${kegiatanList.map((row) => opsiSelectDpa(row.nama, row.label, kegiatanTerpilih)).join("")}</select>
-    </div>
-    <div class="field"><label>Sub kegiatan</label>
-      <select data-dpa-pilih="subKegiatan">${subList.map((row) => opsiSelectDpa(row.id, labelSubKegiatanDpa(row), doc && doc.id)).join("")}</select>
-    </div>
-    <div class="field"><label>Kode rekening</label>
-      <select data-dpa-pilih="kodeRekening">${rekeningList.map((row) => opsiSelectDpa(row.kode, row.kode + (row.uraian ? " - " + row.uraian : "") + " · " + formatRupiah(row.pagu), rekening && rekening.kode)).join("")}</select>
-    </div>
-    <div class="field"><label>Pekerjaan</label>
-      <select data-dpa-pilih="pekerjaan">${pekerjaanList.length ? pekerjaanList.map((row) => opsiSelectDpa(row.nama, row.nama + " · " + formatRupiah(row.pagu), pekerjaan ? pekerjaan.nama : "")).join("") : `<option value="">Tidak ada rincian pekerjaan</option>`}</select>
-    </div>
+  return `<p class="muted">${escapeHtml(a.pekerjaan || rekening.uraian || rekening.kode)}</p>
     ${field("anggaran.sumberDana", "Sumber dana", a.sumberDana)}
     <div class="pagu-ringkas-blok">
       ${kartuPaguDpa("Sub kegiatan", ringkasSub)}
-      ${rekening ? kartuPaguDpa("Kode rekening " + rekening.kode, ringkasRek) : ""}
+      ${kartuPaguDpa("Kode rekening " + rekening.kode, ringkasRek)}
       ${ringkasKerja ? kartuPaguDpa("Pekerjaan", ringkasKerja) : ""}
     </div>`;
 }
 
 function renderInputPaket(state) {
-  if (typeof daftarDpaKatalog === "function" && daftarDpaKatalog(state).length && typeof terapkanPilihanAnggaranDpa === "function") {
-    const doc = dokumenDpaUntukAnggaran(state);
-    const rek = rekeningDpaUntukAnggaran(state);
-    const perluPekerjaan = rek && rek.pekerjaan && rek.pekerjaan.length && !(state.anggaran && state.anggaran.pekerjaan);
-    if (!doc || !rek || perluPekerjaan) {
-      terapkanPilihanAnggaranDpa(state, {});
-      if (typeof persist === "function") persist();
-    }
+  const anggaranLama = state.anggaran && state.anggaran.kodeRekening && !state.anggaran.dpaId;
+  if (anggaranLama && typeof daftarDpaKatalog === "function" && daftarDpaKatalog(state).length && typeof terapkanPilihanAnggaranDpa === "function") {
+    terapkanPilihanAnggaranDpa(state, {
+      kodeRekening: state.anggaran.kodeRekening,
+      pekerjaan: state.anggaran.pekerjaan || ""
+    });
+    if (typeof persist === "function") persist();
   }
   pastikanSumberKontrak(state.kontrak);
   const k = state.kontrak;
@@ -262,6 +319,10 @@ function renderInputPaket(state) {
     body = `${sumberKartu}
     <div class="card">
       <h3>Identitas paket</h3>
+      <div class="pilih-pagu-paket">
+        <h4>Pagu anggaran yang dipakai</h4>
+        ${renderPilihPaguPaket(state)}
+      </div>
       <div class="grid grid-2">
         <div class="field"><label>Jenis pengadaan</label><select data-path="kontrak.jenisPengadaan">${jenisOpsi}</select></div>
         <div class="field"><label>Jenis belanja</label>
