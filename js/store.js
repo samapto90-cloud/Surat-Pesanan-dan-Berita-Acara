@@ -53,7 +53,7 @@ function defaultTermin(n, bruto) {
 
 function getDefaultState() {
   return {
-    ui: { page: "dashboard", inputTab: "umum", selectedDoc1: "resume", selectedDoc2: "resume_pencairan", selectedTerminIdx: 0 },
+    ui: { page: "dashboard", inputTab: "umum", selectedDoc1: "resume", selectedDoc2: "resume_pencairan", selectedTerminIdx: 0, selectedPaketId: "paket-1", kontrakPicked: false },
     opd: {
       pemda: "PEMERINTAH KOTA BATAM",
       namaOpd: "DINAS PENDIDIKAN",
@@ -155,8 +155,52 @@ function getDefaultState() {
         { id: "it-3", uraian: "Penggantian inner fender", spek: "Penggantian spatbor dalam kiri dan kanan.", satuan: "Set", volHps: 1, hargaHps: 950000, volPen: 1, hargaPen: 950000, volNego: 1, hargaNego: 900000, ongkir: 0, hasil: "Baik/Cukup/Sesuai" }
       ]
     },
-    pencairan: [defaultTermin(1, 11200000)]
+    pencairan: [defaultTermin(1, 11200000)],
+    paketList: []
   };
+}
+
+function paketLabel(paket) {
+  const nomor = paket && paket.kontrak && paket.kontrak.nomor ? paket.kontrak.nomor.spk : "";
+  return nomor || "Nomor kontrak belum diisi";
+}
+
+function syncActivePaket(state) {
+  if (!state.paketList || !state.paketList.length) return;
+  const row = state.paketList.find((p) => p.id === state.ui.selectedPaketId) || state.paketList[0];
+  row.kontrak = state.kontrak;
+  row.pencairan = state.pencairan;
+  state.ui.selectedPaketId = row.id;
+}
+
+function loadPaket(state, id) {
+  syncActivePaket(state);
+  const row = state.paketList.find((p) => p.id === id) || state.paketList[0];
+  if (!row) return;
+  state.ui.selectedPaketId = row.id;
+  state.kontrak = row.kontrak;
+  state.pencairan = row.pencairan;
+  state.ui.selectedTerminIdx = 0;
+}
+
+function createPaket(state) {
+  syncActivePaket(state);
+  const n = state.paketList.length + 1;
+  const fresh = getDefaultState();
+  const year = state.opd.tahunAnggaran || "2026";
+  fresh.kontrak.namaPaket = "Paket baru " + n;
+  fresh.kontrak.nomor.spk = String(n).padStart(3, "0") + "/SP/DISDIK/I/" + year;
+  fresh.kontrak.nomor.sppbj = String(n).padStart(3, "0") + "/SPPBJ/DISDIK/I/" + year;
+  fresh.kontrak.nomor.spmk = String(n).padStart(3, "0") + "/SPMK/DISDIK/I/" + year;
+  fresh.kontrak.nomor.tkdn = String(n).padStart(3, "0") + "/TKDN/DISDIK/I/" + year;
+  const paket = {
+    id: "paket-" + Date.now(),
+    kontrak: fresh.kontrak,
+    pencairan: [defaultTermin(1, 0)]
+  };
+  state.paketList.push(paket);
+  loadPaket(state, paket.id);
+  return paket;
 }
 
 function emptyDpa() {
@@ -171,6 +215,20 @@ function ensureStateShape(state) {
   state.dpa.uploadedAt = state.dpa.uploadedAt || "";
   state.dpa.catatan = state.dpa.catatan || "";
   if (!state.ui) state.ui = getDefaultState().ui;
+  if (state.ui.kontrakPicked === undefined) state.ui.kontrakPicked = false;
+  if (!Array.isArray(state.paketList) || !state.paketList.length) {
+    state.paketList = [{
+      id: state.ui.selectedPaketId || "paket-1",
+      kontrak: state.kontrak,
+      pencairan: state.pencairan
+    }];
+  }
+  if (!state.ui.selectedPaketId || !state.paketList.find((p) => p.id === state.ui.selectedPaketId)) {
+    state.ui.selectedPaketId = state.paketList[0].id;
+  }
+  const active = state.paketList.find((p) => p.id === state.ui.selectedPaketId);
+  state.kontrak = active.kontrak;
+  state.pencairan = active.pencairan;
   return state;
 }
 
@@ -195,13 +253,13 @@ function loadState(year) {
     let raw = localStorage.getItem(yearStorageKey(y));
     if (!raw && y === "2026") raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      const fresh = getDefaultState();
+      const fresh = ensureStateShape(getDefaultState());
       fresh.opd.tahunAnggaran = y;
       return fresh;
     }
     const parsed = JSON.parse(raw);
-    if (!parsed || !parsed.opd || !parsed.kontrak || !parsed.pencairan) {
-      const fresh = getDefaultState();
+    if (!parsed || !parsed.opd || (!parsed.kontrak && !parsed.paketList)) {
+      const fresh = ensureStateShape(getDefaultState());
       fresh.opd.tahunAnggaran = y;
       return fresh;
     }
@@ -209,7 +267,7 @@ function loadState(year) {
     state.opd.tahunAnggaran = y;
     return state;
   } catch (e) {
-    const fresh = getDefaultState();
+    const fresh = ensureStateShape(getDefaultState());
     fresh.opd.tahunAnggaran = y;
     return fresh;
   }
@@ -218,6 +276,7 @@ function loadState(year) {
 function saveState(state) {
   const y = String((state && state.opd && state.opd.tahunAnggaran) || activeYear);
   setActiveYear(y);
+  syncActivePaket(state);
   localStorage.setItem(yearStorageKey(y), JSON.stringify(state));
 }
 
@@ -276,8 +335,12 @@ function runGuardrails(state) {
   const tot = calcTotals(state);
   const k = state.kontrak;
   const t = k.tanggal;
-  if (tot.totalKontrak > state.anggaran.pagu) {
-    issues.push({ level: "error", title: "Nilai kontrak melebihi pagu DPA", detail: `${formatRupiah(tot.totalKontrak)} > ${formatRupiah(state.anggaran.pagu)}` });
+  const totalSemua = (state.paketList || []).reduce((acc, paket) => {
+    const items = (paket.kontrak && paket.kontrak.items) || [];
+    return acc + items.reduce((sum, it) => sum + lineTotal(it, "volNego", "hargaNego"), 0);
+  }, 0) || tot.totalKontrak;
+  if (totalSemua > state.anggaran.pagu) {
+    issues.push({ level: "error", title: "Nilai kontrak melebihi pagu DPA", detail: `${formatRupiah(totalSemua)} > ${formatRupiah(state.anggaran.pagu)}` });
   }
   if (!hasDpaFile(state)) {
     issues.push({ level: "warn", title: "DPA rujukan belum diunggah", detail: "Unggah berkas DPA agar pagu, kegiatan, dan kode rekening dapat dicek terhadap dokumen anggaran." });
