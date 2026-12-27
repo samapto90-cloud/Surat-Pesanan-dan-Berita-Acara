@@ -52,6 +52,8 @@ function applyRoleChrome() {
   });
   document.getElementById("user-name").textContent = session ? session.nama : "-";
   document.getElementById("user-role").textContent = session ? roleLabel(auth, session.roleId) : "-";
+  const avatar = document.getElementById("user-avatar");
+  if (avatar) avatar.textContent = session && session.nama ? session.nama.trim().charAt(0).toUpperCase() : "A";
   const yearSwitch = document.getElementById("year-switch");
   yearSwitch.innerHTML = auth.years.map((y) => `<option value="${escapeHtml(y)}" ${session && session.year === y ? "selected" : ""}>${escapeHtml(y)}</option>`).join("");
   const resetBtn = document.getElementById("btn-reset");
@@ -105,6 +107,71 @@ function dashboardBayarRows() {
   return state.disbursements || [];
 }
 
+function sapaanHari() {
+  const jam = new Date().getHours();
+  if (jam < 11) return "Selamat pagi";
+  if (jam < 15) return "Selamat siang";
+  if (jam < 18) return "Selamat sore";
+  return "Selamat malam";
+}
+
+function dashLineChart(values) {
+  const w = 640;
+  const h = 210;
+  const padX = 16;
+  const padY = 18;
+  const max = Math.max(1, ...values);
+  const pts = values.map((nilai, i) => {
+    const x = padX + (i * (w - padX * 2)) / Math.max(1, values.length - 1);
+    const y = h - padY - (nilai / max) * (h - padY * 2);
+    return [x, y];
+  });
+  const line = pts.map((pt, i) => (i ? "L" : "M") + pt[0].toFixed(1) + " " + pt[1].toFixed(1)).join(" ");
+  const area = line + " L " + pts[pts.length - 1][0].toFixed(1) + " " + (h - padY) + " L " + pts[0][0].toFixed(1) + " " + (h - padY) + " Z";
+  const dots = pts.map((pt) => `<circle cx="${pt[0].toFixed(1)}" cy="${pt[1].toFixed(1)}" r="3.2" fill="#fff" stroke="#67e8f9" stroke-width="2"/>`).join("");
+  return `<svg class="dash-line" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="dashFill" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#c4b5fd" stop-opacity=".55"/>
+        <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="dashStroke" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#e9d5ff"/>
+        <stop offset="100%" stop-color="#67e8f9"/>
+      </linearGradient>
+    </defs>
+    <path d="${area}" fill="url(#dashFill)"/>
+    <path d="${line}" fill="none" stroke="url(#dashStroke)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    ${dots}
+  </svg>`;
+}
+
+function dashDonut(pct) {
+  const r = 54;
+  const c = 2 * Math.PI * r;
+  const dash = (Math.max(0, Math.min(100, pct)) / 100) * c;
+  return `<div class="dash-donut">
+    <svg viewBox="0 0 140 140" aria-hidden="true">
+      <defs>
+        <linearGradient id="donutStroke" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#c4b5fd"/>
+          <stop offset="100%" stop-color="#38bdf8"/>
+        </linearGradient>
+      </defs>
+      <circle cx="70" cy="70" r="${r}" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="12"/>
+      <circle cx="70" cy="70" r="${r}" fill="none" stroke="url(#donutStroke)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${dash.toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 70 70)"/>
+    </svg>
+    <div class="dash-donut-label"><strong>${pct}%</strong><span>Dibayar</span></div>
+  </div>`;
+}
+
+function dashKpiIcon(kind) {
+  if (kind === "bayar") return `<svg viewBox="0 0 24 24"><path d="M5 12.5 9.2 17 19 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  if (kind === "proses") return `<svg viewBox="0 0 24 24"><path d="M12 7v5l3 2M12 20a8 8 0 1 1 0-16 8 8 0 0 1 0 16Z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>`;
+  if (kind === "sisa") return `<svg viewBox="0 0 24 24"><path d="M5 8h14v10H5V8Zm0 3h14M9 15h3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>`;
+  return `<svg viewBox="0 0 24 24"><path d="M4 16.5 9 11l3.5 3.5L20 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+
 function renderDashboard() {
   const tot = calcTotals(state);
   const issues = runGuardrails(state);
@@ -137,12 +204,14 @@ function renderDashboard() {
   const nilaiKontrakSemua = (state.unifiedContracts || []).reduce((sum, row) => sum + (Number(row.nilaiKontrak) || 0), 0) || nilaiPaket || tot.totalKontrak;
   const sisaBayar = Math.max(0, nilaiKontrakSemua - totalBayar - totalProses);
   const pct = nilaiKontrakSemua ? Math.min(100, Math.round((totalBayar / nilaiKontrakSemua) * 100)) : 0;
+  const namaSapaan = session && session.nama ? session.nama : "Pengguna";
+  const warnaStatus = ["#c4b5fd", "#93c5fd", "#67e8f9", "#f0abfc", "#86efac"];
   return `<div class="dash-grid">
     <div class="hero">
       <div>
-        <div class="muted" style="color:#7dd3fc">${escapeHtml(state.opd.pemda)} · ${escapeHtml(state.opd.namaOpd)}</div>
-        <h2>${escapeHtml(state.kontrak.namaPaket)}</h2>
-        <p>${escapeHtml(typeof labelSumberProses === "function" ? labelSumberProses(state.kontrak) : state.kontrak.mode)} · ${escapeHtml(state.kontrak.mode)} · RUP ${escapeHtml(state.anggaran.kodeRup)} · TA ${escapeHtml(state.opd.tahunAnggaran)}${session ? " · " + escapeHtml(session.nama) + " (" + escapeHtml(roleLabel(auth, session.roleId)) + ")" : ""}</p>
+        <div class="muted">${escapeHtml(state.opd.pemda)} · ${escapeHtml(state.opd.namaOpd)}</div>
+        <h2>${escapeHtml(sapaanHari())}, ${escapeHtml(namaSapaan)}</h2>
+        <p>${escapeHtml(state.kontrak.namaPaket)} · ${escapeHtml(typeof labelSumberProses === "function" ? labelSumberProses(state.kontrak) : state.kontrak.mode)} · RUP ${escapeHtml(state.anggaran.kodeRup)} · TA ${escapeHtml(state.opd.tahunAnggaran)}</p>
       </div>
       <div class="row-actions">
         <button class="btn" data-nav="dpa">Rujukan DPA</button>
@@ -152,19 +221,24 @@ function renderDashboard() {
       </div>
     </div>
     <div class="dash-kpis">
-      <div class="card dash-kpi"><div class="muted">Total nilai kontrak</div><div class="kpi">${formatRupiah(nilaiKontrakSemua)}</div><div class="muted">${(state.unifiedContracts || []).length || (state.paketList || []).length} kontrak · ${(state.paketList || []).length} paket internal</div></div>
-      <div class="card dash-kpi"><div class="muted">Pembayaran selesai</div><div class="kpi">${formatRupiah(totalBayar)}</div><div class="muted">${sudah.length} transaksi lunas</div></div>
-      <div class="card dash-kpi"><div class="muted">Pembayaran tertunda</div><div class="kpi">${formatRupiah(totalProses)}</div><div class="muted">${proses.length} masih diproses</div></div>
-      <div class="card dash-kpi"><div class="muted">Sisa tagihan</div><div class="kpi">${formatRupiah(sisaBayar)}</div><div class="muted">${pct}% sudah dibayar · pagu ${formatRupiah(state.anggaran.pagu)}</div></div>
+      <div class="card dash-kpi"><div class="dash-kpi-ico violet">${dashKpiIcon("kontrak")}</div><div><div class="muted">Total nilai kontrak</div><div class="kpi">${formatRupiah(nilaiKontrakSemua)}</div><div class="muted">${(state.unifiedContracts || []).length || (state.paketList || []).length} kontrak · ${(state.paketList || []).length} paket internal</div></div></div>
+      <div class="card dash-kpi"><div class="dash-kpi-ico blue">${dashKpiIcon("bayar")}</div><div><div class="muted">Pembayaran selesai</div><div class="kpi">${formatRupiah(totalBayar)}</div><div class="dash-trend">${sudah.length} transaksi lunas</div></div></div>
+      <div class="card dash-kpi"><div class="dash-kpi-ico cyan">${dashKpiIcon("proses")}</div><div><div class="muted">Pembayaran tertunda</div><div class="kpi">${formatRupiah(totalProses)}</div><div class="muted">${proses.length} masih diproses</div></div></div>
+      <div class="card dash-kpi"><div class="dash-kpi-ico pink">${dashKpiIcon("sisa")}</div><div><div class="muted">Sisa tagihan</div><div class="kpi">${formatRupiah(sisaBayar)}</div><div class="muted">${pct}% sudah dibayar · pagu ${formatRupiah(state.anggaran.pagu)}</div></div></div>
     </div>
     <div class="dash-split">
       <div class="card">
         <h3>Nilai pembayaran bulanan</h3>
-        <div class="dash-bars">${bulan.map((nilai, i) => `<div class="dash-bar"><i style="height:${Math.max(8, Math.round((nilai / maxBulan) * 120))}px" title="${formatRupiah(nilai)}"></i><span>${["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"][i]}</span></div>`).join("")}</div>
+        <div class="kpi">${formatRupiah(totalBayar)}</div>
+        ${dashLineChart(bulan)}
+        <div class="dash-line-labels">${["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"].map((nama) => `<span>${nama}</span>`).join("")}</div>
       </div>
       <div class="card">
-        <h3>Status transaksi</h3>
-        <div class="dash-status">${statusHitung.map((row) => `<div class="dash-status-row"><span>${escapeHtml(row.label)}</span><div class="dash-meter"><span style="width:${Math.round((row.jumlah / maxStatus) * 100)}%"></span></div><strong>${row.jumlah}</strong></div>`).join("")}</div>
+        <h3>Progres pembayaran</h3>
+        <div class="dash-donut-wrap">
+          ${dashDonut(pct)}
+          <div class="dash-legend">${statusHitung.map((row, i) => `<div class="dash-legend-row"><span class="dash-dot" style="background:${warnaStatus[i]}"></span><span>${escapeHtml(row.label)}</span><strong>${row.jumlah}</strong></div>`).join("")}</div>
+        </div>
       </div>
     </div>
     <div class="dash-split">
@@ -177,7 +251,7 @@ function renderDashboard() {
       </div>
       <div class="card">
         <h3>Aktivitas terbaru</h3>
-        ${aktivitas.length ? aktivitas.map((row) => `<div class="dash-note"><strong>${escapeHtml(row.action)}</strong><div>${escapeHtml(row.detail)}</div><div class="muted">${escapeHtml(row.at)} · ${escapeHtml(row.nama)}</div></div>`).join("") : `<p class="muted">Belum ada aktivitas pada tahun ini.</p>`}
+        ${aktivitas.length ? aktivitas.map((row) => `<div class="dash-note"><div class="dash-note-ico">${dashKpiIcon("bayar")}</div><div><strong>${escapeHtml(row.action)}</strong><div>${escapeHtml(row.detail)}</div><div class="muted">${escapeHtml(row.at)} · ${escapeHtml(row.nama)}</div></div></div>`).join("") : `<p class="muted">Belum ada aktivitas pada tahun ini.</p>`}
       </div>
     </div>
     <div class="dash-split">

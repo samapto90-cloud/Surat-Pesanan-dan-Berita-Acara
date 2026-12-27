@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SP dan BA — Dinas Pendidikan Kota Batam</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23071428'/><text x='16' y='21' text-anchor='middle' fill='%2322d3ee' font-size='12' font-family='sans-serif'>SB</text></svg>" />
-  <link rel="stylesheet" href="css/app.css?v=20261227ui1" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='16' fill='%238b7cf6'/><text x='16' y='21' text-anchor='middle' fill='%23ffffff' font-size='12' font-family='sans-serif'>SB</text></svg>" />
+  <link rel="stylesheet" href="css/app.css?v=20261227ui2" />
 </head>
 <body>
   <div id="toast" class="toast no-print" hidden></div>
@@ -85,6 +85,13 @@
         <button type="button" data-nav="pengguna"><span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M12 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm-7 8a7 7 0 0 1 14 0" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></span><span class="nav-label">Pengguna & peran</span></button>
       </nav>
       <div class="sidebar-foot">
+        <div class="sidebar-user">
+          <div class="sidebar-avatar" id="user-avatar">A</div>
+          <div>
+            <strong id="user-name">-</strong>
+            <span id="user-role">-</span>
+          </div>
+        </div>
         <button type="button" class="btn btn-ghost" id="btn-reset">Reset data tahun ini</button>
         <small>sampan.sakubijak.com · TA <span id="ta-label">2026</span></small>
       </div>
@@ -102,10 +109,6 @@
         <div class="topbar-actions">
           <button type="button" class="btn icon-btn" id="btn-theme" aria-pressed="false" title="Ganti tema"></button>
           <label class="year-chip">Tahun <select id="year-switch"></select></label>
-          <div class="user-chip">
-            <strong id="user-name">-</strong>
-            <span id="user-role">-</span>
-          </div>
           <button type="button" class="btn" id="btn-guard">Cek konsistensi <span id="guard-count">0</span></button>
           <button type="button" class="btn btn-primary" id="btn-save">Simpan</button>
           <button type="button" class="btn" id="btn-logout">Keluar</button>
@@ -115,26 +118,26 @@
     </div>
   </div>
 
-  <script src="js/ui-chrome.js?v=20261227ui1"></script>
-  <script src="js/format.js?v=20261227ui1"></script>
-  <script src="js/files.js?v=20261227ui1"></script>
-  <script src="js/auth.js?v=20261227ui1"></script>
-  <script src="js/store.js?v=20261227ui1"></script>
-  <script src="js/input-paket.js?v=20261227ui1"></script>
-  <script src="js/koreksi.js?v=20261227ui1"></script>
-  <script src="js/negosiasi.js?v=20261227ui1"></script>
-  <script src="js/evaluasi.js?v=20261227ui1"></script>
-  <script src="js/sppbj.js?v=20261227ui1"></script>
-  <script src="js/penawaran.js?v=20261227ui1"></script>
-  <script src="js/hps.js?v=20261227ui1"></script>
-  <script src="js/undangan.js?v=20261227ui1"></script>
-  <script src="js/kontrak-cetak.js?v=20261227ui1"></script>
-  <script src="js/spmk.js?v=20261227ui1"></script>
-  <script src="js/pdn.js?v=20261227ui1"></script>
-  <script src="js/docs.js?v=20261227ui1"></script>
-  <script src="js/pencairan-klaster2.js?v=20261227ui1"></script>
-  <script src="js/pencairan.js?v=20261227ui1"></script>
-  <script src="js/pencairan-tahap2b.js?v=20261227ui1"></script>
-  <script src="js/app.js?v=20261227ui1"></script>
+  <script src="js/ui-chrome.js?v=20261227ui2"></script>
+  <script src="js/format.js?v=20261227ui2"></script>
+  <script src="js/files.js?v=20261227ui2"></script>
+  <script src="js/auth.js?v=20261227ui2"></script>
+  <script src="js/store.js?v=20261227ui2"></script>
+  <script src="js/input-paket.js?v=20261227ui2"></script>
+  <script src="js/koreksi.js?v=20261227ui2"></script>
+  <script src="js/negosiasi.js?v=20261227ui2"></script>
+  <script src="js/evaluasi.js?v=20261227ui2"></script>
+  <script src="js/sppbj.js?v=20261227ui2"></script>
+  <script src="js/penawaran.js?v=20261227ui2"></script>
+  <script src="js/hps.js?v=20261227ui2"></script>
+  <script src="js/undangan.js?v=20261227ui2"></script>
+  <script src="js/kontrak-cetak.js?v=20261227ui2"></script>
+  <script src="js/spmk.js?v=20261227ui2"></script>
+  <script src="js/pdn.js?v=20261227ui2"></script>
+  <script src="js/docs.js?v=20261227ui2"></script>
+  <script src="js/pencairan-klaster2.js?v=20261227ui2"></script>
+  <script src="js/pencairan.js?v=20261227ui2"></script>
+  <script src="js/pencairan-tahap2b.js?v=20261227ui2"></script>
+  <script src="js/app.js?v=20261227ui2"></script>
 </body>
 </html>
