@@ -237,6 +237,31 @@ table.data th { color: var(--muted); font-weight: 600; }
 .sign td { width: 50%; text-align: center; vertical-align: top; }
 .sign .space { height: 52px; }
 
+.k2-doc { color: #000; font-family: var(--serif); font-size: 10pt; line-height: 1.28; }
+.k2-doc .ka-kop { margin-bottom: 6px; padding-bottom: 4px; }
+.k2-doc .ka-title { margin: 4px 0 2px; font-size: 12pt; }
+.k2-doc .ka-nomor { margin: 0 0 6px; }
+.k2-doc .ka-p { margin: 0 0 6px; }
+.k2-meta, .k2-id { width: 100%; }
+.k2-meta { display: grid; grid-template-columns: 52mm 4mm minmax(0, 1fr); gap: 0 4px; margin: 0 0 1px; }
+.k2-id { border-collapse: collapse; margin: 4px 0 6px; }
+.k2-id td { vertical-align: top; padding: 1px 0; }
+.k2-id td:first-child { width: 48mm; }
+.k2-id td:nth-child(2) { width: 4mm; }
+.k2-pihak { margin: 0 0 6px; }
+.k2-pihak p { margin: 0 0 2px; }
+.k2-pasal { text-align: center; margin: 6px 0 4px; }
+.k2-terbilang { margin: 4px 0 6px; }
+.k2-table-8 { font-size: 7.2pt; }
+.k2-table-8 th, .k2-table-8 td { padding: 2px 3px; }
+.k2-pemeriksa { break-inside: avoid; page-break-inside: avoid; margin-top: 8px; }
+.k2-pemeriksa-title { text-align: center; font-weight: 700; margin-bottom: 4px; }
+.k2-sign { width: 100%; margin-top: 8px; border-collapse: collapse; break-inside: avoid; page-break-inside: avoid; }
+.k2-sign td { width: 50%; text-align: center; vertical-align: top; padding: 0 6px; }
+.k2-space { height: 16mm; }
+.k2-nama { font-weight: 700; text-decoration: underline; }
+.k2-ttd-tengah { text-align: center; margin-top: 6px; break-inside: avoid; page-break-inside: avoid; }
+
 .paper.paper-ka { color: #000; background: #fff; box-shadow: none; padding: 12mm 12mm 14mm 14mm; }
 .paper.paper-a4-doc { width: 210mm; min-height: 297mm; }
 .paper.paper-f4 { width: 215mm; min-height: 330mm; }
@@ -478,6 +503,7 @@ table.data th { color: var(--muted); font-weight: 600; }
   .paper-a4 { width: 190mm; min-height: 277mm; height: 277mm; padding: 0; }
   .paper.paper-ka, .paper.paper-a4-doc, .paper.paper-f4, .paper.paper-ka.landscape { width: 100%; min-height: auto; padding: 0; color: #000; }
   .ka-table thead { display: table-header-group; }
-  .ka-table tr, .ka-close, .sppbj-close { break-inside: avoid; page-break-inside: avoid; }
+  .ka-table tr, .ka-close, .sppbj-close, .k2-sign, .k2-pemeriksa, .k2-ttd-tengah { break-inside: avoid; page-break-inside: avoid; }
+  .k2-doc { font-size: 9.5pt; }
   .kop img, .ka-logo img { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }

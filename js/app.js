@@ -88,6 +88,7 @@ function navigate(page) {
   }
   if (page === "pencairan") {
     view.innerHTML = renderPencairanPembayaranPage(state);
+    if (state.ui.cairDetailId && state.ui.cairDetailTab === "cetak" && typeof applyKlaster2PrintPage === "function") applyKlaster2PrintPage(state);
     document.getElementById("page-sub").textContent = state.ui.cairDetailId
       ? "Detail pencairan dan 17 dokumen cetak"
       : "Riwayat pembayaran, kontrak siap cair, dan kartu kendali pagu";

@@ -62,6 +62,28 @@ function kalimatTanggalLengkap(dateStr) {
   return `Pada hari ${HARI[d.getDay()]} tanggal ${terbilangCore(d.getDate())} bulan ${BULAN[d.getMonth()]} tahun ${terbilangCore(d.getFullYear())}`;
 }
 
+function formatTanggalHariIndo(date) {
+  const d = parseDateSafe(date);
+  if (!d || isNaN(d.getTime())) {
+    return { hari: "-", tanggalEyd: "-", tanggalAngka: "-", tanggalPanjang: "-", bulan: "-", tahunEyd: "-" };
+  }
+  const hari = HARI[d.getDay()];
+  const tanggalEyd = terbilangCore(d.getDate());
+  const bulan = BULAN[d.getMonth()];
+  const tahunEyd = terbilangCore(d.getFullYear());
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const tanggalAngka = `${dd} - ${mm} - ${d.getFullYear()}`;
+  return {
+    hari,
+    tanggalEyd,
+    tanggalAngka,
+    tanggalPanjang: `Pada hari ${hari} tanggal ${tanggalEyd} bulan ${bulan} tahun ${tahunEyd} (${tanggalAngka})`,
+    bulan,
+    tahunEyd
+  };
+}
+
 function formatTanggalDdMmYyyy(dateStr) {
   const d = parseDateSafe(dateStr);
   if (!d || isNaN(d.getTime())) return "-";
