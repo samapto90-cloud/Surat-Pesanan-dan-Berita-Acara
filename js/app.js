@@ -24,6 +24,16 @@ function toast(msg) {
 
 function persist() { saveState(state); }
 
+function pembayaranTerkunci(disb) {
+  return Boolean(disb && ["TTD_TERUPLOAD", "INPUT_SIPD_RI", "SUDAH_DIBAYAR", "DIARSIPKAN"].includes(disb.status));
+}
+
+function bolehUbahPencairanAktif() {
+  if (akunAdmin(session)) return true;
+  const disb = typeof disbursementById === "function" ? disbursementById(state, state.ui.cairDetailId) : null;
+  return !pembayaranTerkunci(disb);
+}
+
 function currentYear() {
   return (session && session.year) || state.opd.tahunAnggaran || "2026";
 }
@@ -31,7 +41,7 @@ function currentYear() {
 function noteActivity(action, detail) {
   if (!session) return;
   logActivity(auth, session, action, detail);
-  auth = loadAuth();
+  auth = migrateLegacyAuth(loadAuth());
 }
 
 function koreksiPaperClass(state) {
@@ -97,7 +107,7 @@ function navigate(page) {
       ? "Detail pencairan dan dokumen cetak"
       : "Riwayat pembayaran, kontrak siap cair, dan kartu kendali pagu";
     const disb = typeof disbursementById === "function" ? disbursementById(state, state.ui.cairDetailId) : null;
-    if (disb && ["TTD_TERUPLOAD", "INPUT_SIPD_RI", "SUDAH_DIBAYAR", "DIARSIPKAN"].includes(disb.status)) {
+    if (disb && !akunAdmin(session) && ["TTD_TERUPLOAD", "INPUT_SIPD_RI", "SUDAH_DIBAYAR", "DIARSIPKAN"].includes(disb.status)) {
       view.querySelectorAll(".card input, .card select, .card textarea").forEach((el) => {
         if (el.matches("[data-cair-rincian-bagian], [data-cair-kontrak-bagian], [data-cair-dokumen-pilih], [data-cair-doc-pilih]")) return;
         el.disabled = true;
@@ -407,11 +417,14 @@ function renderKontrakPicker() {
     <h3>Pilih nomor dokumen kontrak</h3>
     <p class="muted">HPS dan berita acara baru muncul setelah nomor kontrak dipilih.</p>
     <div class="contract-pick">
-      ${state.paketList.map((paket) => `<button type="button" class="contract-card" data-pick-paket="${escapeHtml(paket.id)}">
+      ${state.paketList.map((paket) => `<div class="contract-pick-item">
+        <button type="button" class="contract-card" data-pick-paket="${escapeHtml(paket.id)}">
         <strong>${escapeHtml(paketLabel(paket))}</strong>
         <span>${escapeHtml(paket.kontrak.namaPaket || "Paket belum diisi")}</span>
         <small>${escapeHtml(typeof labelSumberProses === "function" ? labelSumberProses(paket.kontrak) : paket.kontrak.mode)} · ${escapeHtml(paket.kontrak.mode)} · ${formatTanggalIndo(paket.kontrak.tanggal.spk)}</small>
-      </button>`).join("")}
+      </button>
+        ${akunAdmin(session) ? `<button type="button" class="btn btn-small btn-danger" data-del-paket-id="${escapeHtml(paket.id)}">Hapus</button>` : ""}
+      </div>`).join("")}
     </div>
     ${canEdit ? `<div class="row-actions" style="margin-top:14px"><button type="button" class="btn btn-primary" id="btn-add-paket">Tambah nomor kontrak</button></div>` : ""}
   </div>`;
@@ -448,7 +461,7 @@ function renderKontrakPage() {
       <div><strong>${escapeHtml(state.kontrak.nomor.spk || "Nomor kontrak")}</strong><div class="muted">${escapeHtml(state.kontrak.namaPaket)}</div></div>
       <div class="row-actions">
         <button type="button" class="btn" id="btn-change-paket">Ganti nomor kontrak</button>
-        ${state.paketList.length > 1 && (canEditPage(auth, session, "kontrak") || canEditPage(auth, session, "input")) ? `<button type="button" class="btn btn-danger" id="btn-del-paket">Hapus paket</button>` : ""}
+        ${(akunAdmin(session) || (state.paketList.length > 1 && (canEditPage(auth, session, "kontrak") || canEditPage(auth, session, "input")))) ? `<button type="button" class="btn btn-danger" id="btn-del-paket">Hapus paket</button>` : ""}
       </div>
     </div>
     <div class="doc-layout">
@@ -676,6 +689,9 @@ document.addEventListener("click", (e) => {
     }
   }
   if (state.ui.page === "pencairan" || e.target.closest("#cair-modal") || e.target.closest("[data-cair-add]")) {
+    const ubahCair = e.target.closest("[data-cair-add], [data-cair-buat], [data-cair-save], [data-cair-item-add], [data-cair-item-del], [data-cair-hapus], [data-cair-next], [data-cair-mode], [data-cair-realisasi]");
+    if (ubahCair && session && !canEditPage(auth, session, "pencairan")) return;
+    if (ubahCair && !e.target.closest("#cair-modal") && e.target.closest("[data-cair-item-add], [data-cair-item-del]") && !bolehUbahPencairanAktif()) return;
     const handled = handlePencairanClick(e, state);
     if (handled) {
       if (e.target.closest("[data-cair-print]")) return;
@@ -754,6 +770,26 @@ document.addEventListener("click", (e) => {
     state.ui.selectedDoc1 = nextDoc;
     navigate("kontrak");
   }
+  const delPaketId = e.target.closest("[data-del-paket-id]");
+  if (delPaketId) {
+    if (!akunAdmin(session)) return;
+    const paket = state.paketList.find((row) => row.id === delPaketId.dataset.delPaketId);
+    if (!paket) return;
+    const nama = (paket.kontrak && paket.kontrak.namaPaket) || "Paket ini";
+    const nomor = paket.kontrak && paket.kontrak.nomor && paket.kontrak.nomor.spk ? paket.kontrak.nomor.spk : "";
+    document.getElementById("confirm").hidden = false;
+    document.getElementById("confirm-title").textContent = "Hapus dokumen kontrak ini?";
+    document.getElementById("confirm-desc").textContent = nama + (nomor ? " (" + nomor + ")" : "") + " beserta pembayaran terkait akan dihapus.";
+    confirmCb = () => {
+      const dihapus = hapusPaketById(state, paket.id, { kosongkanTerakhir: true });
+      if (!dihapus) return toast("Dokumen kontrak tidak ditemukan.");
+      persist();
+      noteActivity("Hapus dokumen kontrak", (dihapus.kontrak && dihapus.kontrak.namaPaket) || dihapus.id);
+      navigate("kontrak");
+      toast("Dokumen kontrak dihapus.");
+    };
+    return;
+  }
   const pickPaket = e.target.closest("[data-pick-paket]");
   if (pickPaket) {
     loadPaket(state, pickPaket.dataset.pickPaket);
@@ -774,8 +810,9 @@ document.addEventListener("click", (e) => {
     toast("Nomor kontrak baru dibuat. Isi datanya di Input Paket.");
   }
   if (e.target.id === "btn-del-paket") {
-    if (!(canEditPage(auth, session, "input") || canEditPage(auth, session, "kontrak"))) return;
-    if (state.paketList.length <= 1) return toast("Minimal satu paket.");
+    const admin = akunAdmin(session);
+    if (!admin && !(canEditPage(auth, session, "input") || canEditPage(auth, session, "kontrak"))) return;
+    if (!admin && state.paketList.length <= 1) return toast("Minimal satu paket.");
     const nama = state.kontrak.namaPaket || "Paket ini";
     const nomor = state.kontrak.nomor && state.kontrak.nomor.spk ? state.kontrak.nomor.spk : "";
     const halaman = state.ui.page;
@@ -783,7 +820,7 @@ document.addEventListener("click", (e) => {
     document.getElementById("confirm-title").textContent = "Hapus paket ini?";
     document.getElementById("confirm-desc").textContent = nama + (nomor ? " (" + nomor + ")" : "") + " beserta dokumen kontrak dan pencairan terkait akan dihapus.";
     confirmCb = () => {
-      const dihapus = hapusPaketAktif(state);
+      const dihapus = hapusPaketAktif(state, { kosongkanTerakhir: admin });
       if (!dihapus) return toast("Minimal satu paket.");
       persist();
       noteActivity("Hapus paket", (dihapus.kontrak && dihapus.kontrak.namaPaket) || dihapus.id);
@@ -1111,6 +1148,9 @@ document.addEventListener("input", (e) => {
     return;
   }
   if (t && state.ui.page === "pencairan") {
+    const lihatSaja = t.dataset.cairFilter || t.dataset.cairRincianBagian !== undefined || t.dataset.cairKontrakBagian !== undefined || t.dataset.cairDokumenPilih !== undefined || t.dataset.cairDocPilih !== undefined || t.dataset.cairKertas !== undefined;
+    if (!lihatSaja && session && !canEditPage(auth, session, "pencairan")) return;
+    if (!lihatSaja && !bolehUbahPencairanAktif()) return;
     const handled = handlePencairanInput(e, state);
     if (handled) {
       persist();
@@ -1153,6 +1193,9 @@ document.addEventListener("change", (e) => {
     return;
   }
   if (t && (state.ui.page === "pencairan" || t.closest("#cair-modal"))) {
+    const lihatSaja = t.dataset.cairFilter || t.dataset.cairRincianBagian !== undefined || t.dataset.cairKontrakBagian !== undefined || t.dataset.cairDokumenPilih !== undefined || t.dataset.cairDocPilih !== undefined || t.dataset.cairKertas !== undefined;
+    if (!lihatSaja && session && !canEditPage(auth, session, "pencairan")) return;
+    if (!lihatSaja && !t.closest("#cair-modal") && !bolehUbahPencairanAktif()) return;
     const handled = handlePencairanInput(e, state);
     if (handled) {
       persist();
@@ -1406,7 +1449,8 @@ function showLogin() {
 
 async function enterApp(nextSession, page) {
   session = nextSession;
-  auth = loadAuth();
+  if (session) session.roleId = mapLegacyRole(session.roleId);
+  auth = migrateLegacyAuth(loadAuth());
   setActiveYear(session.year);
   state = await hydrateState(session.year);
   document.getElementById("login-screen").hidden = true;
