@@ -956,7 +956,25 @@ document.addEventListener("click", (e) => {
     }
   }
   if (e.target.id === "adm-add-user") {
-    api("/api/admin/users", { method: "POST", body: JSON.stringify({ email: document.getElementById("adm-email").value, nama: document.getElementById("adm-nama").value, password: document.getElementById("adm-pass").value, role: "OPERATOR", subKegiatanScopes: [document.getElementById("adm-scope").value || "*"] }) }).then(() => navigate("admin")).catch((err) => toast(err.message));
+    const usernameEl = document.getElementById("adm-username") || document.getElementById("adm-email");
+    const roleEl = document.getElementById("adm-role");
+    api("/api/admin/users", { method: "POST", body: JSON.stringify({
+      username: usernameEl ? usernameEl.value : "",
+      email: usernameEl ? usernameEl.value : "",
+      nama: document.getElementById("adm-nama").value,
+      password: document.getElementById("adm-pass").value,
+      role: roleEl ? roleEl.value : "OPERATOR",
+      subKegiatanScopes: [((document.getElementById("adm-scope") || {}).value) || "*"]
+    }) }).then(() => navigate("admin")).catch((err) => toast(err.message));
+  }
+  const delHostUser = e.target.closest("[data-del-host-user]");
+  if (delHostUser) deleteHostingerUser(delHostUser.dataset.delHostUser);
+  const delApiUser = e.target.closest("[data-del-api-user]");
+  if (delApiUser) {
+    document.getElementById("confirm").hidden = false;
+    document.getElementById("confirm-title").textContent = "Hapus akun?";
+    document.getElementById("confirm-desc").textContent = "Akun ini tidak bisa masuk lagi setelah dihapus.";
+    confirmCb = () => api("/api/admin/users/" + encodeURIComponent(delApiUser.dataset.delApiUser), { method: "PATCH", body: JSON.stringify({ isActive: false }) }).then(() => { navigate("admin"); toast("Akun dihapus."); }).catch((err) => toast(err.message));
   }
   const revoke = e.target.closest("[data-revoke-session]");
   if (revoke) api("/api/admin/sessions/" + revoke.dataset.revokeSession + "/revoke", { method: "POST", body: "{}" }).then(() => navigate("admin")).catch((err) => toast(err.message));
@@ -1481,7 +1499,7 @@ async function addUserFromForm() {
   auth.users.push({ id: "user-" + Date.now(), username, nama, roleId, salt, passwordHash: await hashPassword(password, salt), active: true });
   saveAuth(auth);
   noteActivity("Tambah pengguna", username + " sebagai " + roleLabel(auth, roleId));
-  navigate("pengguna");
+  navigate(state.ui.page === "admin" ? "admin" : "pengguna");
   toast("Pengguna disimpan.");
 }
 
@@ -1498,8 +1516,21 @@ function deleteUser(id) {
     auth.users = auth.users.filter((u) => u.id !== id);
     saveAuth(auth);
     noteActivity("Hapus pengguna", user.username);
-    navigate("pengguna");
+    navigate(state.ui.page === "admin" ? "admin" : "pengguna");
     toast("Pengguna dihapus.");
+  };
+}
+
+function deleteHostingerUser(username) {
+  if (!username) return;
+  if (session && session.username === username) return toast("Akun yang sedang dipakai tidak bisa dihapus.");
+  document.getElementById("confirm").hidden = false;
+  document.getElementById("confirm-title").textContent = "Hapus akun?";
+  document.getElementById("confirm-desc").textContent = username + " tidak bisa masuk lagi setelah dihapus.";
+  confirmCb = () => {
+    api("/api/admin/users/" + encodeURIComponent(username), { method: "DELETE" })
+      .then(() => { navigate("admin"); toast("Akun dihapus."); })
+      .catch((err) => toast(err.message));
   };
 }
 

@@ -164,6 +164,7 @@ async function ensureLocalUsers(auth) {
 
 async function ensureAuthReady() {
   if (typeof apiAvailable === "function" && await apiAvailable()) return emptyAuth();
+  if (typeof hostingerSyncAvailable === "function" && await hostingerSyncAvailable()) return emptyAuth();
   return ensureLocalUsers(loadAuth());
 }
 
@@ -190,15 +191,9 @@ async function verifyLocalLogin(username, password, year) {
 }
 
 async function verifyLogin(username, password, year) {
-  if (typeof apiAvailable === "function" && !(await apiAvailable())) {
-    const local = await verifyLocalLogin(username, password, year);
-    if (local.ok && typeof hostingerSyncAvailable === "function" && await hostingerSyncAvailable()) {
-      try {
-        await api("/api/auth/login", { method: "POST", body: JSON.stringify({ login: username, password, year }) });
-      } catch (e) {}
-    }
-    return local;
-  }
+  const hostinger = typeof hostingerSyncAvailable === "function" && await hostingerSyncAvailable();
+  const fastify = typeof apiAvailable === "function" && await apiAvailable();
+  if (!hostinger && !fastify) return verifyLocalLogin(username, password, year);
   try {
     const result = await api("/api/auth/login", { method: "POST", body: JSON.stringify({ login: username, password, year }) });
     if (result.mfaRequired) return { ok: true, mfa: true, enroll: result.mfaEnroll, year: String(year), user: result.user };
@@ -211,15 +206,14 @@ async function verifyLogin(username, password, year) {
 }
 
 async function restoreApiSession(year) {
-  if (typeof apiAvailable === "function" && !(await apiAvailable())) {
+  const hostinger = typeof hostingerSyncAvailable === "function" && await hostingerSyncAvailable();
+  const fastify = typeof apiAvailable === "function" && await apiAvailable();
+  if (!hostinger && !fastify) {
     const session = loadSession();
     if (!session) return null;
     session.roleId = mapLegacyRole(session.roleId);
     session.year = String(year || session.year || "2026");
     saveSession(session);
-    if (typeof hostingerSyncAvailable === "function" && await hostingerSyncAvailable()) {
-      try { await api("/api/auth/me"); } catch (e) {}
-    }
     return session;
   }
   try {

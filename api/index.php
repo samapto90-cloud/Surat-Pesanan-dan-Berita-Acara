@@ -54,6 +54,13 @@ function ensureSchema(PDO $pdo): void {
 }
 
 function seedUsers(PDO $pdo): void {
+  $count = (int) $pdo->query("SELECT COUNT(*) FROM app_user")->fetchColumn();
+  if ($count > 0) {
+    $admins = (int) $pdo->query("SELECT COUNT(*) FROM app_user WHERE role_id = 'ADMIN' AND active = 1")->fetchColumn();
+    if ($admins > 0) return;
+    $pdo->prepare("INSERT INTO app_user (username, nama, role_id, password_hash, active) VALUES (?, ?, ?, ?, 1) ON DUPLICATE KEY UPDATE role_id = 'ADMIN', active = 1")->execute(["admin", "Admin Aplikasi", "ADMIN", password_hash("Admin#2026", PASSWORD_DEFAULT)]);
+    return;
+  }
   $starters = [
     ["admin", "Admin Aplikasi", "ADMIN", "Admin#2026"],
     ["operator", "Operator", "OPERATOR", "Susun#2026"],
@@ -61,13 +68,26 @@ function seedUsers(PDO $pdo): void {
     ["pemeriksa", "Pemeriksa Dokumen", "PEMERIKSA", "Cek#2026"],
     ["bendahara", "Bendahara", "OPERATOR", "Bayar#2026"]
   ];
-  $find = $pdo->prepare("SELECT username FROM app_user WHERE username = ?");
   $insert = $pdo->prepare("INSERT INTO app_user (username, nama, role_id, password_hash, active) VALUES (?, ?, ?, ?, 1)");
   foreach ($starters as $row) {
-    $find->execute([$row[0]]);
-    if ($find->fetch()) continue;
     $insert->execute([$row[0], $row[1], $row[2], password_hash($row[3], PASSWORD_DEFAULT)]);
   }
+}
+
+function requireAdmin(PDO $pdo): array {
+  $user = currentUser($pdo);
+  if (!$user) respond(401, ["error" => "Masuk dulu sebagai admin."]);
+  if (($user["role_id"] ?? "") !== "ADMIN") respond(403, ["error" => "Hanya admin yang dapat mengelola akun."]);
+  return $user;
+}
+
+function publicUserRow(array $row): array {
+  return [
+    "username" => $row["username"],
+    "nama" => $row["nama"],
+    "role" => $row["role_id"],
+    "active" => (int) $row["active"] === 1
+  ];
 }
 
 function readJsonBody(): array {
@@ -91,10 +111,11 @@ function currentUser(PDO $pdo): ?array {
 }
 
 function setSessionCookie(string $token, int $expires): void {
+  $https = (!empty($_SERVER["HTTPS"]) && $_SERVER["HTTPS"] !== "off") || ((string) ($_SERVER["SERVER_PORT"] ?? "") === "443");
   setcookie("spba_hostinger", $token, [
     "expires" => $expires,
     "path" => "/",
-    "secure" => true,
+    "secure" => $https,
     "httponly" => true,
     "samesite" => "Lax"
   ]);
@@ -202,6 +223,44 @@ if ($uri === "/api/auth/logout" && $method === "POST") {
   if ($token !== "") $pdo->prepare("DELETE FROM app_session WHERE token = ?")->execute([$token]);
   setSessionCookie("", time() - 3600);
   respond(200, ["ok" => true]);
+}
+
+if ($uri === "/api/admin/users" && $method === "GET") {
+  requireAdmin($pdo);
+  $rows = $pdo->query("SELECT username, nama, role_id, active FROM app_user ORDER BY role_id, username")->fetchAll();
+  respond(200, ["users" => array_map("publicUserRow", $rows)]);
+}
+
+if ($uri === "/api/admin/users" && $method === "POST") {
+  requireAdmin($pdo);
+  $body = readJsonBody();
+  $username = strtolower(trim((string) ($body["username"] ?? $body["login"] ?? $body["email"] ?? "")));
+  $nama = trim((string) ($body["nama"] ?? ""));
+  $password = (string) ($body["password"] ?? "");
+  $role = strtoupper(trim((string) ($body["role"] ?? "OPERATOR")));
+  if (!preg_match("/^[a-z0-9._-]{3,64}$/", $username)) respond(422, ["error" => "Nama pengguna harus 3 sampai 64 karakter, huruf kecil, angka, titik, garis bawah, atau strip."]);
+  if ($nama === "" || strlen($nama) > 160) respond(422, ["error" => "Isi nama lengkap akun."]);
+  if (strlen($password) < 8) respond(422, ["error" => "Kata sandi minimal 8 karakter."]);
+  if (!in_array($role, ["OPERATOR", "PEMERIKSA"], true)) respond(422, ["error" => "Admin hanya dapat membuat akun operator atau pemeriksa."]);
+  $find = $pdo->prepare("SELECT username FROM app_user WHERE username = ?");
+  $find->execute([$username]);
+  if ($find->fetch()) respond(409, ["error" => "Nama pengguna sudah dipakai."]);
+  $pdo->prepare("INSERT INTO app_user (username, nama, role_id, password_hash, active) VALUES (?, ?, ?, ?, 1)")->execute([$username, $nama, $role, password_hash($password, PASSWORD_DEFAULT)]);
+  respond(201, ["user" => ["username" => $username, "nama" => $nama, "role" => $role, "active" => true]]);
+}
+
+if (preg_match("#^/api/admin/users/([a-z0-9._-]{3,64})$#", $uri, $match) && $method === "DELETE") {
+  $admin = requireAdmin($pdo);
+  $username = $match[1];
+  if ($username === $admin["username"]) respond(422, ["error" => "Akun yang sedang dipakai tidak bisa dihapus."]);
+  $stmt = $pdo->prepare("SELECT username, nama, role_id, active FROM app_user WHERE username = ?");
+  $stmt->execute([$username]);
+  $target = $stmt->fetch();
+  if (!$target) respond(404, ["error" => "Akun tidak ditemukan."]);
+  if (($target["role_id"] ?? "") === "ADMIN") respond(422, ["error" => "Akun admin tidak dihapus dari panel ini."]);
+  $pdo->prepare("DELETE FROM app_session WHERE username = ?")->execute([$username]);
+  $pdo->prepare("DELETE FROM app_user WHERE username = ?")->execute([$username]);
+  respond(200, ["ok" => true, "username" => $username]);
 }
 
 if (preg_match("#^/api/workspace/([0-9]{4})$#", $uri, $match)) {
