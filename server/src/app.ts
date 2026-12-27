@@ -12,7 +12,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import type { Role, User } from "@prisma/client";
+import type { Prisma, PrismaClient, Role, User } from "@prisma/client";
 import { prisma } from "./db.js";
 import { allowedOrigins, type Env } from "./env.js";
 import { decryptField, digitsOnly, encryptField, hmacHex, maskLast4, randomToken, sha256Hex } from "./security/crypto.js";
@@ -30,7 +30,15 @@ import {
 import { assertSafeUpload } from "./security/upload.js";
 import { sanitizeFilename, sanitizeFolderSegment, sanitizeSpreadsheetCell } from "./security/sanitize.js";
 import { writeAuditLog, verifyAuditChain } from "./services/audit.js";
-import { blockersOf, evaluateGuards, validateNipGender } from "./services/smartAudit.js";
+import {
+  blockersOf,
+  evaluateGuards,
+  findingsOf,
+  mapMetodePengadaan,
+  validateNipAgainstProfile,
+  type EvaluateGuardsInput,
+  type OfficialCheckInput
+} from "./services/smartAudit.js";
 import { readUpload, storeUpload } from "./services/drive.js";
 import { isImmutablePaid, isLockedStatus, nextStatus } from "./services/workflow.js";
 import { clientIp, httpError, sendError } from "./http.js";
@@ -40,6 +48,7 @@ import { zipBuffers } from "./zip.js";
 const uuid = z.string().uuid();
 
 type Authed = { user: User; sessionId: string; actorMode: string };
+type PrismaTx = Prisma.TransactionClient | PrismaClient;
 
 function actorMode(user: User): string {
   return user.role === "ADMIN" ? "ADMIN_OVERRIDE" : "OPERATOR";
@@ -322,17 +331,21 @@ export async function buildApp(env: Env) {
     }).strict().parse(req.body);
     if (!inScope(auth.user, body.subKegiatan)) throw httpError(403, "Di luar lingkup subkegiatan");
     const created = await prisma.$transaction(async (tx) => {
-      const pagu = await tx.$queryRaw<Array<{ id: string; paguAktif: string }>>`
-        SELECT id, "paguAktif" FROM "MasterPaguRekening"
-        WHERE "tahunAnggaran" = ${body.tahunAnggaran} AND "kodeRekening" = ${body.kodeRekening}
-        ORDER BY versi DESC LIMIT 1 FOR UPDATE`;
-      if (!pagu[0]) throw httpError(400, "Pagu rekening belum diatur");
-      const used = await tx.contract.aggregate({
-        where: { tahunAnggaran: body.tahunAnggaran, kodeRekening: body.kodeRekening },
-        _sum: { nilaiKontrak: true }
-      });
-      const total = Number(used._sum.nilaiKontrak || 0) + body.nilaiKontrak;
-      if (total > Number(pagu[0].paguAktif)) throw httpError(409, "Nilai kontrak melebihi pagu aktif");
+      const penyedia = body.penyediaId ? await tx.penyedia.findUnique({ where: { id: body.penyediaId } }) : null;
+      const guards = await evaluateGuards(tx, await buildGuardInput(tx, {
+        tahunAnggaran: body.tahunAnggaran,
+        kodeRekening: body.kodeRekening,
+        metode: body.metode,
+        namaPaket: body.namaPaket,
+        nilaiKontrak: body.nilaiKontrak,
+        nilaiBrutoPengajuan: 0,
+        npwpHash: penyedia?.npwpHash || "",
+        nomorKontrak: body.nomorKontrak,
+        payload: body.payload
+      }));
+      if (guards.blockers.some((issue) => issue.code === "PAGU_NOT_FOUND")) throw httpError(400, guards.blockers.find((issue) => issue.code === "PAGU_NOT_FOUND")!.message);
+      if (guards.blockers.some((issue) => issue.code === "OVER_BUDGET")) throw httpError(409, guards.blockers.find((issue) => issue.code === "OVER_BUDGET")!.message);
+      if (guards.blockers.length) throw httpError(422, guards.blockers[0].message);
       return tx.contract.create({
         data: {
           tahunAnggaran: body.tahunAnggaran,
@@ -450,28 +463,111 @@ export async function buildApp(env: Env) {
     return updated;
   });
 
-  async function loadGuards(contractId: string, disbursementId?: string) {
-    const contract = await prisma.contract.findUnique({ where: { id: contractId }, include: { penyedia: true } });
+  function asDate(value: unknown): Date | null {
+    if (!value) return null;
+    const date = value instanceof Date ? value : new Date(String(value));
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+
+  function timelineFromPayload(payload: Record<string, unknown>, tanggalBayar?: Date | null): EvaluateGuardsInput["timeline"] {
+    const kontrak = (payload.kontrak || {}) as Record<string, unknown>;
+    const tanggal = (kontrak.tanggal || {}) as Record<string, unknown>;
+    const pencairan = Array.isArray(payload.pencairan) ? payload.pencairan as Array<Record<string, unknown>> : [];
+    const term = pencairan[0] || payload;
+    return {
+      undangan: asDate(tanggal.undangan),
+      penawaran: asDate(tanggal.penawaran),
+      evaluasi: asDate(tanggal.evaluasi),
+      nego: asDate(tanggal.negosiasi || tanggal.nego),
+      sppbj: asDate(tanggal.sppbj),
+      spk: asDate(tanggal.spk),
+      spmk: asDate(tanggal.spmk),
+      ppbj: asDate(term.tglPpbj),
+      bapp: asDate(term.tglBapp),
+      bast: asDate(term.tglBast),
+      baPeny: asDate(term.tglBaPeny),
+      baPemAdm: asDate(term.tglBaPemAdm),
+      baPemb: asDate(term.tglBaPemb),
+      tanggalBayar: tanggalBayar || asDate(term.tanggalBayar)
+    };
+  }
+
+  function docNumbersFrom(payload: Record<string, unknown>, nomorKontrak?: string): EvaluateGuardsInput["docNumbers"] {
+    const kontrak = (payload.kontrak || {}) as Record<string, unknown>;
+    return [
+      { jenis: "SPK", nomor: String(nomorKontrak || kontrak.nomor || payload.noSPK || "") },
+      { jenis: "SPMK", nomor: String(payload.noSpmk || kontrak.noSpmk || "") },
+      { jenis: "SPPBJ", nomor: String(payload.noSppbj || kontrak.noSppbj || "") },
+      { jenis: "BAST", nomor: String(payload.noBast || "") },
+      { jenis: "BAPEMB", nomor: String(payload.noBaPemb || "") }
+    ];
+  }
+
+  async function officialsFrom(tx: PrismaTx): Promise<OfficialCheckInput[]> {
+    const pejabat = await tx.masterPejabat.findMany();
+    return pejabat.map((p) => ({
+      label: p.jabatan || p.skTipe,
+      nama: p.nama,
+      nip: p.nip,
+      jenisKelamin: p.jenisKelamin,
+      skTipe: p.skTipe,
+      berlakuDari: p.berlakuDari,
+      berlakuSampai: p.berlakuSampai
+    }));
+  }
+
+  async function buildGuardInput(tx: PrismaTx, input: {
+    contractId?: string;
+    tahunAnggaran: number;
+    kodeRekening: string;
+    metode: string;
+    namaPaket: string;
+    nilaiKontrak: number;
+    nilaiBrutoPengajuan: number;
+    npwpHash: string;
+    nomorKontrak?: string;
+    payload: Record<string, unknown>;
+    tanggalBayar?: Date | null;
+  }): Promise<EvaluateGuardsInput> {
+    const thresholdRow = await tx.appSetting.findUnique({ where: { key: "auditThreshold" } });
+    const timeline = timelineFromPayload(input.payload, input.tanggalBayar);
+    return {
+      contractId: input.contractId,
+      tahunAnggaran: input.tahunAnggaran,
+      kodeRekening: input.kodeRekening,
+      metodePengadaan: mapMetodePengadaan(input.metode),
+      namaPaket: input.namaPaket,
+      teksDokumenGabungan: JSON.stringify(input.payload),
+      nilaiKontrak: input.nilaiKontrak,
+      nilaiBrutoPengajuan: input.nilaiBrutoPengajuan,
+      npwpHash: input.npwpHash,
+      officials: await officialsFrom(tx),
+      tanggalDokumenAcuan: timeline.spk || timeline.baPemb || new Date(),
+      timeline,
+      docNumbers: docNumbersFrom(input.payload, input.nomorKontrak),
+      auditThreshold: Number(thresholdRow?.value || env.AUDIT_THRESHOLD)
+    };
+  }
+
+  async function loadGuards(contractId: string, disbursementId?: string, tx: PrismaTx = prisma) {
+    const contract = await tx.contract.findUnique({ where: { id: contractId }, include: { penyedia: true } });
     if (!contract) throw httpError(404, "Kontrak tidak ditemukan");
-    const pejabat = await prisma.masterPejabat.findMany();
-    const thresholdRow = await prisma.appSetting.findUnique({ where: { key: "auditThreshold" } });
-    const disbursement = disbursementId ? await prisma.disbursement.findUnique({ where: { id: disbursementId } }) : null;
+    const disbursement = disbursementId ? await tx.disbursement.findUnique({ where: { id: disbursementId } }) : null;
     const payload = { ...(contract.payload as object), ...(disbursement?.payload as object || {}) } as Record<string, unknown>;
-    const findings = await evaluateGuards(prisma, {
-      payload,
-      pejabat: pejabat.map((p) => ({ nama: p.nama, nip: p.nip, jenisKelamin: p.jenisKelamin, berlakuSampai: p.berlakuSampai })),
-      nomorAgenda: [
-        { jenis: "BAST", nomor: String((payload as { noBast?: string }).noBast || "") },
-        { jenis: "BAPEMB", nomor: String((payload as { noBaPemb?: string }).noBaPemb || "") }
-      ],
-      tanggalBayar: disbursement?.tanggalBayar?.toISOString().slice(0, 10),
-      npwpHash: contract.penyedia?.npwpHash,
+    const guards = await evaluateGuards(tx, await buildGuardInput(tx, {
+      contractId: contract.id,
+      tahunAnggaran: contract.tahunAnggaran,
       kodeRekening: contract.kodeRekening,
-      nilaiBaru: Number(contract.nilaiKontrak),
       metode: contract.metode,
-      threshold: Number(thresholdRow?.value || env.AUDIT_THRESHOLD)
-    });
-    return { contract, disbursement, findings };
+      namaPaket: contract.namaPaket,
+      nilaiKontrak: Number(contract.nilaiKontrak),
+      nilaiBrutoPengajuan: Number(disbursement?.nilaiBruto || 0),
+      npwpHash: contract.penyedia?.npwpHash || "",
+      nomorKontrak: contract.nomorKontrak,
+      payload,
+      tanggalBayar: disbursement?.tanggalBayar
+    }));
+    return { contract, disbursement, findings: findingsOf(guards), guards };
   }
 
   app.post("/api/disbursements/:id/print", async (req) => {
@@ -481,7 +577,7 @@ export async function buildApp(env: Env) {
     const row = await prisma.disbursement.findUnique({ where: { id }, include: { contract: true } });
     if (!row) throw httpError(404, "Pencairan tidak ditemukan");
     if (!inScope(auth.user, row.contract.subKegiatan)) throw httpError(403, "Di luar lingkup");
-    const { findings } = await loadGuards(row.contractId, row.id);
+    const { findings } = await prisma.$transaction((tx) => loadGuards(row.contractId, row.id, tx));
     if (body.mode === "FINAL_PRINT" && blockersOf(findings).length) throw httpError(422, blockersOf(findings)[0].message);
     const updated = await prisma.disbursement.update({
       where: { id },
@@ -505,9 +601,6 @@ export async function buildApp(env: Env) {
     if (!row) throw httpError(404, "Pencairan tidak ditemukan");
     if (!inScope(auth.user, row.contract.subKegiatan)) throw httpError(403, "Di luar lingkup");
     if (nextStatus(row.status) !== body.to) throw httpError(400, `Transisi ${row.status} ke ${body.to} tidak diizinkan`);
-    const { findings } = await loadGuards(row.contractId, row.id);
-    if (blockersOf(findings).length) throw httpError(422, blockersOf(findings)[0].message);
-
     if (body.to === "TTD_TERUPLOAD") {
       const scans = await prisma.attachment.findMany({
         where: { OR: [{ entityId: row.id, kategoriBukti: "SCAN_BA_TTD" }, { entityId: row.contractId, kategoriBukti: "SCAN_SPK_TTD" }] }
@@ -534,6 +627,8 @@ export async function buildApp(env: Env) {
     }
 
     const result = await prisma.$transaction(async (tx) => {
+      const { findings, guards } = await loadGuards(row.contractId, row.id, tx);
+      if (!guards.canTransition) throw httpError(422, guards.blockers[0].message);
       let nomorAgenda = row.nomorAgenda;
       if (body.to === "MENUNGGU_TTD_HARDCOPY" && !nomorAgenda) {
         const now = new Date();
@@ -583,10 +678,10 @@ export async function buildApp(env: Env) {
         ipAddress: clientIp(req), userAgent: String(req.headers["user-agent"] || ""),
         action: "TRANSITION", entityType: "Disbursement", entityId: id, diffJson: { from: row.status, to: body.to }
       });
-      return updated;
+      return { updated, findings };
     });
     const verify = await prisma.documentVerification.findFirst({ where: { disbursementId: id }, orderBy: { createdAt: "desc" } });
-    return { disbursement: result, verification: verify, findings };
+    return { disbursement: result.updated, verification: verify, findings: result.findings };
   });
 
   app.post("/api/attachments", async (req) => {
@@ -749,8 +844,16 @@ export async function buildApp(env: Env) {
       skNomor: z.string().min(1), skTanggal: z.string(), skTipe: z.enum(["SK_WALIKOTA_PA", "SK_PPK", "SK_PPTK", "SK_BPP", "SK_PENGURUS_BARANG"]),
       berlakuDari: z.string(), berlakuSampai: z.string(), driveSkFileId: z.string().optional()
     }).strict().parse(req.body);
-    const nipIssue = validateNipGender(body.nip, body.jenisKelamin);
-    if (nipIssue) throw httpError(422, nipIssue.message);
+    const nipIssues = validateNipAgainstProfile({
+      label: body.jabatan,
+      nama: body.nama,
+      nip: body.nip,
+      jenisKelamin: body.jenisKelamin,
+      skTipe: body.skTipe,
+      berlakuDari: new Date(body.berlakuDari),
+      berlakuSampai: new Date(body.berlakuSampai)
+    });
+    if (nipIssues[0]) throw httpError(422, nipIssues[0].message);
     const row = await prisma.masterPejabat.create({
       data: { ...body, nip: digitsOnly(body.nip), skTanggal: new Date(body.skTanggal), berlakuDari: new Date(body.berlakuDari), berlakuSampai: new Date(body.berlakuSampai) }
     });
@@ -794,7 +897,10 @@ export async function buildApp(env: Env) {
     if (auth.user.role !== "ADMIN") throw httpError(403, "Hanya admin");
     const contracts = await prisma.contract.findMany({ take: 50 });
     const out = [];
-    for (const c of contracts) out.push({ contractId: c.id, findings: (await loadGuards(c.id)).findings });
+    for (const c of contracts) {
+      const findings = await prisma.$transaction((tx) => loadGuards(c.id, undefined, tx).then((row) => row.findings));
+      out.push({ contractId: c.id, findings });
+    }
     return out;
   });
 

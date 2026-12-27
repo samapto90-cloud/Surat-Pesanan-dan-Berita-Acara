@@ -48,6 +48,10 @@ export function digitsOnly(value: string): string {
   return String(value || "").replace(/\D+/g, "");
 }
 
+export function normalizeDigits(value: string): string {
+  return digitsOnly(value);
+}
+
 export function randomToken(bytes = 32): string {
   return randomBytes(bytes).toString("hex");
 }
