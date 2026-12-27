@@ -275,8 +275,10 @@ function getDefaultState() {
       tahunAnggaran: "2026"
     },
     pejabat: {
-      pa: { nama: "Nama Pengguna Anggaran", nip: "", jabatan: "Pengguna Anggaran" },
-      ppk: { nama: "Hendri Arulan, S.Pd., M.M", nip: "19670719 199103 1 009", jabatan: "Pejabat Pembuat Komitmen" },
+      pa: { nama: "Nama Pengguna Anggaran", nip: "", jabatan: "Pengguna Anggaran", jabatanResmi: "Pengguna Anggaran", unitKerja: "DINAS PENDIDIKAN", alamatUnit: "Jl. Pramuka, Kelurahan Sungai Harapan, Kecamatan Sekupang, Kota Batam" },
+      ppk: { nama: "Hendri Arulan, S.Pd., M.M", nip: "19670719 199103 1 009", jabatan: "Pejabat Pembuat Komitmen", jabatanResmi: "Pejabat Pembuat Komitmen", unitKerja: "DINAS PENDIDIKAN", alamatUnit: "Jl. Pramuka, Kelurahan Sungai Harapan, Kecamatan Sekupang, Kota Batam" },
+      kpa: { nama: "", nip: "", jabatan: "Kuasa Pengguna Anggaran", jabatanResmi: "Kuasa Pengguna Anggaran", unitKerja: "DINAS PENDIDIKAN", alamatUnit: "Jl. Pramuka, Kelurahan Sungai Harapan, Kecamatan Sekupang, Kota Batam" },
+      kabid: { nama: "", nip: "", jabatan: "Kepala Bidang", jabatanResmi: "Kepala Bidang", unitKerja: "DINAS PENDIDIKAN", alamatUnit: "Jl. Pramuka, Kelurahan Sungai Harapan, Kecamatan Sekupang, Kota Batam" },
       pptk: { nama: "Nama PPTK", nip: "", jabatan: "Pejabat Pelaksana Teknis Kegiatan" },
       pp: { nama: "Dapit Maelibi, S.T", nip: "19770809 200903 1 002", jabatan: "Pejabat Pengadaan Barang/Jasa", skNomor: "" },
       bendahara: { nama: "Nama Bendahara", nip: "", jabatan: "Bendahara Pengeluaran Pembantu" },
@@ -375,6 +377,7 @@ function getDefaultState() {
     undangan: defaultUndanganConfig(),
     kontrakCetak: defaultKontrakCetakConfig(),
     spmk: defaultSpmkConfig(),
+    pdn: defaultPdnConfig(),
     hariLiburNasional: defaultHariLibur("2026"),
     pencairan: [defaultTermin(1, 16000000)],
     paketList: []
@@ -448,6 +451,7 @@ function ensureStateShape(state) {
   ensureUndanganShape(state);
   ensureKontrakCetakShape(state);
   ensureSpmkShape(state);
+  ensurePdnShape(state);
   if (!Array.isArray(state.paketList) || !state.paketList.length) {
     state.paketList = [{
       id: state.ui.selectedPaketId || "paket-1",
@@ -623,6 +627,40 @@ function ensurePenawaranShape(state) {
   if (state.kontrak && state.kontrak.nomor && !state.kontrak.nomor.penawaran) state.kontrak.nomor.penawaran = "0012/PNW/SIBH/V/2026";
   if (state.kontrak && state.kontrak.tanggal && !state.kontrak.tanggal.penawaran) state.kontrak.tanggal.penawaran = "2026-05-13";
   if (typeof sinkronPenawaranKeModulLain === "function") sinkronPenawaranKeModulLain(state);
+}
+
+function ensurePdnShape(state) {
+  const cfg = defaultPdnConfig();
+  if (!state.pdn || typeof state.pdn !== "object") state.pdn = defaultPdnConfig();
+  if (state.pdn.nomorSuratPdn == null) state.pdn.nomorSuratPdn = cfg.nomorSuratPdn;
+  if (state.pdn.tampilkanNomorSuratPdn === undefined) state.pdn.tampilkanNomorSuratPdn = true;
+  if (!state.pdn.tanggalSuratPdn) state.pdn.tanggalSuratPdn = cfg.tanggalSuratPdn;
+  if (!["PA", "KPA", "KABID_LAINNYA"].includes(state.pdn.penandatanganPdn)) state.pdn.penandatanganPdn = "PPK";
+  if (!state.pdn.labelJabatanTampilPdn) state.pdn.labelJabatanTampilPdn = cfg.labelJabatanTampilPdn;
+  if (!["BARANG_PDN", "CAMPURAN_DENGAN_JUSTIFIKASI"].includes(state.pdn.cakupanPdn)) state.pdn.cakupanPdn = "JASA_DAN_BAHAN_LOKAL";
+  if (state.pdn.justifikasiImporOpsional == null) state.pdn.justifikasiImporOpsional = "";
+  state.pdn.tampilkanTabelStatusTkdnItem = Boolean(state.pdn.tampilkanTabelStatusTkdnItem);
+  if (!Array.isArray(state.pdn.dataTkdnItems)) state.pdn.dataTkdnItems = [];
+  const items = (state.kontrak && state.kontrak.items) || [];
+  items.forEach((it, idx) => {
+    const id = it.kode || ("item-" + idx);
+    if (!state.pdn.dataTkdnItems.find((row) => row.itemId === id)) {
+      state.pdn.dataTkdnItems.push({ itemId: id, statusPdn: "JASA_LOKAL", nilaiTkdnPersen: "", nomorSertifikatTkdn: "", sumberVerifikasi: "" });
+    }
+  });
+  if (state.pdn.ukuranKertas !== "F4") state.pdn.ukuranKertas = "A4";
+  if (!state.pdn.fontCetak) state.pdn.fontCetak = cfg.fontCetak;
+  if (!state.pejabat.kpa) state.pejabat.kpa = { nama: "", nip: "", jabatan: "Kuasa Pengguna Anggaran" };
+  if (!state.pejabat.kabid) state.pejabat.kabid = { nama: "", nip: "", jabatan: "Kepala Bidang" };
+  ["pa", "ppk", "kpa", "kabid"].forEach((key) => {
+    const orang = state.pejabat[key];
+    if (!orang) return;
+    if (!orang.jabatanResmi) orang.jabatanResmi = orang.jabatan || "";
+    if (!orang.unitKerja) orang.unitKerja = (state.opd && state.opd.namaOpd) || "";
+    if (!orang.alamatUnit) orang.alamatUnit = (state.opd && state.opd.alamat) || "";
+  });
+  if (state.kontrak && state.kontrak.tanggal && !state.kontrak.tanggal.tkdn) state.kontrak.tanggal.tkdn = state.pdn.tanggalSuratPdn;
+  if (typeof sinkronkanPdn === "function") sinkronkanPdn(state);
 }
 
 function ensureSpmkShape(state) {
@@ -939,6 +977,9 @@ function runGuardrails(state) {
   }
   if (typeof guardSpmk === "function") {
     guardSpmk(state).forEach((issue) => issues.push(issue));
+  }
+  if (typeof guardSuratPdn === "function") {
+    guardSuratPdn(state).forEach((issue) => issues.push(issue));
   }
   if (typeof guardPenawaran === "function") {
     guardPenawaran(state).forEach((issue) => issues.push(issue));

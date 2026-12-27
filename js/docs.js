@@ -29,7 +29,7 @@ function kontrakDocs(state) {
     { id: "sppbj", title: "SPPBJ" },
     { id: "sp", title: "Surat Pesanan (SP)" },
     { id: "spmk", title: "SPMK" },
-    { id: "tkdn", title: "Pernyataan TKDN / PDN" }
+    { id: "tkdn", title: "Surat Pernyataan PDN" }
   ];
   if (state.kontrak.mode === "SP") return sp;
   return [
@@ -42,7 +42,7 @@ function kontrakDocs(state) {
     { id: "sppbj", title: "SPPBJ" },
     { id: "sp", title: "SPK" },
     { id: "spmk", title: "SPMK" },
-    { id: "tkdn", title: "Pernyataan TKDN / PDN" }
+    { id: "tkdn", title: "Surat Pernyataan PDN" }
   ];
 }
 
@@ -185,11 +185,7 @@ function renderKontrakDoc(state, id) {
   }
 
   if (id === "tkdn") {
-    return `${kopSurat(state)}
-      <h3 style="text-align:center;text-decoration:underline">SURAT PERNYATAAN PENGGUNAAN PRODUK DALAM NEGERI</h3>
-      <p style="text-align:center">Nomor: ${escapeHtml(k.nomor.tkdn)}</p>
-      <p>Yang bertanda tangan di bawah ini, ${escapeHtml(p.ppk.nama)}, selaku ${escapeHtml(p.ppk.jabatan)}, menyatakan paket <strong>${escapeHtml(k.namaPaket)}</strong> mengutamakan PDN dengan TKDN ${escapeHtml(k.tkdnPersen)}%.</p>
-      ${ttdTwo("", "", "", "", p.ppk.jabatan, state.opd.namaOpd, p.ppk.nama, "NIP. " + p.ppk.nip)}`;
+    return renderSuratPdn(state);
   }
   return "";
 }
