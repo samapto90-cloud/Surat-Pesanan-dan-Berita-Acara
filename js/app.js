@@ -295,16 +295,22 @@ function renderDashboard() {
 
 function renderDpaPreview() {
   if (!hasDpaFile(state)) {
-    return `<div class="dpa-preview"><div class="dpa-empty">Belum ada berkas DPA. Unggah PDF atau gambar tiap sub kegiatan, termasuk pergeseran dan perubahan, agar pagu dapat dicek saat menyusun SP dan BA.</div></div>`;
+    return `<div class="dpa-preview dpa-preview-empty"><div class="dpa-empty">Belum ada berkas DPA. Unggah PDF atau gambar tiap sub kegiatan, termasuk pergeseran dan perubahan, agar pagu dapat dicek saat menyusun SP dan BA.</div></div>`;
   }
   if (!dpaUrl) {
-    return `<div class="dpa-preview"><div class="dpa-empty">${dpaReady ? "Berkas DPA tidak ditemukan di peramban ini. Unggah ulang dokumennya." : "Memuat rujukan DPA..."}</div></div>`;
+    return `<div class="dpa-preview dpa-preview-empty"><div class="dpa-empty">${dpaReady ? "Berkas DPA tidak ditemukan di peramban ini. Unggah ulang dokumennya." : "Memuat rujukan DPA..."}</div></div>`;
   }
   const isImage = String(state.dpa.mimeType || "").startsWith("image/");
   const media = isImage
     ? `<img src="${dpaUrl}" alt="Rujukan DPA ${escapeHtml(state.dpa.fileName)}" />`
     : `<iframe src="${dpaUrl}" title="Rujukan DPA ${escapeHtml(state.dpa.fileName)}"></iframe>`;
-  return `<div class="dpa-preview">${media}</div>`;
+  return `<div class="card dpa-preview-card">
+    <div class="dpa-preview-head">
+      <div><h3>Pratinjau DPA</h3><p class="muted">${escapeHtml(state.dpa.fileName || "Berkas terpilih")}</p></div>
+      <button type="button" class="btn" id="btn-dpa-open">Buka di tab baru</button>
+    </div>
+    <div class="dpa-preview">${media}</div>
+  </div>`;
 }
 
 function renderDpaDocCard(row) {
@@ -337,8 +343,8 @@ function renderDpaDocCard(row) {
 function renderDpaPage() {
   const a = state.anggaran;
   const docs = daftarDpa(state);
-  return `<div class="dpa-layout">
-    <div class="grid">
+  return `<div class="dpa-page">
+    <div class="dpa-top">
       <div class="card">
         <h3>Unggah DPA</h3>
         <p class="muted">Satu tahun bisa punya beberapa sub kegiatan. Unggah tiap berkas, tandai DPA murni, pergeseran, atau perubahan, lalu isi pagu dari dokumen. Berkas lama tetap tersimpan.</p>
@@ -358,29 +364,36 @@ function renderDpaPage() {
             <input id="dpa-file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" multiple hidden />
           </div>
         </div>
-        ${docs.length ? `<div class="dpa-list">${docs.map(renderDpaDocCard).join("")}</div>` : `<p class="muted" style="margin-top:12px">Belum ada DPA rujukan.</p>`}
-        ${docs.length ? `<div class="row-actions">
-          <button type="button" class="btn" id="btn-dpa-open" ${dpaUrl ? "" : "disabled"}>Buka di tab baru</button>
-        </div>` : ""}
       </div>
-      <div class="card">
-        <h3>Nilai yang dicek ke DPA</h3>
-        <ul class="ref-list">
-          <li>Sumber dana: ${escapeHtml(a.sumberDana)}</li>
-          <li>Kegiatan: ${escapeHtml(a.kegiatan)}</li>
-          <li>Sub kegiatan: ${escapeHtml(a.subKegiatan)}</li>
-          <li>Kode rekening: ${escapeHtml(typeof labelRekeningAnggaran === "function" ? labelRekeningAnggaran(a) : a.kodeRekening)}</li>
-          <li>Uraian belanja: ${escapeHtml(a.uraianBelanja)}</li>
-          <li>Pekerjaan: ${escapeHtml((typeof labelPekerjaanAnggaran === "function" ? labelPekerjaanAnggaran(a) : a.pekerjaan) || "-")}</li>
-          <li>Pagu DPA: ${formatRupiah(a.pagu)}</li>
-          <li>Kode RUP: ${escapeHtml(a.kodeRup)}</li>
-        </ul>
-        <div class="row-actions" style="margin-top:12px"><button type="button" class="btn" data-nav="master">Ubah data anggaran</button></div>
+      <div class="dpa-side">
+        <div class="card">
+          <h3>Nilai yang dicek ke DPA</h3>
+          <ul class="ref-list">
+            <li>Sumber dana: ${escapeHtml(a.sumberDana)}</li>
+            <li>Kegiatan: ${escapeHtml(a.kegiatan)}</li>
+            <li>Sub kegiatan: ${escapeHtml(a.subKegiatan)}</li>
+            <li>Kode rekening: ${escapeHtml(typeof labelRekeningAnggaran === "function" ? labelRekeningAnggaran(a) : a.kodeRekening)}</li>
+            <li>Uraian belanja: ${escapeHtml(a.uraianBelanja)}</li>
+            <li>Pekerjaan: ${escapeHtml((typeof labelPekerjaanAnggaran === "function" ? labelPekerjaanAnggaran(a) : a.pekerjaan) || "-")}</li>
+            <li>Pagu DPA: ${formatRupiah(a.pagu)}</li>
+            <li>Kode RUP: ${escapeHtml(a.kodeRup)}</li>
+          </ul>
+          <div class="row-actions" style="margin-top:12px"><button type="button" class="btn" data-nav="master">Ubah data anggaran</button></div>
+        </div>
+        <div class="card">
+          <h3>Catatan rujukan</h3>
+          <div class="field"><label>Catatan dari DPA</label><textarea data-path="dpa.catatan" rows="4" placeholder="Contoh: pagu sub kegiatan, kode rekening, atau halaman DPA">${escapeHtml(state.dpa.catatan)}</textarea></div>
+        </div>
       </div>
-      <div class="card">
-        <h3>Catatan rujukan</h3>
-        <div class="field"><label>Catatan dari DPA</label><textarea data-path="dpa.catatan" rows="5" placeholder="Contoh: pagu sub kegiatan, kode rekening, atau halaman DPA">${escapeHtml(state.dpa.catatan)}</textarea></div>
+    </div>
+    <div class="card">
+      <div class="dpa-list-head">
+        <div>
+          <h3>Berkas rujukan</h3>
+          <p class="muted">${docs.length ? docs.length + " berkas tersimpan untuk tahun ini." : "Belum ada DPA rujukan."}</p>
+        </div>
       </div>
+      ${docs.length ? `<div class="dpa-list">${docs.map(renderDpaDocCard).join("")}</div>` : `<p class="muted">Unggah berkas DPA agar daftar ini terisi.</p>`}
     </div>
     ${renderDpaPreview()}
   </div>`;
@@ -1088,7 +1101,10 @@ document.addEventListener("click", (e) => {
   if (e.target.id === "confirm-ok") { document.getElementById("confirm").hidden = true; if (confirmCb) confirmCb(); confirmCb = null; }
   if (e.target.id === "btn-dpa-open" && dpaUrl) window.open(dpaUrl, "_blank", "noopener");
   if (e.target.closest("[data-dpa-lihat]")) {
-    pilihDpaDoc(e.target.closest("[data-dpa-lihat]").getAttribute("data-dpa-lihat")).catch((err) => toast(err.message));
+    pilihDpaDoc(e.target.closest("[data-dpa-lihat]").getAttribute("data-dpa-lihat")).then(() => {
+      const preview = document.querySelector(".dpa-preview-card, .dpa-preview-empty");
+      if (preview) preview.scrollIntoView({ behavior: "smooth", block: "start" });
+    }).catch((err) => toast(err.message));
     return;
   }
   if (e.target.closest("[data-dpa-pakai]")) {
