@@ -6,12 +6,12 @@ let auth = emptyAuth();
 let session = null;
 
 const titles = {
-  dashboard: ["Dashboard", "Ringkasan paket, kontrak, dan pencairan"],
+  dashboard: ["Dashboard", "Ringkasan paket, kontrak, dan pembayaran"],
   dpa: ["Rujukan DPA", "Unggah dokumen anggaran untuk dicek saat menyusun SP dan BA"],
   master: ["Master Data", "OPD, pejabat, penyedia, dan anggaran"],
   input: ["Input Paket", "Satu sumber data untuk Surat Pesanan dan BA"],
   kontrak: ["Dokumen Kontrak", "Pilih nomor kontrak, lalu buka HPS dan berita acara"],
-  pencairan: ["Dokumen Pembayaran", "Pilih dokumen terkait kontrak atau tanpa kontrak"],
+  pencairan: ["Pencairan & Pembayaran", "Register pembayaran internal dan eksternal"],
   jejak: ["Jejak aktivitas", "Catatan siapa mengerjakan apa pada tahun anggaran ini"],
   pengguna: ["Pengguna & peran", "Kelola akun, peran, dan tahun anggaran"]
 };
@@ -87,14 +87,10 @@ function navigate(page) {
       : "Pilih nomor dokumen kontrak terlebih dahulu";
   }
   if (page === "pencairan") {
-    view.innerHTML = renderPencairanPage();
-    document.getElementById("page-sub").textContent = state.ui.pembayaranView === "kontrak"
-      ? "Dokumen pembayaran untuk " + (state.kontrak.nomor.spk || "kontrak terpilih")
-      : state.ui.pembayaranView === "umum"
-        ? "Dokumen pembayaran tanpa membuka satu kontrak"
-        : state.ui.pembayaranView === "pilih_kontrak"
-          ? "Pilih nomor kontrak untuk dokumen pembayaran ini"
-          : "Saring dokumen terkait kontrak atau tanpa kontrak";
+    view.innerHTML = renderPencairanPembayaranPage(state);
+    document.getElementById("page-sub").textContent = state.ui.cairDetailId
+      ? "Detail pencairan dan 17 dokumen cetak"
+      : "Riwayat pembayaran, kontrak siap cair, dan kartu kendali pagu";
   }
   if (page === "jejak") view.innerHTML = renderActivityPage();
   if (page === "pengguna") view.innerHTML = renderUsersPage();
@@ -114,7 +110,7 @@ function renderDashboard() {
       <div class="row-actions">
         <button class="btn" data-nav="dpa">Rujukan DPA</button>
         <button class="btn" data-nav="kontrak">Dokumen kontrak</button>
-        <button class="btn" data-nav="pencairan">Dokumen pembayaran</button>
+        <button class="btn" data-nav="pencairan">Pencairan & Pembayaran</button>
       </div>
     </div>
     <div class="grid grid-4">
@@ -612,12 +608,28 @@ function renderGuard() {
 }
 
 document.addEventListener("click", (e) => {
+  if (state.ui.page === "pencairan" || e.target.closest("#cair-modal") || e.target.closest("[data-cair-add]")) {
+    const handled = handlePencairanClick(e, state);
+    if (handled) {
+      if (e.target.closest("[data-cair-print]")) return;
+      if (handled === "saved") {
+        persist();
+        noteActivity("Tambah pencairan", "Menyimpan transaksi pembayaran");
+        toast("Pencairan disimpan.");
+      } else {
+        persist();
+      }
+      navigate("pencairan");
+      return;
+    }
+  }
   const nav = e.target.closest("[data-nav]");
   if (nav) {
     if (nav.dataset.nav === "kontrak") state.ui.kontrakPicked = false;
     if (nav.dataset.nav === "pencairan") {
-      state.ui.pembayaranView = "hub";
-      state.ui.pembayaranKontrakPicked = false;
+      state.ui.cairTab = "riwayat";
+      state.ui.cairDetailId = "";
+      pencairanDraft = null;
     }
     navigate(nav.dataset.nav);
   }
@@ -963,6 +975,24 @@ document.addEventListener("drop", (e) => {
 
 document.addEventListener("input", (e) => {
   const t = e.target;
+  if (t && state.ui.page === "pencairan") {
+    const handled = handlePencairanInput(e, state);
+    if (handled) {
+      persist();
+      if (handled === "quiet") return;
+      const caret = t.selectionStart;
+      const key = t.dataset.cairFilter || t.dataset.cairContract || t.dataset.cairDisb || t.id;
+      navigate("pencairan");
+      const again = t.dataset.cairFilter
+        ? document.querySelector(`[data-cair-filter="${t.dataset.cairFilter}"]`)
+        : null;
+      if (again && caret != null) {
+        again.focus();
+        again.setSelectionRange(caret, caret);
+      }
+      return;
+    }
+  }
   if (!t || t.dataset.bayarCari === undefined) return;
   state.ui.pembayaranCari = t.value;
   persist();
@@ -978,6 +1008,14 @@ document.addEventListener("input", (e) => {
 
 document.addEventListener("change", (e) => {
   const t = e.target;
+  if (t && (state.ui.page === "pencairan" || t.closest("#cair-modal"))) {
+    const handled = handlePencairanInput(e, state);
+    if (handled) {
+      persist();
+      navigate("pencairan");
+      return;
+    }
+  }
   if (t.id === "kop-penyedia-file") {
     const file = t.files && t.files[0];
     t.value = "";

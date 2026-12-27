@@ -7,7 +7,7 @@ const MENU_OPTIONS = [
   ["master", "Master Data"],
   ["input", "Input Paket"],
   ["kontrak", "Dokumen Kontrak"],
-  ["pencairan", "Dokumen Pembayaran"],
+  ["pencairan", "Pencairan & Pembayaran"],
   ["jejak", "Jejak aktivitas"],
   ["pengguna", "Pengguna & peran"]
 ];
@@ -17,7 +17,7 @@ function builtinRoles() {
     { id: "admin", label: "Admin", desc: "Mengatur pengguna, peran, tahun, dan semua menu.", builtin: true, canEdit: true, pages: MENU_OPTIONS.map((m) => m[0]) },
     { id: "penyusun", label: "Penyusun dokumen", desc: "Mengisi paket, mengunggah DPA, dan menyusun surat.", builtin: true, canEdit: true, pages: ["dashboard", "dpa", "master", "input", "kontrak", "pencairan", "jejak"] },
     { id: "pemeriksa", label: "Pemeriksa", desc: "Melihat pekerjaan dan mengecek kelengkapan dokumen.", builtin: true, canEdit: false, pages: ["dashboard", "dpa", "kontrak", "pencairan", "jejak"] },
-    { id: "bendahara", label: "Bendahara", desc: "Mengurus dokumen pembayaran dan status pencairan.", builtin: true, canEdit: true, pages: ["dashboard", "pencairan", "jejak"] }
+    { id: "bendahara", label: "Bendahara", desc: "Mengurus pencairan, pembayaran, dan status cair.", builtin: true, canEdit: true, pages: ["dashboard", "pencairan", "jejak"] }
   ];
 }
 
