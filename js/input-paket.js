@@ -156,6 +156,31 @@ function opsiMasihAdaSisa(sisa, terpilih) {
   return terpilih || Number(sisa) > 0;
 }
 
+function nilaiIniPaguPaket(state, filter) {
+  const lines = typeof daftarGabunganAnggaran === "function" ? daftarGabunganAnggaran(state.anggaran) : [];
+  if (lines.length && filter && (filter.kodeRekening || filter.pekerjaan) && typeof nilaiPaketIniUntukFilter === "function") {
+    return nilaiPaketIniUntukFilter(state, filter);
+  }
+  return typeof calcTotals === "function" ? calcTotals(state).totalKontrak : 0;
+}
+
+function renderGabunganDpa(state) {
+  const lines = typeof daftarGabunganAnggaran === "function" ? daftarGabunganAnggaran(state.anggaran) : [];
+  if (!lines.length) {
+    return `<p class="muted">Belum ada pekerjaan yang digabung. Pilih rekening, centang pekerjaan, lalu tambahkan ke paket.</p>`;
+  }
+  return `<div class="gabungan-dpa-list">
+    ${lines.map((row) => `<div class="gabungan-dpa-item">
+      <div>
+        <strong>${escapeHtml(row.pekerjaan || row.uraianBelanja || row.kodeRekening)}</strong>
+        <p class="muted">${escapeHtml(row.kodeRekening)}${row.uraianBelanja ? " · " + escapeHtml(row.uraianBelanja) : ""} · pagu ${formatRupiah(row.pagu)}</p>
+      </div>
+      <button type="button" class="btn btn-small" data-hapus-gabungan="${escapeHtml(row.id)}">Hapus</button>
+    </div>`).join("")}
+    <p><strong>Pagu gabungan ${formatRupiah(lines.reduce((sum, row) => sum + (Number(row.pagu) || 0), 0))}</strong></p>
+  </div>`;
+}
+
 function renderPilihPaguPaket(state) {
   const a = state.anggaran || {};
   const katalog = typeof daftarDpaKatalog === "function" ? daftarDpaKatalog(state) : [];
@@ -170,6 +195,7 @@ function renderPilihPaguPaket(state) {
       ${field("anggaran.pagu", "Pagu DPA", a.pagu, "number")}`;
   }
   const saring = !state.ui || state.ui.saringSisaPagu !== false;
+  const konsolidasi = Boolean(a.konsolidasi);
   const kegiatanTerpilih = a.kegiatan || "";
   const kegiatanSemua = daftarKegiatanDpa(state);
   const kegiatanList = kegiatanSemua.filter((row) => {
@@ -179,24 +205,50 @@ function renderPilihPaguPaket(state) {
   const subSemua = kegiatanTerpilih ? daftarSubKegiatanDpa(state, kegiatanTerpilih) : [];
   const subList = subSemua.filter((row) => !saring || opsiMasihAdaSisa(sisaPaguTersedia(state, { subKegiatan: row.subKegiatan, pagu: Number(row.pagu) || 0 }), a.dpaId === row.id));
   const doc = (a.dpaId || a.subKegiatan) ? dokumenDpaUntukAnggaran(state) : null;
+  const rekeningPilih = konsolidasi ? ((state.ui && state.ui.dpaGabungRekening) || a.kodeRekening || "") : (a.kodeRekening || "");
   const rekeningSemua = (doc && doc.rincian) || [];
-  const rekeningList = rekeningSemua.filter((row) => !saring || opsiMasihAdaSisa(sisaPaguTersedia(state, { subKegiatan: doc && doc.subKegiatan, kodeRekening: row.kode, pagu: Number(row.pagu) || 0 }), a.kodeRekening === row.kode));
-  const rekening = rekeningSemua.find((row) => row.kode === a.kodeRekening) || null;
+  const rekeningList = rekeningSemua.filter((row) => !saring || opsiMasihAdaSisa(sisaPaguTersedia(state, { subKegiatan: doc && doc.subKegiatan, kodeRekening: row.kode, pagu: Number(row.pagu) || 0 }), rekeningPilih === row.kode));
+  const rekening = rekeningSemua.find((row) => row.kode === rekeningPilih) || null;
   const pekerjaanSemua = (rekening && rekening.pekerjaan) || [];
-  const pekerjaanList = pekerjaanSemua.filter((row) => !saring || opsiMasihAdaSisa(sisaPaguTersedia(state, { subKegiatan: doc && doc.subKegiatan, kodeRekening: rekening && rekening.kode, pekerjaan: row.nama, pagu: Number(row.pagu) || 0 }), a.pekerjaan === row.nama));
+  const gabungan = typeof daftarGabunganAnggaran === "function" ? daftarGabunganAnggaran(a) : [];
+  const sudahGabung = new Set(gabungan.map((row) => (row.kodeRekening || "") + "|" + (row.pekerjaan || "")));
+  const pekerjaanList = pekerjaanSemua.filter((row) => !saring || opsiMasihAdaSisa(sisaPaguTersedia(state, { subKegiatan: doc && doc.subKegiatan, kodeRekening: rekening && rekening.kode, pekerjaan: row.nama, pagu: Number(row.pagu) || 0 }), a.pekerjaan === row.nama || sudahGabung.has((rekening && rekening.kode) + "|" + row.nama)));
   const pekerjaan = pekerjaanSemua.find((row) => row.nama === a.pekerjaan) || null;
-  const nilaiIni = typeof calcTotals === "function" ? calcTotals(state).totalKontrak : 0;
-  const ringkasPilih = pekerjaan
-    ? ringkasPaguAnggaran(state, { subKegiatan: doc && doc.subKegiatan, kodeRekening: rekening && rekening.kode, pekerjaan: pekerjaan.nama, pagu: Number(pekerjaan.pagu) || 0, nilaiPaketIni: nilaiIni })
+  const filterPilih = pekerjaan
+    ? { subKegiatan: doc && doc.subKegiatan, kodeRekening: rekening && rekening.kode, pekerjaan: pekerjaan.nama, pagu: Number(pekerjaan.pagu) || 0 }
     : rekening
-      ? ringkasPaguAnggaran(state, { subKegiatan: doc && doc.subKegiatan, kodeRekening: rekening.kode, pagu: Number(rekening.pagu) || 0, nilaiPaketIni: nilaiIni })
+      ? { subKegiatan: doc && doc.subKegiatan, kodeRekening: rekening.kode, pagu: Number(rekening.pagu) || 0 }
       : null;
+  const ringkasPilih = filterPilih
+    ? ringkasPaguAnggaran(state, Object.assign({}, filterPilih, { nilaiPaketIni: nilaiIniPaguPaket(state, filterPilih) }))
+    : null;
   const kosongSaring = saring && !kegiatanList.length
     ? `<p class="muted">Tidak ada kegiatan dengan sisa pagu. Matikan saringan untuk melihat seluruh DPA.</p>`
     : "";
+  const pilihPekerjaan = konsolidasi
+    ? `<div class="field gabungan-kerja-field"><label>4. Pekerjaan yang digabung</label>
+        ${!rekening ? `<p class="muted">Pilih kode rekening dulu.</p>` : pekerjaanSemua.length ? `<div class="gabungan-kerja-list">
+          ${pekerjaanList.map((row) => {
+            const kunci = (rekening.kode || "") + "|" + row.nama;
+            const sudah = sudahGabung.has(kunci);
+            const sisa = sisaPaguTersedia(state, { subKegiatan: doc && doc.subKegiatan, kodeRekening: rekening.kode, pekerjaan: row.nama, pagu: Number(row.pagu) || 0 });
+            return `<label class="check-line"><input type="checkbox" data-dpa-gabung-kerja="${escapeHtml(row.nama)}" ${sudah ? "disabled" : ""}/> ${escapeHtml(labelSisaPagu(row.nama, sisa))}${sudah ? " · sudah masuk paket" : ""}</label>`;
+          }).join("")}
+        </div>
+        <div class="row-actions"><button type="button" class="btn btn-primary" id="btn-tambah-gabungan">Tambahkan pekerjaan terpilih</button></div>`
+        : `<p class="muted">Rekening ini tidak punya rincian pekerjaan. Rekening itu sendiri bisa masuk ke paket gabungan.</p>
+        <div class="row-actions"><button type="button" class="btn btn-primary" id="btn-tambah-gabungan" ${sudahGabung.has((rekening.kode || "") + "|") ? "disabled" : ""}>Tambahkan rekening ini</button></div>`}
+      </div>`
+    : `<div class="field"><label>4. Pekerjaan</label>
+        <select data-dpa-pilih="pekerjaan" ${rekening ? "" : "disabled"}>
+          <option value="">${rekening && !pekerjaanSemua.length ? "Tidak ada rincian pekerjaan" : "Pilih pekerjaan"}</option>
+          ${pekerjaanList.map((row) => opsiSelectDpa(row.nama, labelSisaPagu(row.nama, sisaPaguTersedia(state, { subKegiatan: doc && doc.subKegiatan, kodeRekening: rekening && rekening.kode, pekerjaan: row.nama, pagu: Number(row.pagu) || 0 })), a.pekerjaan)).join("")}
+        </select>
+      </div>`;
   return `${tautan}
-    <p class="muted">Buat paket dengan memilih pagu secara berurutan: kegiatan, sub kegiatan, kode rekening, lalu pekerjaan. Setiap pilihan menampilkan sisa pagu.</p>
+    <p class="muted">${konsolidasi ? "Paket konsolidasi mengambil beberapa pekerjaan dari DPA yang sama. Item kontrak terisi otomatis dari nama pekerjaan itu." : "Buat paket dengan memilih pagu secara berurutan: kegiatan, sub kegiatan, kode rekening, lalu pekerjaan. Setiap pilihan menampilkan sisa pagu."}</p>
     <label class="check-line"><input type="checkbox" data-ui="saringSisaPagu" ${saring ? "checked" : ""}/> Hanya tampilkan yang masih ada sisa pagu</label>
+    <label class="check-line"><input type="checkbox" data-ui="konsolidasiAnggaran" ${konsolidasi ? "checked" : ""}/> Paket konsolidasi / gabungan beberapa pekerjaan</label>
     ${kosongSaring}
     <div class="grid grid-2">
       <div class="field"><label>1. Kegiatan</label>
@@ -217,17 +269,13 @@ function renderPilihPaguPaket(state) {
       <div class="field"><label>3. Kode rekening</label>
         <select data-dpa-pilih="kodeRekening" ${doc ? "" : "disabled"}>
           <option value="">Pilih kode rekening</option>
-          ${rekeningList.map((row) => opsiSelectDpa(row.kode, labelSisaPagu(row.kode + (row.uraian ? " - " + row.uraian : ""), sisaPaguTersedia(state, { subKegiatan: doc && doc.subKegiatan, kodeRekening: row.kode, pagu: Number(row.pagu) || 0 })), a.kodeRekening)).join("")}
+          ${rekeningList.map((row) => opsiSelectDpa(row.kode, labelSisaPagu(row.kode + (row.uraian ? " - " + row.uraian : ""), sisaPaguTersedia(state, { subKegiatan: doc && doc.subKegiatan, kodeRekening: row.kode, pagu: Number(row.pagu) || 0 })), rekeningPilih)).join("")}
         </select>
       </div>
-      <div class="field"><label>4. Pekerjaan</label>
-        <select data-dpa-pilih="pekerjaan" ${rekening ? "" : "disabled"}>
-          <option value="">${rekening && !pekerjaanSemua.length ? "Tidak ada rincian pekerjaan" : "Pilih pekerjaan"}</option>
-          ${pekerjaanList.map((row) => opsiSelectDpa(row.nama, labelSisaPagu(row.nama, sisaPaguTersedia(state, { subKegiatan: doc && doc.subKegiatan, kodeRekening: rekening && rekening.kode, pekerjaan: row.nama, pagu: Number(row.pagu) || 0 })), a.pekerjaan)).join("")}
-        </select>
-      </div>
+      ${pilihPekerjaan}
     </div>
-    ${ringkasPilih ? `<div class="pagu-ringkas-blok">${kartuPaguDpa(pekerjaan ? "Sisa pagu pekerjaan" : "Sisa pagu rekening", ringkasPilih)}</div>` : ""}`;
+    ${konsolidasi ? renderGabunganDpa(state) : ""}
+    ${!konsolidasi && ringkasPilih ? `<div class="pagu-ringkas-blok">${kartuPaguDpa(pekerjaan ? "Sisa pagu pekerjaan" : "Sisa pagu rekening", ringkasPilih)}</div>` : ""}`;
 }
 
 function renderAnggaranPaketDpa(state) {
@@ -238,17 +286,32 @@ function renderAnggaranPaketDpa(state) {
       ${field("anggaran.sumberDana", "Sumber dana", a.sumberDana)}`;
   }
   const doc = dokumenDpaUntukAnggaran(state);
+  const gabungan = typeof daftarGabunganAnggaran === "function" ? daftarGabunganAnggaran(a) : [];
+  if (gabungan.length) {
+    const nilaiSub = nilaiIniPaguPaket(state, { subKegiatan: doc && doc.subKegiatan });
+    const ringkasSub = doc ? ringkasPaguAnggaran(state, { subKegiatan: doc.subKegiatan, pagu: Number(doc.pagu) || 0, nilaiPaketIni: nilaiSub }) : null;
+    return `<p class="muted">Paket konsolidasi memakai ${gabungan.length} pekerjaan DPA. Pagu paket adalah jumlah pagu pekerjaan yang dipilih.</p>
+      ${field("anggaran.sumberDana", "Sumber dana", a.sumberDana)}
+      <div class="pagu-ringkas-blok">
+        ${ringkasSub ? kartuPaguDpa("Sub kegiatan", ringkasSub) : ""}
+        ${gabungan.map((row) => {
+          const filter = { subKegiatan: row.subKegiatan || (doc && doc.subKegiatan), kodeRekening: row.kodeRekening, pekerjaan: row.pekerjaan, pagu: Number(row.pagu) || 0 };
+          return kartuPaguDpa((row.pekerjaan || row.uraianBelanja || row.kodeRekening) + " · " + row.kodeRekening, ringkasPaguAnggaran(state, Object.assign({}, filter, { nilaiPaketIni: nilaiIniPaguPaket(state, filter) })));
+        }).join("")}
+      </div>`;
+  }
   const rekening = rekeningDpaUntukAnggaran(state);
   const pekerjaan = pekerjaanDpaUntukAnggaran(state);
   if (!doc || !rekening) {
     return `<p class="muted">Pilih kegiatan, sub kegiatan, kode rekening, dan pekerjaan di Identitas paket. Sisa pagu akan tampil di sini.</p>
       ${field("anggaran.sumberDana", "Sumber dana", a.sumberDana)}`;
   }
-  const nilaiIni = typeof calcTotals === "function" ? calcTotals(state).totalKontrak : 0;
-  const ringkasSub = ringkasPaguAnggaran(state, { subKegiatan: doc.subKegiatan, pagu: Number(doc.pagu) || 0, nilaiPaketIni: nilaiIni });
-  const ringkasRek = ringkasPaguAnggaran(state, { subKegiatan: doc.subKegiatan, kodeRekening: rekening.kode, pagu: Number(rekening.pagu) || 0, nilaiPaketIni: nilaiIni });
-  const ringkasKerja = pekerjaan
-    ? ringkasPaguAnggaran(state, { subKegiatan: doc.subKegiatan, kodeRekening: rekening.kode, pekerjaan: pekerjaan.nama, pagu: Number(pekerjaan.pagu) || 0, nilaiPaketIni: nilaiIni })
+  const filterRek = { subKegiatan: doc.subKegiatan, kodeRekening: rekening.kode, pagu: Number(rekening.pagu) || 0 };
+  const filterKerja = pekerjaan ? { subKegiatan: doc.subKegiatan, kodeRekening: rekening.kode, pekerjaan: pekerjaan.nama, pagu: Number(pekerjaan.pagu) || 0 } : null;
+  const ringkasSub = ringkasPaguAnggaran(state, { subKegiatan: doc.subKegiatan, pagu: Number(doc.pagu) || 0, nilaiPaketIni: nilaiIniPaguPaket(state, { subKegiatan: doc.subKegiatan }) });
+  const ringkasRek = ringkasPaguAnggaran(state, Object.assign({}, filterRek, { nilaiPaketIni: nilaiIniPaguPaket(state, filterRek) }));
+  const ringkasKerja = filterKerja
+    ? ringkasPaguAnggaran(state, Object.assign({}, filterKerja, { nilaiPaketIni: nilaiIniPaguPaket(state, filterKerja) }))
     : null;
   return `<p class="muted">${escapeHtml(a.pekerjaan || rekening.uraian || rekening.kode)}</p>
     ${field("anggaran.sumberDana", "Sumber dana", a.sumberDana)}
@@ -260,7 +323,7 @@ function renderAnggaranPaketDpa(state) {
 }
 
 function renderInputPaket(state) {
-  const anggaranLama = state.anggaran && state.anggaran.kodeRekening && !state.anggaran.dpaId;
+  const anggaranLama = state.anggaran && state.anggaran.kodeRekening && !state.anggaran.dpaId && !state.anggaran.konsolidasi;
   if (anggaranLama && typeof daftarDpaKatalog === "function" && daftarDpaKatalog(state).length && typeof terapkanPilihanAnggaranDpa === "function") {
     terapkanPilihanAnggaranDpa(state, {
       kodeRekening: state.anggaran.kodeRekening,
@@ -419,15 +482,16 @@ function renderInputPaket(state) {
       <div class="input-paket-head-row">
         <div>
           <h3>Item pekerjaan</h3>
-          <p class="muted">${inaproc ? "Isi volume dan harga pesanan. Ongkir dipakai pada Surat Pesanan." : "Isi volume, HPS, dan harga hasil proses."}</p>
+          <p class="muted">${state.anggaran && state.anggaran.konsolidasi ? "Item ditarik dari pekerjaan DPA yang digabung. Isi volume dan harga; pagu tidak disalin ke harga." : inaproc ? "Isi volume dan harga pesanan. Ongkir dipakai pada Surat Pesanan." : "Isi volume, HPS, dan harga hasil proses."}</p>
         </div>
         <div class="row-actions">
+          ${state.anggaran && state.anggaran.konsolidasi ? `<button type="button" class="btn" id="btn-tarik-dpa">Tarik ulang pekerjaan DPA</button>` : ""}
           <button class="btn btn-primary" id="add-item">Tambah item</button>
           ${nonTender ? `<button type="button" class="btn" id="btn-salin-koreksi">Salin dari harga koreksi</button>` : ""}
         </div>
       </div>
       ${k.items.map((it, idx) => `<div class="item-card">
-        <div class="row-actions" style="justify-content:space-between"><strong>Item ${idx + 1}</strong><span class="muted">${formatRupiah(nilaiItemInput(it, k))}</span><button class="btn btn-small" data-del-item="${idx}">Hapus</button></div>
+        <div class="row-actions" style="justify-content:space-between"><strong>Item ${idx + 1}</strong><span class="muted">${it.sumberDpa ? escapeHtml((it.kodeRekening || "") + (it.pekerjaan ? " · " + it.pekerjaan : "")) + " · " : ""}${formatRupiah(nilaiItemInput(it, k))}</span><button class="btn btn-small" data-del-item="${idx}">Hapus</button></div>
         <div class="grid grid-4">
           <div class="field"><label>Kode</label><input data-item="${idx}" data-field="kode" value="${escapeHtml(it.kode || "")}" /></div>
           <div class="field"><label>Jenis baris</label><select data-item="${idx}" data-field="jenisBaris"><option value="item" ${it.jenisBaris !== "header" ? "selected" : ""}>Item</option><option value="header" ${it.jenisBaris === "header" ? "selected" : ""}>Judul kelompok</option></select></div>
