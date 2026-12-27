@@ -246,7 +246,7 @@ function renderInputPaket(state) {
       </div>
       <div class="card">
         <h3>Anggaran paket</h3>
-        <p class="muted">${hasDpaFile(state) ? "Rujukan DPA: " + escapeHtml(state.dpa.fileName) : "DPA belum diunggah."} <button type="button" class="btn btn-small" data-nav="dpa">Buka DPA</button></p>
+        <p class="muted">${hasDpaFile(state) ? "Rujukan DPA: " + daftarDpa(state).length + " berkas" : "DPA belum diunggah."} <button type="button" class="btn btn-small" data-nav="dpa">Buka DPA</button></p>
         ${field("anggaran.kegiatan", "Kegiatan", state.anggaran.kegiatan)}
         ${field("anggaran.subKegiatan", "Sub kegiatan", state.anggaran.subKegiatan)}
         ${field("anggaran.kodeRekening", "Kode rekening", state.anggaran.kodeRekening)}

@@ -311,7 +311,9 @@ function getDefaultState() {
       mimeType: "",
       size: 0,
       uploadedAt: "",
-      catatan: ""
+      catatan: "",
+      selectedId: "",
+      dokumen: []
     },
     kontrak: {
       mode: "SPK",
@@ -476,7 +478,38 @@ function createPaket(state) {
 }
 
 function emptyDpa() {
-  return { fileName: "", mimeType: "", size: 0, uploadedAt: "", catatan: "" };
+  return { fileName: "", mimeType: "", size: 0, uploadedAt: "", catatan: "", selectedId: "", dokumen: [] };
+}
+
+function dpaJenisLabel(jenis) {
+  if (jenis === "PERGESERAN") return "Pergeseran";
+  if (jenis === "PERUBAHAN") return "Perubahan";
+  return "DPA murni";
+}
+
+function subKegiatanDariNamaBerkas(name) {
+  return String(name || "").replace(/\.[^.]+$/, "").replace(/^\d+\s+/, "").trim();
+}
+
+function daftarDpa(state) {
+  return (state && state.dpa && Array.isArray(state.dpa.dokumen)) ? state.dpa.dokumen : [];
+}
+
+function dpaAktifUntukSub(state, subKegiatan) {
+  const sub = String(subKegiatan || "").trim().toLowerCase();
+  const docs = daftarDpa(state).filter((row) => row && row.aktif !== false);
+  if (!sub) return docs[0] || null;
+  return docs.find((row) => String(row.subKegiatan || "").trim().toLowerCase() === sub) || null;
+}
+
+function sinkronDpaAktif(state) {
+  const docs = daftarDpa(state);
+  const selected = docs.find((row) => row.id === state.dpa.selectedId) || docs.find((row) => row.aktif !== false) || docs[0] || null;
+  state.dpa.selectedId = selected ? selected.id : "";
+  state.dpa.fileName = selected ? selected.fileName : "";
+  state.dpa.mimeType = selected ? selected.mimeType : "";
+  state.dpa.size = selected ? Number(selected.size) || 0 : 0;
+  state.dpa.uploadedAt = selected ? selected.uploadedAt : "";
 }
 
 function ensureStateShape(state) {
@@ -493,6 +526,38 @@ function ensureStateShape(state) {
   state.dpa.size = Number(state.dpa.size) || 0;
   state.dpa.uploadedAt = state.dpa.uploadedAt || "";
   state.dpa.catatan = state.dpa.catatan || "";
+  state.dpa.selectedId = state.dpa.selectedId || "";
+  if (!Array.isArray(state.dpa.dokumen)) state.dpa.dokumen = [];
+  state.dpa.dokumen = state.dpa.dokumen.filter((row) => row && row.id && row.fileName).map((row) => ({
+    id: String(row.id),
+    fileName: String(row.fileName || ""),
+    mimeType: String(row.mimeType || ""),
+    size: Number(row.size) || 0,
+    uploadedAt: String(row.uploadedAt || ""),
+    jenis: ["DPA", "PERGESERAN", "PERUBAHAN"].includes(row.jenis) ? row.jenis : "DPA",
+    subKegiatan: String(row.subKegiatan || ""),
+    nomorDokumen: String(row.nomorDokumen || ""),
+    pagu: Number(row.pagu) || 0,
+    catatan: String(row.catatan || ""),
+    aktif: row.aktif !== false
+  }));
+  if (!state.dpa.dokumen.length && state.dpa.fileName) {
+    state.dpa.dokumen.push({
+      id: "dpa-lama",
+      fileName: state.dpa.fileName,
+      mimeType: state.dpa.mimeType,
+      size: state.dpa.size,
+      uploadedAt: state.dpa.uploadedAt,
+      jenis: "DPA",
+      subKegiatan: (state.anggaran && state.anggaran.subKegiatan) || "",
+      nomorDokumen: "",
+      pagu: Number(state.anggaran && state.anggaran.pagu) || 0,
+      catatan: state.dpa.catatan || "",
+      aktif: true
+    });
+    state.dpa.selectedId = "dpa-lama";
+  }
+  sinkronDpaAktif(state);
   if (!state.ui) state.ui = getDefaultState().ui;
   if (state.ui.kontrakPicked === undefined) state.ui.kontrakPicked = false;
   if (!state.ui.pembayaranView) state.ui.pembayaranView = "hub";
@@ -864,16 +929,18 @@ function salinHargaKoreksiKeNegosiasi(state) {
 }
 
 function hasDpaFile(state) {
-  return Boolean(state && state.dpa && state.dpa.fileName);
+  return daftarDpa(state).length > 0 || Boolean(state && state.dpa && state.dpa.fileName);
 }
 
 function syncDpaChecklist(state) {
-  const uploaded = hasDpaFile(state);
+  const docs = daftarDpa(state);
+  const uploaded = docs.length > 0 || Boolean(state && state.dpa && state.dpa.fileName);
+  const ket = docs.length > 1 ? docs.length + " berkas rujukan" : (uploaded ? "Rujukan: " + ((docs[0] && docs[0].fileName) || state.dpa.fileName) : "Belum diunggah");
   (state.pencairan || []).forEach((term) => {
     const row = (term.checklistAdm || []).find((c) => c.id === "c1");
     if (!row) return;
     row.status = uploaded ? "OK" : "NOK";
-    row.ket = uploaded ? "Rujukan: " + state.dpa.fileName : "Belum diunggah";
+    row.ket = ket;
   });
 }
 
@@ -1008,9 +1075,19 @@ function runGuardrails(state) {
       return sum + (Number(it.volHps) || 0) * hsNego + (Number(it.ongkir) || 0);
     }, 0);
   }, 0) || tot.totalKontrak;
-  if (totalSemua > state.anggaran.pagu) {
-    issues.push({ level: "error", title: "Nilai kontrak melebihi pagu DPA", detail: `${formatRupiah(totalSemua)} > ${formatRupiah(state.anggaran.pagu)}` });
+  const paguAktif = dpaAktifUntukSub(state, state.anggaran && state.anggaran.subKegiatan);
+  const paguCek = paguAktif && Number(paguAktif.pagu) > 0 ? Number(paguAktif.pagu) : Number(state.anggaran.pagu) || 0;
+  const subAktifUnik = new Set(daftarDpa(state).filter((row) => row.aktif !== false && String(row.subKegiatan || "").trim()).map((row) => String(row.subKegiatan).trim().toLowerCase()));
+  const nilaiCek = subAktifUnik.size > 1 ? tot.totalKontrak : totalSemua;
+  if (nilaiCek > paguCek) {
+    issues.push({ level: "error", title: "Nilai kontrak melebihi pagu DPA", detail: `${formatRupiah(nilaiCek)} > ${formatRupiah(paguCek)}` });
   }
+  daftarDpa(state).filter((row) => row.aktif !== false && Number(row.pagu) > 0 && row.subKegiatan).forEach((row) => {
+    const terpakai = (state.unifiedContracts || []).filter((c) => String(c.subKegiatan || "").trim().toLowerCase() === String(row.subKegiatan).trim().toLowerCase()).reduce((sum, c) => sum + (Number(c.nilaiKontrak) || 0), 0);
+    if (terpakai > Number(row.pagu)) {
+      issues.push({ level: "error", title: "Kontrak melebihi pagu " + row.subKegiatan, detail: `${formatRupiah(terpakai)} > ${formatRupiah(row.pagu)}` });
+    }
+  });
   if (!hasDpaFile(state)) {
     issues.push({ level: "warn", title: "DPA rujukan belum diunggah", detail: "Unggah berkas DPA agar pagu, kegiatan, dan kode rekening dapat dicek terhadap dokumen anggaran." });
   }
