@@ -1172,6 +1172,8 @@ table.data th { font-weight: 650; }
 [data-theme="dark"] .sidebar nav button .nav-ico { color: #f4f8ff; }
 [data-theme="dark"] .sidebar nav button.active { font-weight: 700; background: rgba(255,255,255,.18); }
 .lokasi-editor .lokasi-row { margin-bottom: 10px; }
+.lokasi-editor-dalam { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.lokasi-editor-dalam h3 { margin-top: 0; }
 .maps-link { display: inline-block; margin-top: 6px; font-size: 12.5px; font-weight: 650; }
 .maps-embed { width: 100%; height: 220px; margin-top: 12px; border: 0; border-radius: 12px; }
 .lokasi-cetak { margin: 6px 0 0 18px; padding: 0; }

@@ -402,8 +402,8 @@ function renderInputPaket(state) {
       </div>
       ${sumber === "EPURCHASING_INAPROC" ? `<div class="field"><label>Syarat khusus Surat Pesanan</label><textarea data-path="kontrak.syaratKhususSp">${escapeHtml(k.syaratKhususSp || "")}</textarea></div>` : ""}
       <label class="check-line"><input type="checkbox" data-path="kontrak.ftzBatamNote" ${k.ftzBatamNote ? "checked" : ""}/> Sertakan klausul FTZ Batam</label>
+      ${typeof renderEditorLokasiKontrak === "function" ? renderEditorLokasiKontrak(state, { dalamKartu: true }) : ""}
     </div>
-    ${typeof renderEditorLokasiKontrak === "function" ? renderEditorLokasiKontrak(state) : ""}
     <div class="card">
       <h3>${sumber === "EPURCHASING_INAPROC" ? "Identitas INAPROC" : sumber === "SPSE" ? "Identitas paket SPSE" : "Identitas pencatatan non-tender"}</h3>
       <div class="grid grid-2">

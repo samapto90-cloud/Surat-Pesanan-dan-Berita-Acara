@@ -68,6 +68,32 @@ function pastikanDaftarLokasi(list, fallbackTeks, state) {
   return rows;
 }
 
+function paketUntukKontrakPencairan(state, contract) {
+  if (!state || !contract || contract.sourceType !== "INTERNAL") return null;
+  return (state.paketList || []).find((row) => row && (row.id === contract.internalContractId || contract.id === "uc-" + row.id)) || null;
+}
+
+function daftarLokasiPaket(state, paket) {
+  if (!paket || !paket.kontrak) return [];
+  paket.kontrak.lokasiSerahTerimaList = pastikanDaftarLokasi(paket.kontrak.lokasiSerahTerimaList, paket.kontrak.lokasi || "", state);
+  return paket.kontrak.lokasiSerahTerimaList.map((row) => ({ ...row }));
+}
+
+function sinkronLokasiInternal(state) {
+  if (!state) return state;
+  (state.paketList || []).forEach((paket) => {
+    if (!paket || !paket.kontrak) return;
+    paket.kontrak.lokasiSerahTerimaList = pastikanDaftarLokasi(paket.kontrak.lokasiSerahTerimaList, paket.kontrak.lokasi || "", state);
+  });
+  (state.unifiedContracts || []).forEach((contract) => {
+    const paket = paketUntukKontrakPencairan(state, contract);
+    if (!paket) return;
+    contract.lokasiSerahTerimaList = daftarLokasiPaket(state, paket);
+    if (paket.kontrak.lokasi) contract.lokasi = paket.kontrak.lokasi;
+  });
+  return state;
+}
+
 function ensureLokasiSerahTerima(state) {
   if (!state || !state.kontrak) return state;
   const meta = state.kontrakCetak && state.kontrakCetak.epurchasingMeta;
@@ -81,6 +107,7 @@ function ensureLokasiSerahTerima(state) {
     if (!paket || !paket.kontrak || paket.kontrak === state.kontrak) return;
     paket.kontrak.lokasiSerahTerimaList = pastikanDaftarLokasi(paket.kontrak.lokasiSerahTerimaList, paket.kontrak.lokasi || "", state);
   });
+  sinkronLokasiInternal(state);
   return state;
 }
 
@@ -97,7 +124,7 @@ function daftarLokasiPencairan(state, contract, disb) {
   const meta = (disb && disb.dokumenMeta) || {};
   const ikutKontrak = contract && contract.sourceType === "INTERNAL" && !meta.lokasiSerahTerimaDisesuaikan && !pencairanLokasiTerkunci(disb);
   if (ikutKontrak && state) {
-    const paket = (state.paketList || []).find((row) => row.id === contract.internalContractId);
+    const paket = paketUntukKontrakPencairan(state, contract);
     if (paket && paket.kontrak && Array.isArray(paket.kontrak.lokasiSerahTerimaList) && paket.kontrak.lokasiSerahTerimaList.length) {
       return paket.kontrak.lokasiSerahTerimaList.map(rapikanLokasiRow);
     }
@@ -142,7 +169,8 @@ function renderEditorLokasi(list, opsi) {
   const ket = (opsi && opsi.ket) || "Satu paket dapat diserahkan di lebih dari satu lokasi, misalnya kantor dinas dan beberapa sekolah.";
   const peta = rows.find((row) => queryPetaLokasi(row));
   const embed = peta ? urlEmbedGoogleMaps(peta) : "";
-  return `<div class="card lokasi-editor no-print">
+  const bungkus = opsi && opsi.dalamKartu ? "lokasi-editor lokasi-editor-dalam no-print" : "card lokasi-editor no-print";
+  return `<div class="${bungkus}">
     <h3>${escapeHtml(judul)}</h3>
     <p class="muted">${escapeHtml(ket)}</p>
     ${rows.map((row, idx) => `<div class="lokasi-row item-card">
@@ -160,14 +188,21 @@ function renderEditorLokasi(list, opsi) {
   </div>`;
 }
 
-function renderEditorLokasiKontrak(state) {
-  return renderEditorLokasi(daftarLokasiKontrak(state), { prefix: "lokasi" });
+function renderEditorLokasiKontrak(state, opsi) {
+  return renderEditorLokasi(daftarLokasiKontrak(state), Object.assign({
+    prefix: "lokasi",
+    ket: "Lokasi serah terima dapat ditambah lebih dari satu. Daftar ini ikut masuk ke pencairan paket yang sama."
+  }, opsi || {}));
 }
 
 function renderEditorLokasiPencairan(state, contract, disb) {
+  const meta = (disb && disb.dokumenMeta) || {};
+  const ikutPaket = contract && contract.sourceType === "INTERNAL" && !meta.lokasiSerahTerimaDisesuaikan && !pencairanLokasiTerkunci(disb);
   return renderEditorLokasi(daftarLokasiPencairan(state, contract, disb), {
     prefix: "cair-lokasi",
-    ket: "Lokasi serah terima transaksi ini dapat berbeda dari lokasi pemeriksaan dan boleh lebih dari satu."
+    ket: ikutPaket
+      ? "Lokasi ini mengikuti identitas paket dan boleh lebih dari satu. Perubahan di identitas paket ikut masuk ke pencairan ini."
+      : "Lokasi serah terima transaksi ini dapat berbeda dari identitas paket dan boleh lebih dari satu."
   });
 }
 
@@ -214,6 +249,7 @@ function handleLokasiInput(t, state) {
   if (!["nama", "alamat"].includes(field)) return false;
   state.kontrak.lokasiSerahTerimaList = ubahLokasiList(state.kontrak.lokasiSerahTerimaList, idx, field, t.value);
   ensureLokasiSerahTerima(state);
+  sinkronLokasiInternal(state);
   return true;
 }
 
@@ -222,6 +258,7 @@ function handleLokasiClick(e, state) {
     ensureLokasiSerahTerima(state);
     state.kontrak.lokasiSerahTerimaList = tambahLokasiList(state.kontrak.lokasiSerahTerimaList);
     ensureLokasiSerahTerima(state);
+    sinkronLokasiInternal(state);
     return true;
   }
   const hapus = e.target.closest("[data-lokasi-hapus]");
@@ -229,6 +266,7 @@ function handleLokasiClick(e, state) {
     ensureLokasiSerahTerima(state);
     state.kontrak.lokasiSerahTerimaList = hapusLokasiList(state.kontrak.lokasiSerahTerimaList, Number(hapus.dataset.lokasiHapus));
     ensureLokasiSerahTerima(state);
+    sinkronLokasiInternal(state);
     return true;
   }
   return false;
