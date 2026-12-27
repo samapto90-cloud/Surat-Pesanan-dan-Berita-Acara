@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SP dan BA — Dinas Pendidikan Kota Batam</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230f2a5e'/><text x='16' y='21' text-anchor='middle' fill='%23d4a63e' font-size='12' font-family='sans-serif'>SB</text></svg>" />
-  <link rel="stylesheet" href="css/app.css?v=20261227ip1" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23071428'/><text x='16' y='21' text-anchor='middle' fill='%2322d3ee' font-size='12' font-family='sans-serif'>SB</text></svg>" />
+  <link rel="stylesheet" href="css/app.css?v=20261227ui1" />
 </head>
 <body>
   <div id="toast" class="toast no-print" hidden></div>
@@ -60,7 +60,8 @@
   </section>
 
   <div class="shell" id="app-shell" hidden>
-    <aside class="sidebar no-print">
+    <button type="button" class="nav-scrim no-print" id="nav-scrim" aria-label="Tutup menu"></button>
+    <aside class="sidebar no-print" id="sidebar">
       <div class="brand">
         <div class="brand-mark">SB</div>
         <div>
@@ -68,19 +69,20 @@
           <span>Disdik Kota Batam</span>
         </div>
       </div>
+      <button type="button" class="sidebar-toggle" id="btn-sidebar" aria-expanded="true"><span>Ciutkan menu</span></button>
       <div class="pkg-pill">
         <span id="mode-badge">SP</span>
         <p id="pkg-title">Paket belum diisi</p>
       </div>
       <nav>
-        <button type="button" data-nav="dashboard">Dashboard</button>
-        <button type="button" data-nav="dpa">Rujukan DPA</button>
-        <button type="button" data-nav="master">Master Data</button>
-        <button type="button" data-nav="input">Input Paket</button>
-        <button type="button" data-nav="kontrak">Dokumen Kontrak</button>
-        <button type="button" data-nav="pencairan">Pencairan & Pembayaran</button>
-        <button type="button" data-nav="jejak">Jejak aktivitas</button>
-        <button type="button" data-nav="pengguna">Pengguna & peran</button>
+        <button type="button" data-nav="dashboard"><span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M4 13h7V4H4v9Zm9 7h7V4h-7v16ZM4 20h7v-5H4v5Z" fill="currentColor"/></svg></span><span class="nav-label">Dashboard</span></button>
+        <button type="button" data-nav="dpa"><span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7V3Zm7 1.5V9h4.5" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></span><span class="nav-label">Rujukan DPA</span></button>
+        <button type="button" data-nav="master"><span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><span class="nav-label">Master Data</span></button>
+        <button type="button" data-nav="input"><span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M5 19V7l7-3 7 3v12l-7 3-7-3Z" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></span><span class="nav-label">Input Paket</span></button>
+        <button type="button" data-nav="kontrak"><span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M7 4h10v16H7V4Zm3 4h4M10 12h4M10 16h3" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></span><span class="nav-label">Dokumen Kontrak</span></button>
+        <button type="button" data-nav="pencairan"><span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M4 8h16v10H4V8Zm0 3h16M8 15h3" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></span><span class="nav-label">Pencairan & Pembayaran</span></button>
+        <button type="button" data-nav="jejak"><span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M12 7v5l3 2M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18Z" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></span><span class="nav-label">Jejak aktivitas</span></button>
+        <button type="button" data-nav="pengguna"><span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M12 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm-7 8a7 7 0 0 1 14 0" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></span><span class="nav-label">Pengguna & peran</span></button>
       </nav>
       <div class="sidebar-foot">
         <button type="button" class="btn btn-ghost" id="btn-reset">Reset data tahun ini</button>
@@ -90,11 +92,15 @@
 
     <div class="main">
       <header class="topbar no-print">
-        <div>
-          <h1 id="page-title">Dashboard</h1>
-          <p id="page-sub">Surat Pesanan dan Berita Acara pencairan</p>
+        <div class="topbar-title">
+          <button type="button" class="btn icon-btn btn-menu" id="btn-menu" aria-label="Buka menu">☰</button>
+          <div>
+            <h1 id="page-title">Dashboard</h1>
+            <p id="page-sub">Surat Pesanan dan Berita Acara pencairan</p>
+          </div>
         </div>
         <div class="topbar-actions">
+          <button type="button" class="btn icon-btn" id="btn-theme" aria-pressed="false" title="Ganti tema"></button>
           <label class="year-chip">Tahun <select id="year-switch"></select></label>
           <div class="user-chip">
             <strong id="user-name">-</strong>
@@ -109,25 +115,26 @@
     </div>
   </div>
 
-  <script src="js/format.js?v=20261227ip1"></script>
-  <script src="js/files.js?v=20261227ip1"></script>
-  <script src="js/auth.js?v=20261227ip1"></script>
-  <script src="js/store.js?v=20261227ip1"></script>
-  <script src="js/input-paket.js?v=20261227ip1"></script>
-  <script src="js/koreksi.js?v=20261227ip1"></script>
-  <script src="js/negosiasi.js?v=20261227ip1"></script>
-  <script src="js/evaluasi.js?v=20261227ip1"></script>
-  <script src="js/sppbj.js?v=20261227ip1"></script>
-  <script src="js/penawaran.js?v=20261227ip1"></script>
-  <script src="js/hps.js?v=20261227ip1"></script>
-  <script src="js/undangan.js?v=20261227ip1"></script>
-  <script src="js/kontrak-cetak.js?v=20261227ip1"></script>
-  <script src="js/spmk.js?v=20261227ip1"></script>
-  <script src="js/pdn.js?v=20261227ip1"></script>
-  <script src="js/docs.js?v=20261227ip1"></script>
-  <script src="js/pencairan-klaster2.js?v=20261227ip1"></script>
-  <script src="js/pencairan.js?v=20261227ip1"></script>
-  <script src="js/pencairan-tahap2b.js?v=20261227ip1"></script>
-  <script src="js/app.js?v=20261227ip1"></script>
+  <script src="js/ui-chrome.js?v=20261227ui1"></script>
+  <script src="js/format.js?v=20261227ui1"></script>
+  <script src="js/files.js?v=20261227ui1"></script>
+  <script src="js/auth.js?v=20261227ui1"></script>
+  <script src="js/store.js?v=20261227ui1"></script>
+  <script src="js/input-paket.js?v=20261227ui1"></script>
+  <script src="js/koreksi.js?v=20261227ui1"></script>
+  <script src="js/negosiasi.js?v=20261227ui1"></script>
+  <script src="js/evaluasi.js?v=20261227ui1"></script>
+  <script src="js/sppbj.js?v=20261227ui1"></script>
+  <script src="js/penawaran.js?v=20261227ui1"></script>
+  <script src="js/hps.js?v=20261227ui1"></script>
+  <script src="js/undangan.js?v=20261227ui1"></script>
+  <script src="js/kontrak-cetak.js?v=20261227ui1"></script>
+  <script src="js/spmk.js?v=20261227ui1"></script>
+  <script src="js/pdn.js?v=20261227ui1"></script>
+  <script src="js/docs.js?v=20261227ui1"></script>
+  <script src="js/pencairan-klaster2.js?v=20261227ui1"></script>
+  <script src="js/pencairan.js?v=20261227ui1"></script>
+  <script src="js/pencairan-tahap2b.js?v=20261227ui1"></script>
+  <script src="js/app.js?v=20261227ui1"></script>
 </body>
 </html>

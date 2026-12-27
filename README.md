@@ -14,6 +14,7 @@ Target host: `https://sampan.sakubijak.com`
 - Tujuh dokumen Klaster 2 siap cetak: PPBJ, lampiran PPBJ, BAPP, BAST, lampiran BAST, BA Penyerahan, dan lampiran BA Penyerahan, dibaca dari kontrak dan pencairan yang sama
 - Tujuh dokumen penyelesaian siap cetak: Resume Kontrak, BA Pemeriksaan Administratif beserta lampirannya, BA Pembayaran, Lembar Penyerahan, Kartu Kendali landscape, dan Bukti Pengeluaran Kas, plus Cetak Bundel 15 dokumen
 - Cek konsistensi sebelum cetak
+- Tampilan kaca modern dengan mode terang dan gelap, menu samping yang bisa diciutkan, dan dashboard ringkas
 - Login dengan nama pengguna, kata sandi, dan tahun anggaran
 - Peran yang mudah dibaca: Admin, Penyusun dokumen, Pemeriksa, Bendahara, plus peran tambahan yang bisa dihapus
 - Jejak aktivitas per tahun anggaran

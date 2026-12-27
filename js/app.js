@@ -100,31 +100,101 @@ function navigate(page) {
   if (page === "pengguna") view.innerHTML = renderUsersPage();
 }
 
+function dashboardBayarRows() {
+  if (typeof ensurePencairanShape === "function") ensurePencairanShape(state);
+  return state.disbursements || [];
+}
+
 function renderDashboard() {
   const tot = calcTotals(state);
   const issues = runGuardrails(state);
-  const pct = tot.totalKontrak ? Math.min(100, Math.round((tot.totalPencairan / tot.totalKontrak) * 100)) : 0;
-  return `<div class="grid">
+  const bayar = dashboardBayarRows();
+  const sudah = bayar.filter((row) => row.status === "SUDAH_DIBAYAR");
+  const proses = bayar.filter((row) => row.status && row.status !== "SUDAH_DIBAYAR");
+  const nilaiPaket = (state.paketList || []).reduce((sum, paket) => {
+    const items = (paket.kontrak && paket.kontrak.items) || [];
+    return sum + items.reduce((acc, it) => acc + ((Number(it.volNego) || Number(it.volHps) || 0) * (Number(it.hsNegosiasi == null || it.hsNegosiasi === "" ? it.hargaNego : it.hsNegosiasi) || 0) + (Number(it.ongkir) || 0)), 0);
+  }, 0);
+  const totalBayar = sudah.reduce((sum, row) => sum + (Number(row.nilaiBruto) || 0), 0);
+  const totalProses = proses.reduce((sum, row) => sum + (Number(row.nilaiBruto) || 0), 0);
+  const paketSp = (state.paketList || []).filter((paket) => paket.kontrak && paket.kontrak.mode === "SP").length;
+  const paketSpk = (state.paketList || []).length - paketSp;
+  const bulan = Array.from({ length: 12 }, (_, i) => {
+    const key = String(state.opd.tahunAnggaran || "2026") + "-" + String(i + 1).padStart(2, "0");
+    return bayar.filter((row) => String(row.tanggalBayar || "").slice(0, 7) === key).reduce((sum, row) => sum + (Number(row.nilaiBruto) || 0), 0);
+  });
+  const maxBulan = Math.max(1, ...bulan);
+  const statusHitung = ["DRAFT", "SERAH_TERIMA", "VERIFIKASI_ADM", "PROSES_CAIR", "SUDAH_DIBAYAR"].map((status) => ({
+    status,
+    label: (typeof STATUS_LABEL === "object" && STATUS_LABEL[status]) || status,
+    jumlah: bayar.filter((row) => row.status === status).length
+  }));
+  const maxStatus = Math.max(1, ...statusHitung.map((row) => row.jumlah));
+  const aktivitas = (auth.activity || []).filter((row) => !session || !row.year || row.year === session.year).slice(0, 5);
+  const belumLengkap = issues.slice(0, 4);
+  const jatuhTempo = proses.slice(0, 4);
+  const recent = bayar.slice().sort((a, b) => String(b.tanggalBayar || "").localeCompare(String(a.tanggalBayar || ""))).slice(0, 5);
+  const nilaiKontrakSemua = (state.unifiedContracts || []).reduce((sum, row) => sum + (Number(row.nilaiKontrak) || 0), 0) || nilaiPaket || tot.totalKontrak;
+  const sisaBayar = Math.max(0, nilaiKontrakSemua - totalBayar - totalProses);
+  const pct = nilaiKontrakSemua ? Math.min(100, Math.round((totalBayar / nilaiKontrakSemua) * 100)) : 0;
+  return `<div class="dash-grid">
     <div class="hero">
       <div>
-        <div class="muted" style="color:#d4a63e">${escapeHtml(state.opd.pemda)} · ${escapeHtml(state.opd.namaOpd)}</div>
+        <div class="muted" style="color:#7dd3fc">${escapeHtml(state.opd.pemda)} · ${escapeHtml(state.opd.namaOpd)}</div>
         <h2>${escapeHtml(state.kontrak.namaPaket)}</h2>
         <p>${escapeHtml(typeof labelSumberProses === "function" ? labelSumberProses(state.kontrak) : state.kontrak.mode)} · ${escapeHtml(state.kontrak.mode)} · RUP ${escapeHtml(state.anggaran.kodeRup)} · TA ${escapeHtml(state.opd.tahunAnggaran)}${session ? " · " + escapeHtml(session.nama) + " (" + escapeHtml(roleLabel(auth, session.roleId)) + ")" : ""}</p>
       </div>
       <div class="row-actions">
         <button class="btn" data-nav="dpa">Rujukan DPA</button>
+        <button class="btn" data-nav="input">Input Paket</button>
         <button class="btn" data-nav="kontrak">Dokumen kontrak</button>
         <button class="btn" data-nav="pencairan">Pencairan & Pembayaran</button>
       </div>
     </div>
-    <div class="grid grid-4">
-      <div class="card"><div class="muted">Pagu DPA</div><div class="kpi">${formatRupiah(state.anggaran.pagu)}</div><div class="muted">${hasDpaFile(state) ? "Rujukan: " + escapeHtml(state.dpa.fileName) : "DPA belum diunggah"}</div></div>
-      <div class="card"><div class="muted">Nilai kontrak</div><div class="kpi">${formatRupiah(tot.totalKontrak)}</div></div>
-      <div class="card"><div class="muted">Realisasi pencairan</div><div class="kpi">${formatRupiah(tot.totalPencairan)}</div><div class="muted">${pct}% · ${state.pencairan.length} termin</div></div>
-      <div class="card"><div class="muted">Sisa kontrak</div><div class="kpi">${formatRupiah(tot.sisaKontrak)}</div><div class="muted">${issues.length ? issues.length + " catatan konsistensi" : "Siap cetak"}</div></div>
+    <div class="dash-kpis">
+      <div class="card dash-kpi"><div class="muted">Total nilai kontrak</div><div class="kpi">${formatRupiah(nilaiKontrakSemua)}</div><div class="muted">${(state.unifiedContracts || []).length || (state.paketList || []).length} kontrak · ${(state.paketList || []).length} paket internal</div></div>
+      <div class="card dash-kpi"><div class="muted">Pembayaran selesai</div><div class="kpi">${formatRupiah(totalBayar)}</div><div class="muted">${sudah.length} transaksi lunas</div></div>
+      <div class="card dash-kpi"><div class="muted">Pembayaran tertunda</div><div class="kpi">${formatRupiah(totalProses)}</div><div class="muted">${proses.length} masih diproses</div></div>
+      <div class="card dash-kpi"><div class="muted">Sisa tagihan</div><div class="kpi">${formatRupiah(sisaBayar)}</div><div class="muted">${pct}% sudah dibayar · pagu ${formatRupiah(state.anggaran.pagu)}</div></div>
+    </div>
+    <div class="dash-split">
+      <div class="card">
+        <h3>Nilai pembayaran bulanan</h3>
+        <div class="dash-bars">${bulan.map((nilai, i) => `<div class="dash-bar"><i style="height:${Math.max(8, Math.round((nilai / maxBulan) * 120))}px" title="${formatRupiah(nilai)}"></i><span>${["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"][i]}</span></div>`).join("")}</div>
+      </div>
+      <div class="card">
+        <h3>Status transaksi</h3>
+        <div class="dash-status">${statusHitung.map((row) => `<div class="dash-status-row"><span>${escapeHtml(row.label)}</span><div class="dash-meter"><span style="width:${Math.round((row.jumlah / maxStatus) * 100)}%"></span></div><strong>${row.jumlah}</strong></div>`).join("")}</div>
+      </div>
+    </div>
+    <div class="dash-split">
+      <div class="card">
+        <h3>Transaksi terbaru</h3>
+        ${recent.length ? `<table class="data"><thead><tr><th>Tanggal</th><th>Paket</th><th>Status</th><th class="right">Nilai</th></tr></thead><tbody>${recent.map((row) => {
+          const kontrak = typeof kontrakById === "function" ? kontrakById(state, row.contractId) : null;
+          return `<tr><td>${escapeHtml(row.tanggalBayar || "-")}</td><td>${escapeHtml((kontrak && kontrak.namaPaket) || row.labelPembayaran || "-")}</td><td>${escapeHtml((typeof STATUS_LABEL === "object" && STATUS_LABEL[row.status]) || row.status || "-")}</td><td class="right">${formatRupiah(row.nilaiBruto)}</td></tr>`;
+        }).join("")}</tbody></table>` : `<p class="muted">Belum ada transaksi pembayaran.</p>`}
+      </div>
+      <div class="card">
+        <h3>Aktivitas terbaru</h3>
+        ${aktivitas.length ? aktivitas.map((row) => `<div class="dash-note"><strong>${escapeHtml(row.action)}</strong><div>${escapeHtml(row.detail)}</div><div class="muted">${escapeHtml(row.at)} · ${escapeHtml(row.nama)}</div></div>`).join("") : `<p class="muted">Belum ada aktivitas pada tahun ini.</p>`}
+      </div>
+    </div>
+    <div class="dash-split">
+      <div class="card">
+        <h3>Pembayaran belum selesai</h3>
+        ${jatuhTempo.length ? jatuhTempo.map((row) => {
+          const kontrak = typeof kontrakById === "function" ? kontrakById(state, row.contractId) : null;
+          return `<div class="dash-note"><strong>${escapeHtml((kontrak && kontrak.namaPaket) || "Pembayaran")}</strong><div class="muted">${escapeHtml((typeof STATUS_LABEL === "object" && STATUS_LABEL[row.status]) || row.status)} · ${formatRupiah(row.nilaiBruto)}</div></div>`;
+        }).join("") : `<p class="muted">Tidak ada pembayaran tertunda.</p>`}
+      </div>
+      <div class="card">
+        <h3>Dokumen belum lengkap</h3>
+        ${belumLengkap.length ? belumLengkap.map((it) => `<div class="dash-note"><strong>${escapeHtml(it.title)}</strong><div class="muted">${escapeHtml(it.detail)}</div></div>`).join("") : `<p class="muted">Tidak ada catatan kelengkapan.</p>`}
+      </div>
     </div>
     <div class="card">
-      <h3>Item pekerjaan</h3>
+      <h3>Item pekerjaan paket aktif</h3>
       <table class="data"><thead><tr><th>Uraian</th><th>Vol</th><th class="right">HPS</th><th class="right">Negosiasi + ongkir</th></tr></thead>
       <tbody>${state.kontrak.items.map((it) => `<tr><td>${escapeHtml(it.uraian)}</td><td>${it.volNego} ${escapeHtml(it.satuan)}</td><td class="right">${formatRupiah(lineTotal(it, "volHps", "hargaHps"))}</td><td class="right">${formatRupiah(lineTotal(it, "volNego", "hargaNego"))}</td></tr>`).join("")}</tbody></table>
     </div>
