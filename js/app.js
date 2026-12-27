@@ -332,7 +332,7 @@ function renderKontrakPage() {
       </div>
     </div>
     <div class="doc-layout">
-    <div class="card doc-list">${docs.map((d) => `<button class="${d.id === active.id ? "active" : ""}" data-doc1="${d.id}">${escapeHtml(d.title)}</button>`).join("")}</div>
+    <div class="card doc-list no-print">${docs.map((d) => `<button class="${d.id === active.id ? "active" : ""}" data-doc1="${d.id}">${escapeHtml(d.title)}</button>`).join("")}</div>
     <div>
       <div class="toolbar no-print"><strong>${escapeHtml(active.title)}</strong><button class="btn btn-primary" onclick="window.print()">Cetak dokumen ini</button></div>
       <div class="paper-wrap"><div class="paper">${renderKontrakDoc(state, active.id)}</div></div>
@@ -372,10 +372,10 @@ function renderPencairanPage() {
     </div>`).join("")}
   </div>
   <div class="doc-layout">
-    <div class="card doc-list">${docs.map((d) => `<button class="${d.id === active.id ? "active" : ""}" data-doc2="${d.id}">${escapeHtml(d.title)}</button>`).join("")}</div>
+    <div class="card doc-list no-print">${docs.map((d) => `<button class="${d.id === active.id ? "active" : ""}" data-doc2="${d.id}">${escapeHtml(d.title)}</button>`).join("")}</div>
     <div>
       <div class="toolbar no-print"><strong>${escapeHtml(active.title)}</strong><button class="btn btn-primary" onclick="window.print()">Cetak dokumen ini</button></div>
-      <div class="paper-wrap"><div class="paper">${renderPencairanDoc(state, active.id, term)}</div></div>
+      <div class="paper-wrap"><div class="paper${active.id === "bpk" ? " paper-a4" : ""}">${renderPencairanDoc(state, active.id, term)}</div></div>
     </div>
   </div>`;
 }
