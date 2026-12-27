@@ -147,39 +147,51 @@ function applyPrintMode(mode) {
   window.print();
 }
 
+let accountEditKey = "";
+
 function renderAccountAdminPanel(users, opsi) {
   const mode = (opsi && opsi.mode) || "local";
+  const editing = (users || []).find((u) => (u.username || u.email || u.id || "") === accountEditKey) || null;
   const rows = (users || []).map((u) => {
     const username = u.username || u.email || "";
     const role = u.role || u.roleId || "";
     const id = u.id || username;
     const canDelete = role !== "ADMIN" && username !== ((typeof session !== "undefined" && session && session.username) || "");
+    const editAttr = mode === "hostinger" ? `data-edit-host-user="${escapeHtml(username)}"` : `data-edit-user="${escapeHtml(id)}"`;
     const delAttr = mode === "hostinger" ? `data-del-host-user="${escapeHtml(username)}"` : `data-del-user="${escapeHtml(id)}"`;
     return `<tr>
       <td>${escapeHtml(u.nama || "")}</td>
       <td>${escapeHtml(username)}</td>
       <td><span class="role-badge">${escapeHtml(typeof roleLabel === "function" ? roleLabel(typeof auth !== "undefined" ? auth : { roles: [] }, role) : role)}</span></td>
-      <td>${canDelete ? `<button type="button" class="btn btn-small btn-danger" ${delAttr}>Hapus</button>` : `<span class="muted">Dilindungi</span>`}</td>
+      <td class="row-actions">
+        <button type="button" class="btn btn-small" ${editAttr}>Edit</button>
+        ${canDelete ? `<button type="button" class="btn btn-small btn-danger" ${delAttr}>Hapus</button>` : `<span class="muted">Dilindungi</span>`}
+      </td>
     </tr>`;
   }).join("");
+  const editRole = editing ? (editing.role || editing.roleId || "OPERATOR") : "OPERATOR";
+  const roleLocked = Boolean(editing && editRole === "ADMIN");
   const roleField = mode === "hostinger"
-    ? `<div class="field"><label>Peran</label><select id="adm-role"><option value="OPERATOR">Operator</option><option value="PEMERIKSA">Pemeriksa</option></select></div>`
-    : `<div class="field"><label>Peran</label><select id="new-role">${((typeof auth !== "undefined" && auth.roles) || []).map((r) => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.label)}</option>`).join("")}</select></div>`;
+    ? `<div class="field"><label>Peran</label><select id="adm-role" ${roleLocked ? "disabled" : ""}><option value="OPERATOR" ${editRole === "OPERATOR" ? "selected" : ""}>Operator</option><option value="PEMERIKSA" ${editRole === "PEMERIKSA" ? "selected" : ""}>Pemeriksa</option>${roleLocked ? `<option value="ADMIN" selected>Admin</option>` : ""}</select></div>`
+    : `<div class="field"><label>Peran</label><select id="new-role" ${roleLocked ? "disabled" : ""}>${((typeof auth !== "undefined" && auth.roles) || []).map((r) => `<option value="${escapeHtml(r.id)}" ${editRole === r.id ? "selected" : ""}>${escapeHtml(r.label)}</option>`).join("")}</select></div>`;
   const namaId = mode === "hostinger" ? "adm-nama" : "new-nama";
   const userId = mode === "hostinger" ? "adm-username" : "new-username";
   const passId = mode === "hostinger" ? "adm-pass" : "new-password";
   const addId = mode === "hostinger" ? "adm-add-user" : "btn-add-user";
+  const saveId = mode === "hostinger" ? "adm-save-user" : "btn-save-user";
   return `<div class="grid">
     <div class="card">
-      <h3>Buat akun operator</h3>
-      <p class="muted">Admin dapat menambah akun operator atau pemeriksa, lalu menghapus akun yang tidak dipakai lagi.</p>
+      <h3>${editing ? "Edit akun" : "Buat akun operator"}</h3>
+      <p class="muted">${editing ? "Ubah nama, peran, atau kata sandi. Kosongkan kata sandi jika tidak diganti." : "Admin dapat menambah, mengubah, dan menghapus akun operator atau pemeriksa."}</p>
       <div class="grid grid-2">
-        <div class="field"><label>Nama lengkap</label><input id="${namaId}" /></div>
-        <div class="field"><label>Nama pengguna</label><input id="${userId}" autocomplete="off" /></div>
-        <div class="field"><label>Kata sandi</label><input id="${passId}" type="password" autocomplete="new-password" /></div>
+        <div class="field"><label>Nama lengkap</label><input id="${namaId}" value="${escapeHtml(editing ? (editing.nama || "") : "")}" /></div>
+        <div class="field"><label>Nama pengguna</label><input id="${userId}" autocomplete="off" value="${escapeHtml(editing ? (editing.username || editing.email || "") : "")}" ${editing ? "readonly" : ""} /></div>
+        <div class="field"><label>${editing ? "Kata sandi baru" : "Kata sandi"}</label><input id="${passId}" type="password" autocomplete="new-password" /></div>
         ${roleField}
       </div>
-      <button type="button" class="btn btn-primary" id="${addId}">Simpan akun</button>
+      <div class="row-actions">
+        ${editing ? `<button type="button" class="btn btn-primary" id="${saveId}">Simpan perubahan</button><button type="button" class="btn" id="adm-cancel-edit">Batal</button>` : `<button type="button" class="btn btn-primary" id="${addId}">Simpan akun</button>`}
+      </div>
     </div>
     <div class="card">
       <h3>Daftar akun</h3>
