@@ -360,11 +360,13 @@ function renderKontrakPage() {
   const negoOpen = active.id === "negosiasi";
   const evaOpen = active.id === "eva";
   const sppbjOpen = active.id === "sppbj";
-  const paperClass = koreksiOpen ? koreksiPaperClass(state) : negoOpen ? negoPaperClass(state) : evaOpen ? evaPaperClass(state) : sppbjOpen ? sppbjPaperClass(state) : "";
+  const penawaranOpen = active.id === "penawaran";
+  const paperClass = koreksiOpen ? koreksiPaperClass(state) : negoOpen ? negoPaperClass(state) : evaOpen ? evaPaperClass(state) : sppbjOpen ? sppbjPaperClass(state) : penawaranOpen ? penawaranPaperClass(state) : "";
   if (koreksiOpen) applyKoreksiPrintPage(state);
   if (negoOpen) applyNegosiasiPrintPage(state);
   if (evaOpen) applyEvaluasiPrintPage(state);
   if (sppbjOpen) applySppbjPrintPage(state);
+  if (penawaranOpen) applyPenawaranPrintPage(state);
   const sppbjBlocked = sppbjOpen && sppbjTidakLayak(state);
   return `<div class="toolbar no-print" style="margin-bottom:12px">
       <div><strong>${escapeHtml(state.kontrak.nomor.spk || "Nomor kontrak")}</strong><div class="muted">${escapeHtml(state.kontrak.namaPaket)}</div></div>
@@ -381,6 +383,7 @@ function renderKontrakPage() {
       ${negoOpen ? renderNegosiasiToolbar(state) + renderNegosiasiGuardPanel(state) : ""}
       ${evaOpen ? renderEvaluasiToolbar(state) + renderEvaluasiGuardPanel(state) : ""}
       ${sppbjOpen ? renderSppbjToolbar(state) + renderSppbjGuardPanel(state) : ""}
+      ${penawaranOpen ? renderPenawaranToolbar(state) + renderPenawaranGuardPanel(state) : ""}
       <div class="paper-wrap"><div class="paper ${paperClass}">${renderKontrakDoc(state, active.id)}</div></div>
     </div>
   </div>`;
@@ -635,6 +638,27 @@ document.addEventListener("click", (e) => {
   if (e.target.id === "confirm-cancel") { document.getElementById("confirm").hidden = true; confirmCb = null; }
   if (e.target.id === "confirm-ok") { document.getElementById("confirm").hidden = true; if (confirmCb) confirmCb(); confirmCb = null; }
   if (e.target.id === "btn-dpa-open" && dpaUrl) window.open(dpaUrl, "_blank", "noopener");
+  if (e.target.dataset.kopPreset) {
+    if (session && !canEditPage(auth, session, state.ui.page)) return;
+    state.penawaran.kopPenyediaConfig.tinggiRuangKopMm = Number(e.target.dataset.kopPreset) || 40;
+    persist();
+    navigate("kontrak");
+    return;
+  }
+  if (e.target.id === "btn-penawaran-lampiran") {
+    if (session && !canEditPage(auth, session, state.ui.page)) return;
+    state.penawaran.daftarLampiranPenawaran.push("");
+    persist();
+    navigate("kontrak");
+    return;
+  }
+  if (e.target.dataset.penawaranHapus !== undefined) {
+    if (session && !canEditPage(auth, session, state.ui.page)) return;
+    state.penawaran.daftarLampiranPenawaran.splice(Number(e.target.dataset.penawaranHapus), 1);
+    persist();
+    navigate("kontrak");
+    return;
+  }
   if (e.target.id === "btn-cetak-doc") {
     if (state.ui.selectedDoc1 === "sppbj" && sppbjTidakLayak(state)) return toast("SPPBJ tidak dapat dicetak sebelum penyedia lulus evaluasi dan sepakat negosiasi.");
     window.print();
@@ -710,6 +734,22 @@ document.addEventListener("drop", (e) => {
 
 document.addEventListener("change", (e) => {
   const t = e.target;
+  if (t.id === "kop-penyedia-file") {
+    const file = t.files && t.files[0];
+    t.value = "";
+    if (!file || !canEditPage(auth, session, "kontrak")) return;
+    if (file.size > 1500000) return toast("Kop penyedia maksimal 1,5 MB.");
+    const reader = new FileReader();
+    reader.onload = () => {
+      state.penawaran.kopPenyediaConfig.gambarKopDataUrl = String(reader.result || "");
+      state.penawaran.kopPenyediaConfig.modeCetakKop = "GAMBAR_UPLOAD";
+      persist();
+      navigate("kontrak");
+      toast("Kop penyedia disimpan.");
+    };
+    reader.readAsDataURL(file);
+    return;
+  }
   if (t.id === "logo-file") {
     const file = t.files && t.files[0];
     t.value = "";
@@ -796,6 +836,9 @@ document.addEventListener("change", (e) => {
     let val = t.type === "checkbox" ? t.checked : t.value;
     if (t.type === "number") val = t.value === "" ? null : Number(t.value);
     setByPath(state, t.dataset.path, val);
+    if (t.dataset.path === "evaluasiBa.masaBerlakuPenawaranHari") state.penawaran.masaBerlakuPenawaranHari = Number(val) || 15;
+    if (t.dataset.path === "evaluasiBa.satuanMasaBerlakuPenawaran") state.penawaran.satuanMasaBerlakuPenawaran = val === "HK_KERJA" ? "HARI_KERJA" : "HARI_KALENDER";
+    if (String(t.dataset.path || "").indexOf("penawaran.") === 0 || t.dataset.path === "kontrak.nomor.penawaran" || t.dataset.path === "kontrak.tanggal.penawaran") sinkronPenawaranKeModulLain(state);
     persist();
     setTimeout(() => navigate(state.ui.page), 0);
   }
@@ -810,6 +853,7 @@ document.addEventListener("change", (e) => {
       item[t.dataset.field] = t.type === "number" ? Number(t.value) : t.value;
     }
     if (t.dataset.field === "volHps") item.volNego = Number(item.volHps) || 0;
+    if (t.dataset.field === "hargaPen" || t.dataset.field === "volPen") sinkronPenawaranKeModulLain(state);
     persist();
     setTimeout(() => navigate(state.ui.page), 0);
   }

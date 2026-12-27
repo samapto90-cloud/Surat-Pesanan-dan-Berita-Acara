@@ -184,6 +184,35 @@ function defaultSppbjConfig() {
   };
 }
 
+function defaultPenawaranConfig() {
+  return {
+    lampiranPenawaran: "1 (satu) berkas",
+    kotaPenawaran: "Batam",
+    masaBerlakuPenawaranHari: 15,
+    satuanMasaBerlakuPenawaran: "HARI_KALENDER",
+    tampilkanAreaMeterai: true,
+    cetakPanduanMeterai: false,
+    daftarLampiranPenawaran: [
+      "Daftar Kuantitas dan Harga (RAB Penawaran)",
+      "Spesifikasi teknis dan brosur",
+      "Surat pernyataan kesanggupan",
+      "Dokumen kualifikasi penyedia"
+    ],
+    ukuranKertas: "A4",
+    fontCetak: "Times New Roman",
+    ujiMarginKop: false,
+    totalTersinkron: 16500000,
+    kopPenyediaConfig: {
+      tinggiRuangKopMm: 40,
+      ruangKopDiSemuaHalaman: true,
+      tampilkanPanduanDiPreview: true,
+      labelPanduanPreview: "Ruang Kop Surat Penyedia (Kosong saat dicetak)",
+      gambarKopDataUrl: null,
+      modeCetakKop: "KOSONG"
+    }
+  };
+}
+
 function defaultHariLibur(year) {
   const y = String(year || "2026");
   if (y === "2026") return [{ tanggal: "2026-05-14", nama: "Kenaikan Yesus Kristus" }];
@@ -306,6 +335,7 @@ function getDefaultState() {
     negosiasi: defaultNegosiasiConfig(),
     evaluasiBa: defaultEvaluasiConfig(),
     sppbj: defaultSppbjConfig(),
+    penawaran: defaultPenawaranConfig(),
     hariLiburNasional: defaultHariLibur("2026"),
     pencairan: [defaultTermin(1, 16000000)],
     paketList: []
@@ -374,6 +404,7 @@ function ensureStateShape(state) {
   ensureNegosiasiShape(state);
   ensureEvaluasiShape(state);
   ensureSppbjShape(state);
+  ensurePenawaranShape(state);
   if (!Array.isArray(state.paketList) || !state.paketList.length) {
     state.paketList = [{
       id: state.ui.selectedPaketId || "paket-1",
@@ -519,6 +550,35 @@ function ensureSppbjShape(state) {
     state.kontrak.nomor.sppbj = "046.1/SPPBJ/NT/SEKR-DISDIK/V/2026";
   }
   if (state.kontrak && state.kontrak.tanggal && !state.kontrak.tanggal.sppbj) state.kontrak.tanggal.sppbj = "2026-05-18";
+}
+
+function ensurePenawaranShape(state) {
+  const cfg = defaultPenawaranConfig();
+  if (!state.penawaran || typeof state.penawaran !== "object") state.penawaran = defaultPenawaranConfig();
+  ["lampiranPenawaran", "kotaPenawaran", "satuanMasaBerlakuPenawaran", "ukuranKertas", "fontCetak"].forEach((key) => {
+    if (!state.penawaran[key]) state.penawaran[key] = cfg[key];
+  });
+  if (state.penawaran.masaBerlakuPenawaranHari == null || state.penawaran.masaBerlakuPenawaranHari === "") state.penawaran.masaBerlakuPenawaranHari = 15;
+  state.penawaran.masaBerlakuPenawaranHari = Number(state.penawaran.masaBerlakuPenawaranHari) || 15;
+  state.penawaran.satuanMasaBerlakuPenawaran = state.penawaran.satuanMasaBerlakuPenawaran === "HARI_KERJA" || state.penawaran.satuanMasaBerlakuPenawaran === "HK_KERJA" ? "HARI_KERJA" : "HARI_KALENDER";
+  state.penawaran.tampilkanAreaMeterai = state.penawaran.tampilkanAreaMeterai !== false;
+  state.penawaran.cetakPanduanMeterai = Boolean(state.penawaran.cetakPanduanMeterai);
+  state.penawaran.ujiMarginKop = Boolean(state.penawaran.ujiMarginKop);
+  if (!Array.isArray(state.penawaran.daftarLampiranPenawaran) || !state.penawaran.daftarLampiranPenawaran.length) {
+    state.penawaran.daftarLampiranPenawaran = cfg.daftarLampiranPenawaran.slice();
+  }
+  if (!state.penawaran.kopPenyediaConfig || typeof state.penawaran.kopPenyediaConfig !== "object") state.penawaran.kopPenyediaConfig = { ...cfg.kopPenyediaConfig };
+  const kop = state.penawaran.kopPenyediaConfig;
+  const tinggi = Number(kop.tinggiRuangKopMm);
+  kop.tinggiRuangKopMm = Number.isFinite(tinggi) ? Math.max(0, Math.min(80, tinggi)) : 40;
+  kop.ruangKopDiSemuaHalaman = kop.ruangKopDiSemuaHalaman !== false;
+  kop.tampilkanPanduanDiPreview = kop.tampilkanPanduanDiPreview !== false;
+  if (!kop.labelPanduanPreview) kop.labelPanduanPreview = cfg.kopPenyediaConfig.labelPanduanPreview;
+  if (kop.gambarKopDataUrl === undefined) kop.gambarKopDataUrl = null;
+  kop.modeCetakKop = kop.modeCetakKop === "GAMBAR_UPLOAD" ? "GAMBAR_UPLOAD" : "KOSONG";
+  if (state.kontrak && state.kontrak.nomor && !state.kontrak.nomor.penawaran) state.kontrak.nomor.penawaran = "0012/PNW/SIBH/V/2026";
+  if (state.kontrak && state.kontrak.tanggal && !state.kontrak.tanggal.penawaran) state.kontrak.tanggal.penawaran = "2026-05-13";
+  if (typeof sinkronPenawaranKeModulLain === "function") sinkronPenawaranKeModulLain(state);
 }
 
 function salinHargaKoreksiKeNegosiasi(state) {
@@ -719,6 +779,9 @@ function runGuardrails(state) {
     const dataEva = buildEvaluasiData(state);
     const koreksiEva = hitungKoreksiAritmatik(buildKoreksiData(state));
     guardEvaluasi(dataEva, hitungEvaluasi(dataEva, koreksiEva)).forEach((issue) => issues.push(issue));
+  }
+  if (typeof guardPenawaran === "function") {
+    guardPenawaran(state).forEach((issue) => issues.push(issue));
   }
   if (typeof guardSppbj === "function") {
     guardSppbj(state).forEach((issue) => issues.push(issue));
