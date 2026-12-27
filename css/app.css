@@ -346,6 +346,25 @@ table.data th { color: var(--muted); font-weight: 600; }
   .gantt-libur, .gantt-aktif { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
+.spk-doc { color: #000; background: #fff; font-size: 8.5pt; line-height: 1.2; }
+.spk-doc .ka-kop { margin-bottom: 4px; padding-bottom: 3px; }
+.spk-grid { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #000; margin: 4px 0; }
+.spk-grid > div { border: 1px solid #000; padding: 2px 4px; }
+.spk-instruksi { border: 1px solid #000; padding: 3px 5px; margin: 4px 0; }
+.spk-instruksi p, .spk-instruksi ol { margin: 2px 0; }
+.spk-ttd { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; text-align: center; break-inside: avoid; page-break-inside: avoid; }
+.spk-meterai { min-height: 2.5cm; }
+.spk-nama { font-weight: 700; text-decoration: underline; }
+.spk-lampiran { break-before: page; page-break-before: always; }
+.spk-pasal { margin: 0 0 6px; }
+.spk-paraf { display: grid; grid-template-columns: 1fr 1fr; margin-top: 12px; text-align: center; }
+.spk-tte { font-size: 8pt; margin-top: 4px; }
+.issue.info { border-color: #93c5fd; background: #eff6ff; }
+@media print {
+  .spk-ttd, .spk-lampiran { break-inside: avoid; }
+  .spk-lampiran { break-before: page; page-break-before: always; break-inside: auto; }
+}
+
 .toast {
   position: fixed; right: 16px; bottom: 16px; background: var(--navy); color: #fff;
   padding: 10px 14px; border-radius: 12px; z-index: 50; font-size: 13px;

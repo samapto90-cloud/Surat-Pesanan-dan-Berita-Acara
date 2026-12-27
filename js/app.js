@@ -363,7 +363,8 @@ function renderKontrakPage() {
   const penawaranOpen = active.id === "penawaran";
   const hpsOpen = active.id === "hps";
   const undanganOpen = active.id === "undangan";
-  const paperClass = koreksiOpen ? koreksiPaperClass(state) : negoOpen ? negoPaperClass(state) : evaOpen ? evaPaperClass(state) : sppbjOpen ? sppbjPaperClass(state) : penawaranOpen ? penawaranPaperClass(state) : hpsOpen ? hpsPaperClass(state) : undanganOpen ? undanganPaperClass(state) : "";
+  const kontrakOpen = active.id === "sp";
+  const paperClass = koreksiOpen ? koreksiPaperClass(state) : negoOpen ? negoPaperClass(state) : evaOpen ? evaPaperClass(state) : sppbjOpen ? sppbjPaperClass(state) : penawaranOpen ? penawaranPaperClass(state) : hpsOpen ? hpsPaperClass(state) : undanganOpen ? undanganPaperClass(state) : kontrakOpen ? kontrakCetakPaperClass(state) : "";
   if (koreksiOpen) applyKoreksiPrintPage(state);
   if (negoOpen) applyNegosiasiPrintPage(state);
   if (evaOpen) applyEvaluasiPrintPage(state);
@@ -371,6 +372,7 @@ function renderKontrakPage() {
   if (penawaranOpen) applyPenawaranPrintPage(state);
   if (hpsOpen) applyHpsPrintPage(state);
   if (undanganOpen) applyUndanganPrintPage(state);
+  if (kontrakOpen) applyKontrakCetakPrintPage(state);
   const sppbjBlocked = sppbjOpen && sppbjTidakLayak(state);
   return `<div class="toolbar no-print" style="margin-bottom:12px">
       <div><strong>${escapeHtml(state.kontrak.nomor.spk || "Nomor kontrak")}</strong><div class="muted">${escapeHtml(state.kontrak.namaPaket)}</div></div>
@@ -390,6 +392,7 @@ function renderKontrakPage() {
       ${penawaranOpen ? renderPenawaranToolbar(state) + renderPenawaranGuardPanel(state) : ""}
       ${hpsOpen ? renderHpsToolbar(state) + renderHpsGuardPanel(state) : ""}
       ${undanganOpen ? renderUndanganToolbar(state) + renderUndanganGuardPanel(state) : ""}
+      ${kontrakOpen ? renderKontrakCetakToolbar(state) + renderKontrakCetakGuardPanel(state) : ""}
       <div class="paper-wrap"><div class="paper ${paperClass}">${renderKontrakDoc(state, active.id)}</div></div>
     </div>
   </div>`;
@@ -401,7 +404,7 @@ function renderPencairanPage() {
   state.ui.selectedTerminIdx = Math.max(0, idx);
   const term = state.pencairan[state.ui.selectedTerminIdx];
   const active = docs.find((d) => d.id === state.ui.selectedDoc2) || docs[0];
-  const tax = calcTax(term);
+  const tax = calcTax(term, state);
   const termFields = [
     ["label","Label","text"],["bruto","Nilai bruto","number"],["noPpbj","No. PPBJ","text"],["tglPpbj","Tgl PPBJ","date"],
     ["noBapp","No. BAPP","text"],["tglBapp","Tgl BAPP","date"],["noBast","No. BAST","text"],["tglBast","Tgl BAST","date"],
@@ -518,8 +521,17 @@ document.addEventListener("click", (e) => {
   if (e.target.dataset.tab) { state.ui.inputTab = e.target.dataset.tab; navigate("input"); }
   if (e.target.dataset.mode) {
     state.kontrak.mode = e.target.dataset.mode;
-    if (state.kontrak.mode === "SP") state.kontrak.nomor.spk = state.kontrak.nomor.spk.replace("/SPK/", "/SP/");
+    if (state.kontrakCetak) state.kontrakCetak.jenisKontrak = e.target.dataset.mode === "SP" ? "SP" : "SPK";
+    if (typeof sinkronkanKontrakAktif === "function") sinkronkanKontrakAktif(state);
     navigate("input");
+  }
+  if (e.target.dataset.jenisKontrak) {
+    if (session && !canEditPage(auth, session, state.ui.page)) return;
+    state.kontrakCetak.jenisKontrak = e.target.dataset.jenisKontrak === "SP" ? "SP" : "SPK";
+    sinkronkanKontrakAktif(state);
+    persist();
+    navigate("kontrak");
+    return;
   }
   if (e.target.dataset.doc1) {
     const nextDoc = e.target.dataset.doc1;
@@ -900,6 +912,7 @@ document.addEventListener("change", (e) => {
     if (String(t.dataset.path || "").indexOf("penawaran.") === 0 || t.dataset.path === "kontrak.nomor.penawaran" || t.dataset.path === "kontrak.tanggal.penawaran") sinkronPenawaranKeModulLain(state);
     if (t.dataset.path === "kontrak.nomor.undangan") state.kontrak.nomor.undangan = rapikanNomorUndangan(state.kontrak.nomor.undangan);
     if (String(t.dataset.path || "").indexOf("undangan.jadwalPengadaan.") === 0) salinJadwalKeKontrak(state);
+    if (String(t.dataset.path || "").indexOf("kontrakCetak.") === 0 && typeof sinkronkanKontrakAktif === "function") sinkronkanKontrakAktif(state);
     persist();
     setTimeout(() => navigate(state.ui.page), 0);
   }
