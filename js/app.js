@@ -52,6 +52,8 @@ function applyRoleChrome() {
   });
   document.getElementById("user-name").textContent = session ? session.nama : "-";
   document.getElementById("user-role").textContent = session ? roleLabel(auth, session.roleId) : "-";
+  const avatar = document.getElementById("user-avatar");
+  if (avatar) avatar.textContent = session && session.nama ? session.nama.trim().charAt(0).toUpperCase() : "A";
   const yearSwitch = document.getElementById("year-switch");
   yearSwitch.innerHTML = auth.years.map((y) => `<option value="${escapeHtml(y)}" ${session && session.year === y ? "selected" : ""}>${escapeHtml(y)}</option>`).join("");
   const resetBtn = document.getElementById("btn-reset");
@@ -100,31 +102,173 @@ function navigate(page) {
   if (page === "pengguna") view.innerHTML = renderUsersPage();
 }
 
+function dashboardBayarRows() {
+  if (typeof ensurePencairanShape === "function") ensurePencairanShape(state);
+  return state.disbursements || [];
+}
+
+function sapaanHari() {
+  const jam = new Date().getHours();
+  if (jam < 11) return "Selamat pagi";
+  if (jam < 15) return "Selamat siang";
+  if (jam < 18) return "Selamat sore";
+  return "Selamat malam";
+}
+
+function dashLineChart(values) {
+  const w = 640;
+  const h = 210;
+  const padX = 16;
+  const padY = 18;
+  const max = Math.max(1, ...values);
+  const pts = values.map((nilai, i) => {
+    const x = padX + (i * (w - padX * 2)) / Math.max(1, values.length - 1);
+    const y = h - padY - (nilai / max) * (h - padY * 2);
+    return [x, y];
+  });
+  const line = pts.map((pt, i) => (i ? "L" : "M") + pt[0].toFixed(1) + " " + pt[1].toFixed(1)).join(" ");
+  const area = line + " L " + pts[pts.length - 1][0].toFixed(1) + " " + (h - padY) + " L " + pts[0][0].toFixed(1) + " " + (h - padY) + " Z";
+  const dots = pts.map((pt) => `<circle cx="${pt[0].toFixed(1)}" cy="${pt[1].toFixed(1)}" r="3.2" fill="#fff" stroke="currentColor" stroke-width="2"/>`).join("");
+  return `<svg class="dash-line" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="dashFill" x1="0" y1="0" x2="0" y2="1">
+        <stop class="dash-fill-a" offset="0%" stop-opacity=".55"/>
+        <stop class="dash-fill-b" offset="100%" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="dashStroke" x1="0" y1="0" x2="1" y2="0">
+        <stop class="dash-stroke-a" offset="0%"/>
+        <stop class="dash-stroke-b" offset="100%"/>
+      </linearGradient>
+    </defs>
+    <path d="${area}" fill="url(#dashFill)"/>
+    <path d="${line}" fill="none" stroke="url(#dashStroke)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    ${dots}
+  </svg>`;
+}
+
+function dashDonut(pct) {
+  const r = 54;
+  const c = 2 * Math.PI * r;
+  const dash = (Math.max(0, Math.min(100, pct)) / 100) * c;
+  return `<div class="dash-donut">
+    <svg viewBox="0 0 140 140" aria-hidden="true">
+      <defs>
+        <linearGradient id="donutStroke" x1="0" y1="0" x2="1" y2="1">
+          <stop class="dash-stroke-a" offset="0%"/>
+          <stop class="dash-stroke-b" offset="100%"/>
+        </linearGradient>
+      </defs>
+      <circle cx="70" cy="70" r="${r}" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="12"/>
+      <circle cx="70" cy="70" r="${r}" fill="none" stroke="url(#donutStroke)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${dash.toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 70 70)"/>
+    </svg>
+    <div class="dash-donut-label"><strong>${pct}%</strong><span>Dibayar</span></div>
+  </div>`;
+}
+
+function dashKpiIcon(kind) {
+  if (kind === "bayar") return `<svg viewBox="0 0 24 24"><path d="M5 12.5 9.2 17 19 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  if (kind === "proses") return `<svg viewBox="0 0 24 24"><path d="M12 7v5l3 2M12 20a8 8 0 1 1 0-16 8 8 0 0 1 0 16Z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>`;
+  if (kind === "sisa") return `<svg viewBox="0 0 24 24"><path d="M5 8h14v10H5V8Zm0 3h14M9 15h3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>`;
+  return `<svg viewBox="0 0 24 24"><path d="M4 16.5 9 11l3.5 3.5L20 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+
 function renderDashboard() {
   const tot = calcTotals(state);
   const issues = runGuardrails(state);
-  const pct = tot.totalKontrak ? Math.min(100, Math.round((tot.totalPencairan / tot.totalKontrak) * 100)) : 0;
-  return `<div class="grid">
+  const bayar = dashboardBayarRows();
+  const sudah = bayar.filter((row) => row.status === "SUDAH_DIBAYAR");
+  const proses = bayar.filter((row) => row.status && row.status !== "SUDAH_DIBAYAR");
+  const nilaiPaket = (state.paketList || []).reduce((sum, paket) => {
+    const items = (paket.kontrak && paket.kontrak.items) || [];
+    return sum + items.reduce((acc, it) => acc + ((Number(it.volNego) || Number(it.volHps) || 0) * (Number(it.hsNegosiasi == null || it.hsNegosiasi === "" ? it.hargaNego : it.hsNegosiasi) || 0) + (Number(it.ongkir) || 0)), 0);
+  }, 0);
+  const totalBayar = sudah.reduce((sum, row) => sum + (Number(row.nilaiBruto) || 0), 0);
+  const totalProses = proses.reduce((sum, row) => sum + (Number(row.nilaiBruto) || 0), 0);
+  const paketSp = (state.paketList || []).filter((paket) => paket.kontrak && paket.kontrak.mode === "SP").length;
+  const paketSpk = (state.paketList || []).length - paketSp;
+  const bulan = Array.from({ length: 12 }, (_, i) => {
+    const key = String(state.opd.tahunAnggaran || "2026") + "-" + String(i + 1).padStart(2, "0");
+    return bayar.filter((row) => String(row.tanggalBayar || "").slice(0, 7) === key).reduce((sum, row) => sum + (Number(row.nilaiBruto) || 0), 0);
+  });
+  const maxBulan = Math.max(1, ...bulan);
+  const statusHitung = ["DRAFT", "SERAH_TERIMA", "VERIFIKASI_ADM", "PROSES_CAIR", "SUDAH_DIBAYAR"].map((status) => ({
+    status,
+    label: (typeof STATUS_LABEL === "object" && STATUS_LABEL[status]) || status,
+    jumlah: bayar.filter((row) => row.status === status).length
+  }));
+  const maxStatus = Math.max(1, ...statusHitung.map((row) => row.jumlah));
+  const aktivitas = (auth.activity || []).filter((row) => !session || !row.year || row.year === session.year).slice(0, 5);
+  const belumLengkap = issues.slice(0, 4);
+  const jatuhTempo = proses.slice(0, 4);
+  const recent = bayar.slice().sort((a, b) => String(b.tanggalBayar || "").localeCompare(String(a.tanggalBayar || ""))).slice(0, 5);
+  const nilaiKontrakSemua = (state.unifiedContracts || []).reduce((sum, row) => sum + (Number(row.nilaiKontrak) || 0), 0) || nilaiPaket || tot.totalKontrak;
+  const sisaBayar = Math.max(0, nilaiKontrakSemua - totalBayar - totalProses);
+  const pct = nilaiKontrakSemua ? Math.min(100, Math.round((totalBayar / nilaiKontrakSemua) * 100)) : 0;
+  const namaSapaan = session && session.nama ? session.nama : "Pengguna";
+  const warnaStatus = ["var(--p-bright)", "var(--p-mid)", "var(--p-glow)", "var(--p-deep)", "#86efac"];
+  return `<div class="dash-grid">
     <div class="hero">
       <div>
-        <div class="muted" style="color:#d4a63e">${escapeHtml(state.opd.pemda)} · ${escapeHtml(state.opd.namaOpd)}</div>
-        <h2>${escapeHtml(state.kontrak.namaPaket)}</h2>
-        <p>${escapeHtml(typeof labelSumberProses === "function" ? labelSumberProses(state.kontrak) : state.kontrak.mode)} · ${escapeHtml(state.kontrak.mode)} · RUP ${escapeHtml(state.anggaran.kodeRup)} · TA ${escapeHtml(state.opd.tahunAnggaran)}${session ? " · " + escapeHtml(session.nama) + " (" + escapeHtml(roleLabel(auth, session.roleId)) + ")" : ""}</p>
+        <div class="muted">${escapeHtml(state.opd.pemda)} · ${escapeHtml(state.opd.namaOpd)}</div>
+        <h2>${escapeHtml(sapaanHari())}, ${escapeHtml(namaSapaan)}</h2>
+        <p>${escapeHtml(state.kontrak.namaPaket)} · ${escapeHtml(typeof labelSumberProses === "function" ? labelSumberProses(state.kontrak) : state.kontrak.mode)} · RUP ${escapeHtml(state.anggaran.kodeRup)} · TA ${escapeHtml(state.opd.tahunAnggaran)}</p>
       </div>
       <div class="row-actions">
         <button class="btn" data-nav="dpa">Rujukan DPA</button>
+        <button class="btn" data-nav="input">Input Paket</button>
         <button class="btn" data-nav="kontrak">Dokumen kontrak</button>
         <button class="btn" data-nav="pencairan">Pencairan & Pembayaran</button>
       </div>
     </div>
-    <div class="grid grid-4">
-      <div class="card"><div class="muted">Pagu DPA</div><div class="kpi">${formatRupiah(state.anggaran.pagu)}</div><div class="muted">${hasDpaFile(state) ? "Rujukan: " + escapeHtml(state.dpa.fileName) : "DPA belum diunggah"}</div></div>
-      <div class="card"><div class="muted">Nilai kontrak</div><div class="kpi">${formatRupiah(tot.totalKontrak)}</div></div>
-      <div class="card"><div class="muted">Realisasi pencairan</div><div class="kpi">${formatRupiah(tot.totalPencairan)}</div><div class="muted">${pct}% · ${state.pencairan.length} termin</div></div>
-      <div class="card"><div class="muted">Sisa kontrak</div><div class="kpi">${formatRupiah(tot.sisaKontrak)}</div><div class="muted">${issues.length ? issues.length + " catatan konsistensi" : "Siap cetak"}</div></div>
+    <div class="dash-kpis">
+      <div class="card dash-kpi"><div class="dash-kpi-ico violet">${dashKpiIcon("kontrak")}</div><div><div class="muted">Total nilai kontrak</div><div class="kpi">${formatRupiah(nilaiKontrakSemua)}</div><div class="muted">${(state.unifiedContracts || []).length || (state.paketList || []).length} kontrak · ${(state.paketList || []).length} paket internal</div></div></div>
+      <div class="card dash-kpi"><div class="dash-kpi-ico blue">${dashKpiIcon("bayar")}</div><div><div class="muted">Pembayaran selesai</div><div class="kpi">${formatRupiah(totalBayar)}</div><div class="dash-trend">${sudah.length} transaksi lunas</div></div></div>
+      <div class="card dash-kpi"><div class="dash-kpi-ico cyan">${dashKpiIcon("proses")}</div><div><div class="muted">Pembayaran tertunda</div><div class="kpi">${formatRupiah(totalProses)}</div><div class="muted">${proses.length} masih diproses</div></div></div>
+      <div class="card dash-kpi"><div class="dash-kpi-ico pink">${dashKpiIcon("sisa")}</div><div><div class="muted">Sisa tagihan</div><div class="kpi">${formatRupiah(sisaBayar)}</div><div class="muted">${pct}% sudah dibayar · pagu ${formatRupiah(state.anggaran.pagu)}</div></div></div>
+    </div>
+    <div class="dash-split">
+      <div class="card">
+        <h3>Nilai pembayaran bulanan</h3>
+        <div class="kpi">${formatRupiah(totalBayar)}</div>
+        ${dashLineChart(bulan)}
+        <div class="dash-line-labels">${["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"].map((nama) => `<span>${nama}</span>`).join("")}</div>
+      </div>
+      <div class="card">
+        <h3>Progres pembayaran</h3>
+        <div class="dash-donut-wrap">
+          ${dashDonut(pct)}
+          <div class="dash-legend">${statusHitung.map((row, i) => `<div class="dash-legend-row"><span class="dash-dot" style="background:${warnaStatus[i]}"></span><span>${escapeHtml(row.label)}</span><strong>${row.jumlah}</strong></div>`).join("")}</div>
+        </div>
+      </div>
+    </div>
+    <div class="dash-split">
+      <div class="card">
+        <h3>Transaksi terbaru</h3>
+        ${recent.length ? `<table class="data"><thead><tr><th>Tanggal</th><th>Paket</th><th>Status</th><th class="right">Nilai</th></tr></thead><tbody>${recent.map((row) => {
+          const kontrak = typeof kontrakById === "function" ? kontrakById(state, row.contractId) : null;
+          return `<tr><td>${escapeHtml(row.tanggalBayar || "-")}</td><td>${escapeHtml((kontrak && kontrak.namaPaket) || row.labelPembayaran || "-")}</td><td>${escapeHtml((typeof STATUS_LABEL === "object" && STATUS_LABEL[row.status]) || row.status || "-")}</td><td class="right">${formatRupiah(row.nilaiBruto)}</td></tr>`;
+        }).join("")}</tbody></table>` : `<p class="muted">Belum ada transaksi pembayaran.</p>`}
+      </div>
+      <div class="card">
+        <h3>Aktivitas terbaru</h3>
+        ${aktivitas.length ? aktivitas.map((row) => `<div class="dash-note"><div class="dash-note-ico">${dashKpiIcon("bayar")}</div><div><strong>${escapeHtml(row.action)}</strong><div>${escapeHtml(row.detail)}</div><div class="muted">${escapeHtml(row.at)} · ${escapeHtml(row.nama)}</div></div></div>`).join("") : `<p class="muted">Belum ada aktivitas pada tahun ini.</p>`}
+      </div>
+    </div>
+    <div class="dash-split">
+      <div class="card">
+        <h3>Pembayaran belum selesai</h3>
+        ${jatuhTempo.length ? jatuhTempo.map((row) => {
+          const kontrak = typeof kontrakById === "function" ? kontrakById(state, row.contractId) : null;
+          return `<div class="dash-note"><strong>${escapeHtml((kontrak && kontrak.namaPaket) || "Pembayaran")}</strong><div class="muted">${escapeHtml((typeof STATUS_LABEL === "object" && STATUS_LABEL[row.status]) || row.status)} · ${formatRupiah(row.nilaiBruto)}</div></div>`;
+        }).join("") : `<p class="muted">Tidak ada pembayaran tertunda.</p>`}
+      </div>
+      <div class="card">
+        <h3>Dokumen belum lengkap</h3>
+        ${belumLengkap.length ? belumLengkap.map((it) => `<div class="dash-note"><strong>${escapeHtml(it.title)}</strong><div class="muted">${escapeHtml(it.detail)}</div></div>`).join("") : `<p class="muted">Tidak ada catatan kelengkapan.</p>`}
+      </div>
     </div>
     <div class="card">
-      <h3>Item pekerjaan</h3>
+      <h3>Item pekerjaan paket aktif</h3>
       <table class="data"><thead><tr><th>Uraian</th><th>Vol</th><th class="right">HPS</th><th class="right">Negosiasi + ongkir</th></tr></thead>
       <tbody>${state.kontrak.items.map((it) => `<tr><td>${escapeHtml(it.uraian)}</td><td>${it.volNego} ${escapeHtml(it.satuan)}</td><td class="right">${formatRupiah(lineTotal(it, "volHps", "hargaHps"))}</td><td class="right">${formatRupiah(lineTotal(it, "volNego", "hargaNego"))}</td></tr>`).join("")}</tbody></table>
     </div>
@@ -296,7 +440,7 @@ function renderKontrakPage() {
       <div><strong>${escapeHtml(state.kontrak.nomor.spk || "Nomor kontrak")}</strong><div class="muted">${escapeHtml(state.kontrak.namaPaket)}</div></div>
       <div class="row-actions">
         <button type="button" class="btn" id="btn-change-paket">Ganti nomor kontrak</button>
-        ${state.paketList.length > 1 && (canEditPage(auth, session, "kontrak") || canEditPage(auth, session, "input")) ? `<button type="button" class="btn btn-danger" id="btn-del-paket">Hapus kontrak ini</button>` : ""}
+        ${state.paketList.length > 1 && (canEditPage(auth, session, "kontrak") || canEditPage(auth, session, "input")) ? `<button type="button" class="btn btn-danger" id="btn-del-paket">Hapus paket</button>` : ""}
       </div>
     </div>
     <div class="doc-layout">
@@ -615,21 +759,21 @@ document.addEventListener("click", (e) => {
     toast("Nomor kontrak baru dibuat. Isi datanya di Input Paket.");
   }
   if (e.target.id === "btn-del-paket") {
-    if (state.paketList.length <= 1) return toast("Minimal satu nomor kontrak.");
+    if (!(canEditPage(auth, session, "input") || canEditPage(auth, session, "kontrak"))) return;
+    if (state.paketList.length <= 1) return toast("Minimal satu paket.");
+    const nama = state.kontrak.namaPaket || "Paket ini";
+    const nomor = state.kontrak.nomor && state.kontrak.nomor.spk ? state.kontrak.nomor.spk : "";
+    const halaman = state.ui.page;
     document.getElementById("confirm").hidden = false;
-    document.getElementById("confirm-title").textContent = "Hapus kontrak ini?";
-    document.getElementById("confirm-desc").textContent = (state.kontrak.nomor.spk || "Kontrak ini") + " beserta berita acara pencairannya akan dihapus.";
+    document.getElementById("confirm-title").textContent = "Hapus paket ini?";
+    document.getElementById("confirm-desc").textContent = nama + (nomor ? " (" + nomor + ")" : "") + " beserta dokumen kontrak dan pencairan terkait akan dihapus.";
     confirmCb = () => {
-      const id = state.ui.selectedPaketId;
-      state.paketList = state.paketList.filter((p) => p.id !== id);
-      const next = state.paketList[0];
-      state.ui.selectedPaketId = next.id;
-      state.kontrak = next.kontrak;
-      state.pencairan = next.pencairan;
-      state.ui.kontrakPicked = false;
-      noteActivity("Hapus kontrak", id);
-      navigate("kontrak");
-      toast("Kontrak dihapus.");
+      const dihapus = hapusPaketAktif(state);
+      if (!dihapus) return toast("Minimal satu paket.");
+      persist();
+      noteActivity("Hapus paket", (dihapus.kontrak && dihapus.kontrak.namaPaket) || dihapus.id);
+      navigate(halaman === "kontrak" ? "kontrak" : "input");
+      toast("Paket dihapus.");
     };
   }
   const bayarFilter = e.target.closest("[data-bayar-filter]");
