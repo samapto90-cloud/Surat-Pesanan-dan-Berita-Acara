@@ -359,10 +359,13 @@ function renderKontrakPage() {
   const koreksiOpen = active.id === "koreksi";
   const negoOpen = active.id === "negosiasi";
   const evaOpen = active.id === "eva";
-  const paperClass = koreksiOpen ? koreksiPaperClass(state) : negoOpen ? negoPaperClass(state) : evaOpen ? evaPaperClass(state) : "";
+  const sppbjOpen = active.id === "sppbj";
+  const paperClass = koreksiOpen ? koreksiPaperClass(state) : negoOpen ? negoPaperClass(state) : evaOpen ? evaPaperClass(state) : sppbjOpen ? sppbjPaperClass(state) : "";
   if (koreksiOpen) applyKoreksiPrintPage(state);
   if (negoOpen) applyNegosiasiPrintPage(state);
   if (evaOpen) applyEvaluasiPrintPage(state);
+  if (sppbjOpen) applySppbjPrintPage(state);
+  const sppbjBlocked = sppbjOpen && sppbjTidakLayak(state);
   return `<div class="toolbar no-print" style="margin-bottom:12px">
       <div><strong>${escapeHtml(state.kontrak.nomor.spk || "Nomor kontrak")}</strong><div class="muted">${escapeHtml(state.kontrak.namaPaket)}</div></div>
       <div class="row-actions">
@@ -373,10 +376,11 @@ function renderKontrakPage() {
     <div class="doc-layout">
     <div class="card doc-list no-print">${docs.map((d) => `<button class="${d.id === active.id ? "active" : ""}" data-doc1="${d.id}">${escapeHtml(d.title)}</button>`).join("")}</div>
     <div>
-      <div class="toolbar no-print"><strong>${escapeHtml(active.title)}</strong><button class="btn btn-primary" onclick="window.print()">Cetak dokumen ini</button></div>
+      <div class="toolbar no-print"><strong>${escapeHtml(active.title)}</strong><button class="btn btn-primary" id="btn-cetak-doc" ${sppbjBlocked ? "disabled" : ""}>Cetak dokumen ini</button></div>
       ${koreksiOpen ? renderKoreksiToolbar(state) + renderKoreksiGuardPanel(state) : ""}
       ${negoOpen ? renderNegosiasiToolbar(state) + renderNegosiasiGuardPanel(state) : ""}
       ${evaOpen ? renderEvaluasiToolbar(state) + renderEvaluasiGuardPanel(state) : ""}
+      ${sppbjOpen ? renderSppbjToolbar(state) + renderSppbjGuardPanel(state) : ""}
       <div class="paper-wrap"><div class="paper ${paperClass}">${renderKontrakDoc(state, active.id)}</div></div>
     </div>
   </div>`;
@@ -631,6 +635,25 @@ document.addEventListener("click", (e) => {
   if (e.target.id === "confirm-cancel") { document.getElementById("confirm").hidden = true; confirmCb = null; }
   if (e.target.id === "confirm-ok") { document.getElementById("confirm").hidden = true; if (confirmCb) confirmCb(); confirmCb = null; }
   if (e.target.id === "btn-dpa-open" && dpaUrl) window.open(dpaUrl, "_blank", "noopener");
+  if (e.target.id === "btn-cetak-doc") {
+    if (state.ui.selectedDoc1 === "sppbj" && sppbjTidakLayak(state)) return toast("SPPBJ tidak dapat dicetak sebelum penyedia lulus evaluasi dan sepakat negosiasi.");
+    window.print();
+    return;
+  }
+  if (e.target.id === "btn-sppbj-tembusan") {
+    if (session && !canEditPage(auth, session, state.ui.page)) return;
+    state.sppbj.tembusanSppbj.push("");
+    persist();
+    navigate("kontrak");
+    return;
+  }
+  if (e.target.dataset.sppbjHapus !== undefined) {
+    if (session && !canEditPage(auth, session, state.ui.page)) return;
+    state.sppbj.tembusanSppbj.splice(Number(e.target.dataset.sppbjHapus), 1);
+    persist();
+    navigate("kontrak");
+    return;
+  }
   if (e.target.id === "btn-lanjut-nego") {
     if (evaluasiGugur(state)) {
       document.getElementById("confirm").hidden = false;

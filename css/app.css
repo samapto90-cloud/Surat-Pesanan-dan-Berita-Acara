@@ -247,6 +247,21 @@ table.data th { color: var(--muted); font-weight: 600; }
 .ka-eval-block { break-inside: avoid; page-break-inside: avoid; margin-bottom: 8px; }
 .ka-sign-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12mm; margin-top: 12px; text-align: center; }
 .ka-sign-grid > div { text-align: center; }
+.sppbj-doc { font-size: 10pt; line-height: 1.22; }
+.sppbj-doc .ka-kop { margin-bottom: 6px; padding-bottom: 4px; }
+.sppbj-doc .ka-p { margin: 0 0 5px; }
+.sppbj-head { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: start; margin: 6px 0 6px; }
+.sppbj-meta { display: grid; grid-template-columns: 22mm 4mm minmax(0, 1fr); gap: 1px 4px; }
+.sppbj-date { text-align: right; white-space: nowrap; }
+.sppbj-table { width: 100%; border-collapse: collapse; margin: 4px 0 6px; font-size: 9pt; }
+.sppbj-table td { border: 1px solid #000; padding: 1px 5px; vertical-align: top; }
+.sppbj-table td:first-child { width: 52mm; }
+.sppbj-ol { margin: 0 0 5px; padding-left: 18px; }
+.sppbj-close { break-inside: avoid; page-break-inside: avoid; }
+.sppbj-signrow { display: grid; grid-template-columns: 1fr 78mm; gap: 8px; align-items: start; margin-top: 4px; }
+.sppbj-signrow .ka-ttd { margin-top: 0; }
+.sppbj-tembusan { margin-top: 0; font-size: 9.5pt; }
+.sppbj-tembusan ol { margin: 2px 0 0; padding-left: 18px; }
 
 .toast {
   position: fixed; right: 16px; bottom: 16px; background: var(--navy); color: #fff;
@@ -297,6 +312,6 @@ table.data th { color: var(--muted); font-weight: 600; }
   .paper-a4 { width: 190mm; min-height: 277mm; height: 277mm; padding: 0; }
   .paper.paper-ka, .paper.paper-a4-doc, .paper.paper-f4, .paper.paper-ka.landscape { width: 100%; min-height: auto; padding: 0; color: #000; }
   .ka-table thead { display: table-header-group; }
-  .ka-table tr, .ka-close { break-inside: avoid; page-break-inside: avoid; }
+  .ka-table tr, .ka-close, .sppbj-close { break-inside: avoid; page-break-inside: avoid; }
   .kop img, .ka-logo img { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }

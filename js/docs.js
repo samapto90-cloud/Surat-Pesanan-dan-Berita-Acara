@@ -190,17 +190,16 @@ function renderKontrakDoc(state, id) {
   }
 
   if (id === "sppbj") {
-    return `${kopSurat(state)}
-      <p>Nomor: ${escapeHtml(k.nomor.sppbj)}<br/>Batam, ${formatTanggalIndo(k.tanggal.sppbj)}</p>
-      <p>Kepada Yth.<br/><strong>${escapeHtml(r.nama)}</strong><br/>${escapeHtml(r.alamat)}</p>
-      <p>Berdasarkan hasil proses pengadaan paket <strong>${escapeHtml(k.namaPaket)}</strong>, kami menunjuk Saudara sebagai penyedia dengan nilai ${formatRupiah(tot.totalKontrak)} (${terbilangRupiah(tot.totalKontrak)}).</p>
-      ${ttdTwo("", "", "", "", p.ppk.jabatan, state.opd.namaOpd, p.ppk.nama, "NIP. " + p.ppk.nip)}`;
+    return renderSppbj(state);
   }
 
   if (id === "sp") {
+    const spp = hitungSppbjState(state);
+    const nilaiSp = spp.hasil.nilaiPenunjukan;
     return `${kopSurat(state)}
       <h3 style="text-align:center;text-decoration:underline">${k.mode === "SP" ? "SURAT PESANAN (SP)" : "SURAT PERINTAH KERJA (SPK)"}</h3>
       <p style="text-align:center">Nomor: <strong>${escapeHtml(k.nomor.spk)}</strong> · ${formatTanggalIndo(k.tanggal.spk)}</p>
+      <p>Berdasarkan SPPBJ Nomor ${escapeHtml(spp.hasil.nomorSppbj)} tanggal ${formatTanggalIndo(spp.hasil.tanggalSppbj)}.</p>
       <table class="doc-table">
         <tr><td>Satuan kerja</td><td>${escapeHtml(state.opd.pemda)} — ${escapeHtml(state.opd.namaOpd)}</td></tr>
         <tr><td>Paket</td><td>${escapeHtml(k.namaPaket)}</td></tr>
@@ -210,9 +209,9 @@ function renderKontrakDoc(state, id) {
       <table class="doc-table" style="margin-top:10px">
         <thead><tr><th>No</th><th>Uraian</th><th>Vol</th><th>Satuan</th><th>Harga Satuan</th><th>Jumlah</th></tr></thead>
         <tbody>${itemRows(k.items, "volNego", "hargaNego", true)}</tbody>
-        <tfoot><tr><td colspan="5" style="text-align:right"><strong>NILAI ${escapeHtml(k.mode)}</strong></td><td style="text-align:right"><strong>${formatRupiah(tot.totalKontrak, false)}</strong></td></tr></tfoot>
+        <tfoot><tr><td colspan="5" style="text-align:right"><strong>NILAI ${escapeHtml(k.mode)}</strong></td><td style="text-align:right"><strong>${formatRupiah(nilaiSp, false)}</strong></td></tr></tfoot>
       </table>
-      <p><strong>Terbilang:</strong> ${terbilangRupiah(tot.totalKontrak)}</p>
+      <p><strong>Terbilang:</strong> ${terbilangRupiah(nilaiSp)}</p>
       ${k.syaratKhususSp ? `<p>${escapeHtml(k.syaratKhususSp)}</p>` : ""}
       ${k.ftzBatamNote ? `<p><strong>Ketentuan Pajak FTZ Batam:</strong> Penyerahan barang/jasa di KPBPB Batam mengikuti ketentuan perpajakan yang berlaku.</p>` : ""}
       ${ttdTwo("Penyedia", r.nama, r.direktur, r.jabatan, "PPK", state.opd.namaOpd, p.ppk.nama, "NIP. " + p.ppk.nip)}`;
@@ -222,7 +221,7 @@ function renderKontrakDoc(state, id) {
     return `${kopSurat(state)}
       <h3 style="text-align:center;text-decoration:underline">SURAT PERINTAH MULAI KERJA (SPMK)</h3>
       <p style="text-align:center">Nomor: ${escapeHtml(k.nomor.spmk)}</p>
-      <p>Berdasarkan ${escapeHtml(k.mode)} Nomor ${escapeHtml(k.nomor.spk)}, ${escapeHtml(r.nama)} diperintahkan mulai melaksanakan <strong>${escapeHtml(k.namaPaket)}</strong> pada ${formatTanggalIndo(k.tanggal.mulai)} sampai ${formatTanggalIndo(k.tanggal.selesai)}.</p>
+      <p>Berdasarkan ${escapeHtml(k.mode)} Nomor ${escapeHtml(k.nomor.spk)} dan SPPBJ Nomor ${escapeHtml(hitungSppbjState(state).hasil.nomorSppbj)} tanggal ${formatTanggalIndo(hitungSppbjState(state).hasil.tanggalSppbj)}, ${escapeHtml(r.nama)} diperintahkan mulai melaksanakan <strong>${escapeHtml(k.namaPaket)}</strong> pada ${formatTanggalIndo(k.tanggal.mulai)} sampai ${formatTanggalIndo(k.tanggal.selesai)} dengan nilai penunjukan ${formatRupiah(hitungSppbjState(state).hasil.nilaiPenunjukan)}.</p>
       ${ttdTwo("Menerima", r.nama, r.direktur, r.jabatan, p.ppk.jabatan, state.opd.namaOpd, p.ppk.nama, "NIP. " + p.ppk.nip)}`;
   }
 
