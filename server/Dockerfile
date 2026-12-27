@@ -8,7 +8,7 @@ COPY src ./src
 RUN npx prisma generate && npm run build
 
 FROM node:22-alpine
-RUN apk add --no-cache wget
+RUN apk add --no-cache wget postgresql16-client bash
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /app/node_modules ./node_modules

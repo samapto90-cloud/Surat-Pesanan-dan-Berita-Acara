@@ -33,3 +33,9 @@ Hanya PDF, JPG, PNG, dan XLSX. Berkas diperiksa dari ekstensi dan magic bytes, m
 ## Audit
 
 `AuditLog` bersifat append-only dan dirantai hash. Admin dapat menjalankan verifikasi integritas dan mengunduh Audit Pack.
+
+Setelah migrasi, jalankan pengerasan hak `app_user` sebagai `db_owner`:
+
+```bash
+psql "$DATABASE_MIGRATE_URL" -v app_pw="'PASSWORD_ACAK_KUAT'" -f server/prisma/sql/01_security_hardening.sql
+```

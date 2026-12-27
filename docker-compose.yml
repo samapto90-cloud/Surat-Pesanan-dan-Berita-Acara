@@ -34,7 +34,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    command: ["sh", "-c", "npx prisma migrate deploy && node scripts/grant-app-user.mjs"]
+    command: ["sh", "-c", "npx prisma migrate deploy && bash scripts/apply-security-hardening.sh"]
     restart: "no"
     security_opt:
       - no-new-privileges:true

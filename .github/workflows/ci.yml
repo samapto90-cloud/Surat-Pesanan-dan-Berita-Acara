@@ -38,6 +38,7 @@ jobs:
       AUDIT_THRESHOLD_RP: "2000000000"
       MAX_UPLOAD_BYTES: "10485760"
       MFA_ISSUER: DisdikBatam-PBJ
+      APP_USER_PASSWORD: ci-app-user-password
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -48,6 +49,7 @@ jobs:
       - run: npm ci
       - run: npx prisma generate
       - run: DATABASE_URL="$DATABASE_MIGRATE_URL" npx prisma migrate deploy
+      - run: bash scripts/apply-security-hardening.sh
       - run: npm run typecheck
       - run: npm run lint
       - run: npm audit --audit-level=high

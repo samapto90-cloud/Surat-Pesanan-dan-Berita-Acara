@@ -681,7 +681,6 @@ export async function buildApp(env: Env) {
     if (body.password) data.passwordHash = await hashPassword(body.password);
     if (body.resetMfa) {
       data.mfaEnabled = false;
-      await prisma.mfaSecret.deleteMany({ where: { userId: id } });
     }
     await prisma.user.update({ where: { id }, data });
     if (body.isActive === false || body.password || body.resetMfa) {

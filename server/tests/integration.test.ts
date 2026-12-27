@@ -20,6 +20,20 @@ process.env.COOKIE_SECURE = "false";
 const env = loadEnv();
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: env.DATABASE_URL }) });
 
+async function setAuditTriggers(enabled: boolean) {
+  const action = enabled ? "ENABLE" : "DISABLE";
+  await prisma.$executeRawUnsafe(`
+    DO $$
+    BEGIN
+      IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_audit_log_no_update_delete') THEN
+        EXECUTE 'ALTER TABLE "AuditLog" ${action} TRIGGER trg_audit_log_no_update_delete';
+        EXECUTE 'ALTER TABLE "AuditLog" ${action} TRIGGER trg_audit_log_no_truncate';
+      END IF;
+    END
+    $$;
+  `);
+}
+
 type Jar = { cookie: string; csrf: string };
 
 function cookieHeader(res: { headers: Record<string, unknown> }, prev = ""): string {
@@ -71,9 +85,11 @@ describe("Tahap 4 keamanan dan alur hard copy", () => {
   let disbursementId = "";
 
   beforeAll(async () => {
+    await setAuditTriggers(false);
     await prisma.$executeRawUnsafe(`
       TRUNCATE "AuditLog","DocumentVerification","Attachment","UnlockRequest","Disbursement","ContractSnapshot","ContractItem","Contract","DocumentSequence","Penyedia","MasterPaguRekening","MasterPejabat","MfaSecret","Session","User","Workspace","AppSetting" CASCADE
     `);
+    await setAuditTriggers(true);
     await prisma.user.create({ data: { email: "admin@disdik.local", nama: "Admin", passwordHash: await hashPassword("Admin#2026"), role: "ADMIN", subKegiatanScopes: ["*"], mfaRequired: true } });
     await prisma.user.create({ data: { email: "operator@disdik.local", nama: "Operator", passwordHash: await hashPassword("Susun#2026"), role: "OPERATOR", subKegiatanScopes: ["*"] } });
     await prisma.masterPaguRekening.create({
@@ -248,7 +264,9 @@ describe("Tahap 4 keamanan dan alur hard copy", () => {
     const logged = await prisma.auditLog.findFirst({ where: { action: "REVEAL_SENSITIVE" } });
     expect(logged?.reason).toContain("SP2D");
     const first = await prisma.auditLog.findFirst({ orderBy: { createdAt: "asc" } });
+    await setAuditTriggers(false);
     await prisma.$executeRaw`UPDATE "AuditLog" SET action = 'TAMPER' WHERE id = ${first!.id}::uuid`;
+    await setAuditTriggers(true);
     const integrity = await app.inject({ method: "GET", url: "/api/admin/audit-integrity", headers: { cookie: admin.cookie } });
     expect(integrity.json().status).toBe("TAMPERED");
   });
