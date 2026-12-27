@@ -362,13 +362,15 @@ function renderKontrakPage() {
   const sppbjOpen = active.id === "sppbj";
   const penawaranOpen = active.id === "penawaran";
   const hpsOpen = active.id === "hps";
-  const paperClass = koreksiOpen ? koreksiPaperClass(state) : negoOpen ? negoPaperClass(state) : evaOpen ? evaPaperClass(state) : sppbjOpen ? sppbjPaperClass(state) : penawaranOpen ? penawaranPaperClass(state) : hpsOpen ? hpsPaperClass(state) : "";
+  const undanganOpen = active.id === "undangan";
+  const paperClass = koreksiOpen ? koreksiPaperClass(state) : negoOpen ? negoPaperClass(state) : evaOpen ? evaPaperClass(state) : sppbjOpen ? sppbjPaperClass(state) : penawaranOpen ? penawaranPaperClass(state) : hpsOpen ? hpsPaperClass(state) : undanganOpen ? undanganPaperClass(state) : "";
   if (koreksiOpen) applyKoreksiPrintPage(state);
   if (negoOpen) applyNegosiasiPrintPage(state);
   if (evaOpen) applyEvaluasiPrintPage(state);
   if (sppbjOpen) applySppbjPrintPage(state);
   if (penawaranOpen) applyPenawaranPrintPage(state);
   if (hpsOpen) applyHpsPrintPage(state);
+  if (undanganOpen) applyUndanganPrintPage(state);
   const sppbjBlocked = sppbjOpen && sppbjTidakLayak(state);
   return `<div class="toolbar no-print" style="margin-bottom:12px">
       <div><strong>${escapeHtml(state.kontrak.nomor.spk || "Nomor kontrak")}</strong><div class="muted">${escapeHtml(state.kontrak.namaPaket)}</div></div>
@@ -387,6 +389,7 @@ function renderKontrakPage() {
       ${sppbjOpen ? renderSppbjToolbar(state) + renderSppbjGuardPanel(state) : ""}
       ${penawaranOpen ? renderPenawaranToolbar(state) + renderPenawaranGuardPanel(state) : ""}
       ${hpsOpen ? renderHpsToolbar(state) + renderHpsGuardPanel(state) : ""}
+      ${undanganOpen ? renderUndanganToolbar(state) + renderUndanganGuardPanel(state) : ""}
       <div class="paper-wrap"><div class="paper ${paperClass}">${renderKontrakDoc(state, active.id)}</div></div>
     </div>
   </div>`;
@@ -641,6 +644,34 @@ document.addEventListener("click", (e) => {
   if (e.target.id === "confirm-cancel") { document.getElementById("confirm").hidden = true; confirmCb = null; }
   if (e.target.id === "confirm-ok") { document.getElementById("confirm").hidden = true; if (confirmCb) confirmCb(); confirmCb = null; }
   if (e.target.id === "btn-dpa-open" && dpaUrl) window.open(dpaUrl, "_blank", "noopener");
+  if (e.target.id === "btn-undangan-sinkron") {
+    if (session && !canEditPage(auth, session, state.ui.page)) return;
+    confirmCb = () => {
+      sinkronkanTanggalUndangan(state);
+      persist();
+      navigate("kontrak");
+      toast("Tanggal modul lain diselaraskan dari jadwal undangan.");
+    };
+    document.getElementById("confirm-title").textContent = "Sinkronkan tanggal";
+    document.getElementById("confirm-desc").textContent = "Tanggal penawaran, koreksi, evaluasi, negosiasi, BAHP, dan SPK akan diisi dari jadwal pengadaan.";
+    document.getElementById("confirm").hidden = false;
+    return;
+  }
+  if (e.target.id === "btn-undangan-geser") {
+    if (session && !canEditPage(auth, session, state.ui.page)) return;
+    const preview = pratinjauGeserLibur(state);
+    if (!preview.length) return toast("Tidak ada tahap yang jatuh pada hari libur.");
+    confirmCb = () => {
+      terapkanGeserLibur(state);
+      persist();
+      navigate("kontrak");
+      toast("Tahap libur digeser ke hari kerja berikutnya.");
+    };
+    document.getElementById("confirm-title").textContent = "Geser tahap libur";
+    document.getElementById("confirm-desc").textContent = preview.map((item) => item.namaTahap + ": " + item.dari + " menjadi " + item.ke).join(". ");
+    document.getElementById("confirm").hidden = false;
+    return;
+  }
   if (e.target.dataset.hpsMode) {
     if (session && !canEditPage(auth, session, state.ui.page)) return;
     const mode = e.target.dataset.hpsMode === "BQ" ? "BQ" : "HPS";
@@ -867,6 +898,8 @@ document.addEventListener("change", (e) => {
     if (t.dataset.path === "evaluasiBa.masaBerlakuPenawaranHari") state.penawaran.masaBerlakuPenawaranHari = Number(val) || 15;
     if (t.dataset.path === "evaluasiBa.satuanMasaBerlakuPenawaran") state.penawaran.satuanMasaBerlakuPenawaran = val === "HK_KERJA" ? "HARI_KERJA" : "HARI_KALENDER";
     if (String(t.dataset.path || "").indexOf("penawaran.") === 0 || t.dataset.path === "kontrak.nomor.penawaran" || t.dataset.path === "kontrak.tanggal.penawaran") sinkronPenawaranKeModulLain(state);
+    if (t.dataset.path === "kontrak.nomor.undangan") state.kontrak.nomor.undangan = rapikanNomorUndangan(state.kontrak.nomor.undangan);
+    if (String(t.dataset.path || "").indexOf("undangan.jadwalPengadaan.") === 0) salinJadwalKeKontrak(state);
     persist();
     setTimeout(() => navigate(state.ui.page), 0);
   }

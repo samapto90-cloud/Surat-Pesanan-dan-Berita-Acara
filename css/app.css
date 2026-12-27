@@ -328,6 +328,24 @@ table.data th { color: var(--muted); font-weight: 600; }
   .hps-sumber { break-before: page; page-break-before: always; }
 }
 
+.undangan-doc { color: #000; background: #fff; font-size: 10pt; line-height: 1.25; }
+.undangan-doc .ka-kop { margin-bottom: 6px; padding-bottom: 4px; }
+.undangan-ttd { width: 72mm; margin: 8px 0 0 auto; text-align: center; break-inside: avoid; page-break-inside: avoid; }
+.undangan-ttd-space { min-height: 2.2cm; }
+.undangan-nama { font-weight: 700; text-decoration: underline; }
+.undangan-gantt { break-before: page; page-break-before: always; }
+.gantt-table { font-size: 7.5pt; }
+.gantt-table th, .gantt-table td { border: 1px solid #000; padding: 1px; text-align: center; }
+.gantt-table td:first-child, .gantt-table th:first-child { text-align: left; width: 42mm; }
+.gantt-libur { background: #e5e7eb !important; }
+.gantt-aktif { background: #4b5563 !important; color: #fff; }
+.undangan-ket { font-size: 8pt; margin-top: 4px; }
+@media print {
+  .undangan-ttd { break-inside: avoid; page-break-inside: avoid; }
+  .undangan-gantt { break-before: page; page-break-before: always; }
+  .gantt-libur, .gantt-aktif { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
 .toast {
   position: fixed; right: 16px; bottom: 16px; background: var(--navy); color: #fff;
   padding: 10px 14px; border-radius: 12px; z-index: 50; font-size: 13px;
