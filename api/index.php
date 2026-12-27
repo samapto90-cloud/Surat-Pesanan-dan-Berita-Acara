@@ -249,6 +249,33 @@ if ($uri === "/api/admin/users" && $method === "POST") {
   respond(201, ["user" => ["username" => $username, "nama" => $nama, "role" => $role, "active" => true]]);
 }
 
+if (preg_match("#^/api/admin/users/([a-z0-9._-]{3,64})$#", $uri, $match) && $method === "PATCH") {
+  requireAdmin($pdo);
+  $username = $match[1];
+  $stmt = $pdo->prepare("SELECT username, nama, role_id, active FROM app_user WHERE username = ?");
+  $stmt->execute([$username]);
+  $target = $stmt->fetch();
+  if (!$target) respond(404, ["error" => "Akun tidak ditemukan."]);
+  $body = readJsonBody();
+  $nama = array_key_exists("nama", $body) ? trim((string) $body["nama"]) : (string) $target["nama"];
+  $role = array_key_exists("role", $body) ? strtoupper(trim((string) $body["role"])) : (string) $target["role_id"];
+  $password = array_key_exists("password", $body) ? (string) $body["password"] : "";
+  if ($nama === "" || strlen($nama) > 160) respond(422, ["error" => "Isi nama lengkap akun."]);
+  if (($target["role_id"] ?? "") === "ADMIN") {
+    if ($role !== "ADMIN") respond(422, ["error" => "Peran admin tidak diubah dari panel ini."]);
+  } else if (!in_array($role, ["OPERATOR", "PEMERIKSA"], true)) {
+    respond(422, ["error" => "Peran hanya dapat diubah menjadi operator atau pemeriksa."]);
+  }
+  if ($password !== "" && strlen($password) < 8) respond(422, ["error" => "Kata sandi minimal 8 karakter."]);
+  if ($password !== "") {
+    $pdo->prepare("UPDATE app_user SET nama = ?, role_id = ?, password_hash = ? WHERE username = ?")->execute([$nama, $role, password_hash($password, PASSWORD_DEFAULT), $username]);
+    $pdo->prepare("DELETE FROM app_session WHERE username = ?")->execute([$username]);
+  } else {
+    $pdo->prepare("UPDATE app_user SET nama = ?, role_id = ? WHERE username = ?")->execute([$nama, $role, $username]);
+  }
+  respond(200, ["user" => ["username" => $username, "nama" => $nama, "role" => $role, "active" => (int) $target["active"] === 1]]);
+}
+
 if (preg_match("#^/api/admin/users/([a-z0-9._-]{3,64})$#", $uri, $match) && $method === "DELETE") {
   $admin = requireAdmin($pdo);
   $username = $match[1];

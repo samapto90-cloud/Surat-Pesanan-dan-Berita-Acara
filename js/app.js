@@ -967,6 +967,22 @@ document.addEventListener("click", (e) => {
       subKegiatanScopes: [((document.getElementById("adm-scope") || {}).value) || "*"]
     }) }).then(() => navigate("admin")).catch((err) => toast(err.message));
   }
+  const editHostUser = e.target.closest("[data-edit-host-user]");
+  if (editHostUser) {
+    accountEditKey = editHostUser.dataset.editHostUser;
+    navigate("admin");
+  }
+  const editUser = e.target.closest("[data-edit-user]");
+  if (editUser) {
+    accountEditKey = editUser.dataset.editUser;
+    navigate("admin");
+  }
+  if (e.target.id === "adm-cancel-edit") {
+    accountEditKey = "";
+    navigate("admin");
+  }
+  if (e.target.id === "adm-save-user") saveHostingerUser();
+  if (e.target.id === "btn-save-user") saveLocalUser();
   const delHostUser = e.target.closest("[data-del-host-user]");
   if (delHostUser) deleteHostingerUser(delHostUser.dataset.delHostUser);
   const delApiUser = e.target.closest("[data-del-api-user]");
@@ -1519,6 +1535,60 @@ function deleteUser(id) {
     navigate(state.ui.page === "admin" ? "admin" : "pengguna");
     toast("Pengguna dihapus.");
   };
+}
+
+function saveHostingerUser() {
+  const username = (document.getElementById("adm-username") || {}).value || accountEditKey;
+  const nama = ((document.getElementById("adm-nama") || {}).value || "").trim();
+  const password = (document.getElementById("adm-pass") || {}).value || "";
+  const roleEl = document.getElementById("adm-role");
+  const role = roleEl ? roleEl.value : "OPERATOR";
+  if (!username || !nama) return toast("Lengkapi nama akun.");
+  if (password && password.length < 8) return toast("Kata sandi minimal 8 karakter.");
+  api("/api/admin/users/" + encodeURIComponent(username), {
+    method: "PATCH",
+    body: JSON.stringify({ nama, role, password })
+  }).then(() => {
+    const selfPass = session && session.username === username && password;
+    accountEditKey = "";
+    if (selfPass) {
+      toast("Kata sandi diganti. Masuk lagi.");
+      saveSession(null);
+      location.reload();
+      return;
+    }
+    navigate("admin");
+    toast("Akun diperbarui.");
+  }).catch((err) => toast(err.message));
+}
+
+async function saveLocalUser() {
+  const id = accountEditKey;
+  const user = (auth.users || []).find((u) => u.id === id);
+  if (!user) return toast("Akun tidak ditemukan.");
+  const nama = ((document.getElementById("new-nama") || {}).value || "").trim();
+  const password = (document.getElementById("new-password") || {}).value || "";
+  const roleEl = document.getElementById("new-role");
+  const roleId = roleEl && !roleEl.disabled ? roleEl.value : user.roleId;
+  if (!nama) return toast("Lengkapi nama akun.");
+  if (password && password.length < 8) return toast("Kata sandi minimal 8 karakter.");
+  if (!findRole(auth, roleId)) return toast("Peran tidak ditemukan.");
+  user.nama = nama;
+  user.roleId = roleId;
+  if (password) {
+    user.salt = randomSalt();
+    user.passwordHash = await hashPassword(password, user.salt);
+  }
+  saveAuth(auth);
+  noteActivity("Edit pengguna", user.username);
+  accountEditKey = "";
+  if (session && session.userId === user.id) {
+    session.nama = user.nama;
+    session.roleId = user.roleId;
+    saveSession(session);
+  }
+  navigate("admin");
+  toast("Akun diperbarui.");
 }
 
 function deleteHostingerUser(username) {
