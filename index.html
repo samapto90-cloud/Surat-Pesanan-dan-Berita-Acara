@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SP dan BA — Dinas Pendidikan Kota Batam</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='16' fill='%238b7cf6'/><text x='16' y='21' text-anchor='middle' fill='%23ffffff' font-size='12' font-family='sans-serif'>SB</text></svg>" />
-  <link rel="stylesheet" href="css/app.css?v=20261227ui11" />
+  <link rel="stylesheet" href="css/app.css?v=20261227t4" />
 </head>
 <body>
   <div id="toast" class="toast no-print" hidden></div>
@@ -52,19 +52,23 @@
     </div>
     <form id="login-form" class="login-card">
       <h2>Masuk aplikasi</h2>
-      <p class="muted">Isi nama pengguna, kata sandi, dan tahun anggaran.</p>
-      <div class="field"><label for="login-user">Nama pengguna</label><input id="login-user" name="username" autocomplete="username" required /></div>
+      <p class="muted">Hanya staf operator dan admin yang masuk. Pejabat penandatangan meninjau hard copy.</p>
+      <div class="field"><label for="login-user">Nama pengguna atau email</label><input id="login-user" name="username" autocomplete="username" required /></div>
       <div class="field"><label for="login-pass">Kata sandi</label><input id="login-pass" name="password" type="password" autocomplete="current-password" required /></div>
       <div class="field"><label for="login-year">Tahun anggaran</label><select id="login-year" name="year"></select></div>
       <p id="login-error" class="login-error" hidden></p>
       <button type="submit" class="btn btn-primary login-submit">Masuk</button>
       <div class="starter-box">
         <strong>Akun awal</strong>
-        <p>Admin: admin / Admin#2026</p>
-        <p>Penyusun dokumen: penyusun / Susun#2026</p>
-        <p>Pemeriksa: pemeriksa / Cek#2026</p>
-        <p>Bendahara: bendahara / Bayar#2026</p>
+        <p>Admin: admin / Admin#2026, wajib MFA</p>
+        <p>Operator: operator / Susun#2026</p>
       </div>
+    </form>
+    <form id="mfa-form" class="login-card" hidden>
+      <h2>Verifikasi MFA</h2>
+      <p class="muted" id="mfa-secret">Masukkan kode 6 digit dari aplikasi autentikator.</p>
+      <div class="field"><label for="mfa-code">Kode MFA</label><input id="mfa-code" inputmode="numeric" autocomplete="one-time-code" required /></div>
+      <button type="submit" class="btn btn-primary">Verifikasi</button>
     </form>
   </section>
 
@@ -90,8 +94,7 @@
         <button type="button" data-nav="input"><span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M5 19V7l7-3 7 3v12l-7 3-7-3Z" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></span><span class="nav-label">Input Paket</span></button>
         <button type="button" data-nav="kontrak"><span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M7 4h10v16H7V4Zm3 4h4M10 12h4M10 16h3" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></span><span class="nav-label">Dokumen Kontrak</span></button>
         <button type="button" data-nav="pencairan"><span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M4 8h16v10H4V8Zm0 3h16M8 15h3" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></span><span class="nav-label">Pencairan & Pembayaran</span></button>
-        <button type="button" data-nav="jejak"><span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M12 7v5l3 2M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18Z" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></span><span class="nav-label">Jejak aktivitas</span></button>
-        <button type="button" data-nav="pengguna"><span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M12 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm-7 8a7 7 0 0 1 14 0" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></span><span class="nav-label">Pengguna & peran</span></button>
+        <button type="button" data-nav="admin"><span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M12 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm-7 8a7 7 0 0 1 14 0" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></span><span class="nav-label">Admin & Keamanan</span></button>
       </nav>
       <div class="sidebar-foot">
         <div class="sidebar-user">
@@ -133,26 +136,36 @@
     </div>
   </div>
 
-  <script src="js/ui-chrome.js?v=20261227ui11"></script>
-  <script src="js/format.js?v=20261227ui11"></script>
-  <script src="js/files.js?v=20261227ui11"></script>
-  <script src="js/auth.js?v=20261227ui11"></script>
-  <script src="js/store.js?v=20261227ui11"></script>
-  <script src="js/input-paket.js?v=20261227ui11"></script>
-  <script src="js/koreksi.js?v=20261227ui11"></script>
-  <script src="js/negosiasi.js?v=20261227ui11"></script>
-  <script src="js/evaluasi.js?v=20261227ui11"></script>
-  <script src="js/sppbj.js?v=20261227ui11"></script>
-  <script src="js/penawaran.js?v=20261227ui11"></script>
-  <script src="js/hps.js?v=20261227ui11"></script>
-  <script src="js/undangan.js?v=20261227ui11"></script>
-  <script src="js/kontrak-cetak.js?v=20261227ui11"></script>
-  <script src="js/spmk.js?v=20261227ui11"></script>
-  <script src="js/pdn.js?v=20261227ui11"></script>
-  <script src="js/docs.js?v=20261227ui11"></script>
-  <script src="js/pencairan-klaster2.js?v=20261227ui11"></script>
-  <script src="js/pencairan.js?v=20261227ui11"></script>
-  <script src="js/pencairan-tahap2b.js?v=20261227ui11"></script>
-  <script src="js/app.js?v=20261227ui11"></script>
+  <div id="idle-modal" class="modal no-print" hidden>
+    <div class="modal-card">
+      <h2>Sesi akan berakhir</h2>
+      <p>Tidak ada aktivitas selama 20 menit. Masuk lagi untuk melanjutkan.</p>
+      <div class="modal-actions"><button type="button" class="btn btn-primary" id="idle-relogin">Masuk lagi</button></div>
+    </div>
+  </div>
+
+  <script src="js/api.js?v=20261227t4"></script>
+  <script src="js/ui-chrome.js?v=20261227t4"></script>
+  <script src="js/format.js?v=20261227t4"></script>
+  <script src="js/files.js?v=20261227t4"></script>
+  <script src="js/auth.js?v=20261227t4"></script>
+  <script src="js/store.js?v=20261227t4"></script>
+  <script src="js/input-paket.js?v=20261227t4"></script>
+  <script src="js/koreksi.js?v=20261227t4"></script>
+  <script src="js/negosiasi.js?v=20261227t4"></script>
+  <script src="js/evaluasi.js?v=20261227t4"></script>
+  <script src="js/sppbj.js?v=20261227t4"></script>
+  <script src="js/penawaran.js?v=20261227t4"></script>
+  <script src="js/hps.js?v=20261227t4"></script>
+  <script src="js/undangan.js?v=20261227t4"></script>
+  <script src="js/kontrak-cetak.js?v=20261227t4"></script>
+  <script src="js/spmk.js?v=20261227t4"></script>
+  <script src="js/pdn.js?v=20261227t4"></script>
+  <script src="js/docs.js?v=20261227t4"></script>
+  <script src="js/pencairan-klaster2.js?v=20261227t4"></script>
+  <script src="js/pencairan.js?v=20261227t4"></script>
+  <script src="js/pencairan-tahap2b.js?v=20261227t4"></script>
+  <script src="js/hardcopy.js?v=20261227t4"></script>
+  <script src="js/app.js?v=20261227t4"></script>
 </body>
 </html>

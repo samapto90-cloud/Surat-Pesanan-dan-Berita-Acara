@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: spba
+          POSTGRES_PASSWORD: spba_ci
+          POSTGRES_DB: spba_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U spba -d spba_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://spba:spba_ci@127.0.0.1:5432/spba_test
+      SESSION_SECRET: ci-session-secret-change-me-32chars
+      FIELD_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      GOOGLE_DRIVE_CREDENTIALS: '{"mode":"local","root":"/tmp/spba-ci-uploads"}'
+      ALLOWED_ORIGINS: http://127.0.0.1:8787
+      COOKIE_SECURE: "false"
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npx prisma migrate deploy
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm audit --audit-level=high
+      - run: npm test

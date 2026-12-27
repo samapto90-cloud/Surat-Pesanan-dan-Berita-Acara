@@ -22,7 +22,11 @@ const STATUS_LABEL = {
   SERAH_TERIMA: "Serah terima",
   VERIFIKASI_ADM: "Verifikasi administrasi",
   PROSES_CAIR: "Proses cair",
-  SUDAH_DIBAYAR: "Sudah dibayar"
+  MENUNGGU_TTD_HARDCOPY: "Menunggu TTD hard copy",
+  TTD_TERUPLOAD: "TTD terunggah",
+  INPUT_SIPD_RI: "Input SIPD-RI",
+  SUDAH_DIBAYAR: "Sudah dibayar",
+  DIARSIPKAN: "Diarsipkan"
 };
 const SUMBER_LABEL = {
   INTERNAL: "Internal",
@@ -1242,7 +1246,7 @@ function renderDetailPencairan(state) {
   PRINT_DOCUMENTS.forEach((item) => {
     if (!clusters.includes(item.cluster)) clusters.push(item.cluster);
   });
-  return `<div class="toolbar no-print">
+  return `${typeof renderHardcopyPanel === "function" ? renderHardcopyPanel(state, contract, disb) : ""}<div class="toolbar no-print">
       <div><strong>${escapeHtml(contract.namaPaket)}</strong><div class="muted">${escapeHtml(contract.nomorKontrak)} · ${escapeHtml(sumberBadge(contract.sourceType))}${contract.contoh ? " · data contoh" : ""}</div></div>
       <button type="button" class="btn" data-cair-back-list>Kembali ke riwayat</button>
     </div>

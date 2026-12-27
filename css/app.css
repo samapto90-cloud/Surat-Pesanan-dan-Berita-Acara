@@ -1054,3 +1054,10 @@ body.sidebar-collapsed .sidebar-foot .btn-ghost::after { content: "↺"; font-si
   .resume-title { margin-bottom: 2px; }
   .kop img, .ka-logo img { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+.hardcopy-steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.hardcopy-steps span { padding: 6px 10px; border-radius: 999px; background: rgba(255,255,255,.18); font-weight: 700; }
+.hardcopy-steps span.active { background: var(--p-mid); color: #fff; }
+.lock-banner { margin: 8px 0 12px; padding: 10px 12px; border-radius: 12px; background: rgba(185, 28, 28, .16); font-weight: 700; }
+body.print-draft .paper::before { content: "DRAF - BELUM FINAL"; position: fixed; inset: 30% 10%; font-size: 48px; color: rgba(0,0,0,.18); transform: rotate(-24deg); text-align: center; pointer-events: none; }
+body.print-final .paper::after { content: "Dokumen final untuk tanda tangan hard copy"; display: block; margin-top: 12px; font-size: 10px; }

@@ -828,43 +828,50 @@ function syncDpaChecklist(state) {
   });
 }
 
+const memoryState = {};
+
+function freshState(year) {
+  const fresh = ensureStateShape(getDefaultState());
+  fresh.opd.tahunAnggaran = String(year || "2026");
+  return fresh;
+}
+
 function loadState(year) {
   const y = String(year || activeYear);
   setActiveYear(y);
+  if (memoryState[y]) return memoryState[y];
+  const fresh = freshState(y);
+  memoryState[y] = fresh;
+  return fresh;
+}
+
+async function hydrateState(year) {
+  const y = String(year || activeYear);
+  setActiveYear(y);
   try {
-    let raw = localStorage.getItem(yearStorageKey(y));
-    if (!raw && y === "2026") raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      const fresh = ensureStateShape(getDefaultState());
-      fresh.opd.tahunAnggaran = y;
-      return fresh;
+    const remote = await api("/api/workspace/" + y);
+    if (remote && remote.state && remote.state.opd) {
+      const state = ensureStateShape(remote.state);
+      state.opd.tahunAnggaran = y;
+      memoryState[y] = state;
+      return state;
     }
-    const parsed = JSON.parse(raw);
-    if (!parsed || !parsed.opd || (!parsed.kontrak && !parsed.paketList)) {
-      const fresh = ensureStateShape(getDefaultState());
-      fresh.opd.tahunAnggaran = y;
-      return fresh;
-    }
-    const state = ensureStateShape(parsed);
-    state.opd.tahunAnggaran = y;
-    return state;
-  } catch (e) {
-    const fresh = ensureStateShape(getDefaultState());
-    fresh.opd.tahunAnggaran = y;
-    return fresh;
-  }
+  } catch (e) {}
+  const local = loadState(y);
+  memoryState[y] = local;
+  return local;
 }
 
 function saveState(state) {
   const y = String((state && state.opd && state.opd.tahunAnggaran) || activeYear);
   setActiveYear(y);
   syncActivePaket(state);
-  localStorage.setItem(yearStorageKey(y), JSON.stringify(state));
+  memoryState[y] = state;
+  api("/api/workspace/" + y, { method: "PUT", body: JSON.stringify({ state }) }).catch(() => {});
 }
 
 function clearYearState(year) {
-  localStorage.removeItem(yearStorageKey(year));
-  if (String(year) === "2026") localStorage.removeItem(STORAGE_KEY);
+  delete memoryState[String(year)];
 }
 
 function lineTotal(it, volKey, hargaKey) {

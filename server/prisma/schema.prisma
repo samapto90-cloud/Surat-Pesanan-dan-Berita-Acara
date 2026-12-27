@@ -1,0 +1,328 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  OPERATOR
+}
+
+enum JenisKelamin {
+  L
+  P
+}
+
+enum SkTipe {
+  SK_WALIKOTA_PA
+  SK_PPK
+  SK_PPTK
+  SK_BPP
+  SK_PENGURUS_BARANG
+}
+
+enum JenisDpa {
+  MURNI
+  PERGESERAN
+  APBD_P
+}
+
+enum SumberKontrak {
+  INTERNAL
+  INAPROC
+  SPSE
+}
+
+enum StatusSnapshot {
+  AKTIF
+  DIREVISI
+  DIBATALKAN
+}
+
+enum DisbursementStatus {
+  DRAFT
+  MENUNGGU_TTD_HARDCOPY
+  TTD_TERUPLOAD
+  INPUT_SIPD_RI
+  SUDAH_DIBAYAR
+  DIARSIPKAN
+  DIBATALKAN
+}
+
+enum PrintMode {
+  DRAFT_WATERMARK
+  FINAL_PRINT
+}
+
+enum UnlockStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum KategoriBukti {
+  SCAN_SPK_TTD
+  SCAN_BA_TTD
+  SCAN_BUKTI_KAS_TTD
+  FOTO_DOKUMENTASI
+  BUKTI_INAPROC
+  BUKTI_SIPD_RI
+  BUKTI_TRANSFER_SP2D
+  SK_PEJABAT
+}
+
+enum StatusDokumen {
+  SAH
+  DIREVISI
+  DIBATALKAN
+}
+
+model User {
+  id               String    @id @default(uuid()) @db.Uuid
+  email            String    @unique
+  nama             String
+  passwordHash     String
+  role             Role
+  subKegiatanScopes String[]
+  mfaEnabled       Boolean   @default(false)
+  mfaRequired      Boolean   @default(false)
+  failedLoginCount Int       @default(0)
+  lockedUntil      DateTime?
+  isActive         Boolean   @default(true)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  sessions         Session[]
+  mfaSecret        MfaSecret?
+}
+
+model Session {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @db.Uuid
+  user         User     @relation(fields: [userId], references: [id])
+  tokenHash    String   @unique
+  csrfToken    String
+  ipAddress    String?
+  userAgent    String?
+  createdAt    DateTime @default(now())
+  lastSeenAt   DateTime @default(now())
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  mfaSatisfied Boolean  @default(false)
+}
+
+model MfaSecret {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @unique @db.Uuid
+  user      User     @relation(fields: [userId], references: [id])
+  secretEnc String
+  createdAt DateTime @default(now())
+}
+
+model MasterPejabat {
+  id            String       @id @default(uuid()) @db.Uuid
+  nama          String
+  nip           String
+  jenisKelamin  JenisKelamin
+  jabatan       String
+  skNomor       String
+  skTanggal     DateTime
+  skTipe        SkTipe
+  berlakuDari   DateTime
+  berlakuSampai DateTime
+  driveSkFileId String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+}
+
+model MasterPaguRekening {
+  id            String   @id @default(uuid()) @db.Uuid
+  tahunAnggaran Int
+  kodeRekening  String
+  kegiatan      String
+  subKegiatan   String
+  paguMurni     Decimal  @db.Decimal(18, 2)
+  paguAktif     Decimal  @db.Decimal(18, 2)
+  jenisDpa      JenisDpa
+  versi         Int
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([tahunAnggaran, kodeRekening, versi])
+}
+
+model Penyedia {
+  id                 String   @id @default(uuid()) @db.Uuid
+  nama               String
+  direktur           String
+  alamat             String
+  npwpEncrypted      String
+  npwpHash           String
+  npwpLast4          String
+  bankNama           String
+  rekeningEncrypted  String
+  rekeningLast4      String
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  contracts          Contract[]
+}
+
+model DocumentSequence {
+  id           String @id @default(uuid()) @db.Uuid
+  opdKode      String
+  tahun        Int
+  bulan        Int
+  jenisDokumen String
+  lastNumber   Int
+
+  @@unique([opdKode, tahun, bulan, jenisDokumen])
+}
+
+model Contract {
+  id             String        @id @default(uuid()) @db.Uuid
+  tahunAnggaran  Int
+  sumber         SumberKontrak
+  subKegiatan    String
+  kodeRekening   String
+  nomorKontrak   String
+  namaPaket      String
+  nilaiKontrak   Decimal       @db.Decimal(18, 2)
+  metode         String
+  version        Int           @default(1)
+  locked         Boolean       @default(false)
+  payload        Json
+  penyediaId     String?       @db.Uuid
+  penyedia       Penyedia?     @relation(fields: [penyediaId], references: [id])
+  createdById    String        @db.Uuid
+  updatedById    String        @db.Uuid
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  items          ContractItem[]
+  snapshots      ContractSnapshot[]
+  disbursements  Disbursement[]
+  unlockRequests UnlockRequest[]
+  verifications  DocumentVerification[]
+}
+
+model ContractItem {
+  id         String   @id @default(uuid()) @db.Uuid
+  contractId String   @db.Uuid
+  contract   Contract @relation(fields: [contractId], references: [id])
+  uraian     String
+  satuan     String
+  volume     Decimal  @db.Decimal(18, 4)
+  harga      Decimal  @db.Decimal(18, 2)
+}
+
+model ContractSnapshot {
+  id             String         @id @default(uuid()) @db.Uuid
+  contractId     String         @db.Uuid
+  contract       Contract       @relation(fields: [contractId], references: [id])
+  disbursementId String?        @db.Uuid
+  version        Int
+  snapshotJson   Json
+  sha256Hash     String
+  statusSnapshot StatusSnapshot
+  createdAt      DateTime       @default(now())
+}
+
+model Disbursement {
+  id             String             @id @default(uuid()) @db.Uuid
+  contractId     String             @db.Uuid
+  contract       Contract           @relation(fields: [contractId], references: [id])
+  status         DisbursementStatus @default(DRAFT)
+  printModeLast  PrintMode?
+  printedAt      DateTime?
+  printVersion   Int                @default(1)
+  nomorAgenda    String?
+  sipdRiRef      String?
+  sipdRiTanggal  DateTime?
+  sp2dRef        String?
+  tanggalBayar   DateTime?
+  nilaiBruto     Decimal            @db.Decimal(18, 2)
+  nilaiPajak     Decimal            @db.Decimal(18, 2)
+  nilaiBersih    Decimal            @db.Decimal(18, 2)
+  payload        Json
+  createdById    String             @db.Uuid
+  updatedById    String             @db.Uuid
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  unlockRequests UnlockRequest[]
+  verifications  DocumentVerification[]
+}
+
+model UnlockRequest {
+  id             String       @id @default(uuid()) @db.Uuid
+  contractId     String       @db.Uuid
+  contract       Contract     @relation(fields: [contractId], references: [id])
+  disbursementId String?      @db.Uuid
+  disbursement   Disbursement? @relation(fields: [disbursementId], references: [id])
+  requestedById  String       @db.Uuid
+  reason         String
+  status         UnlockStatus @default(PENDING)
+  reviewedById   String?      @db.Uuid
+  reviewNote     String?
+  reviewedAt     DateTime?
+  createdAt      DateTime     @default(now())
+}
+
+model Attachment {
+  id                     String        @id @default(uuid()) @db.Uuid
+  entityType             String
+  entityId               String
+  kategoriBukti          KategoriBukti
+  driveFileId            String
+  originalNameSanitized  String
+  mimeDetected           String
+  sizeBytes              Int
+  sha256Checksum         String
+  uploadedById           String        @db.Uuid
+  createdAt              DateTime      @default(now())
+}
+
+model DocumentVerification {
+  id             String        @id @default(uuid()) @db.Uuid
+  docCode        String        @unique
+  contractId     String        @db.Uuid
+  contract       Contract      @relation(fields: [contractId], references: [id])
+  disbursementId String?       @db.Uuid
+  disbursement   Disbursement? @relation(fields: [disbursementId], references: [id])
+  version        Int
+  jenisDokumen   String
+  nomorDokumen   String
+  tanggalDokumen DateTime
+  statusDokumen  StatusDokumen
+  sha256Hash     String
+  createdAt      DateTime      @default(now())
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  prevHash   String
+  currentHash String
+  actorId    String?  @db.Uuid
+  actorRole  String?
+  actorMode  String
+  ipAddress  String?
+  userAgent  String?
+  action     String
+  entityType String
+  entityId   String?
+  reason     String?
+  diffJson   Json?
+  createdAt  DateTime @default(now())
+}
+
+model Workspace {
+  id            String   @id @default(uuid()) @db.Uuid
+  tahunAnggaran Int      @unique
+  stateJson     Json
+  updatedAt     DateTime @updatedAt
+}
+
+model AppSetting {
+  key   String @id
+  value String
+}
