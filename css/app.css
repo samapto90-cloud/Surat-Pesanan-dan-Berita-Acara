@@ -451,6 +451,13 @@ input, select, textarea {
 .pilih-pagu-paket h4 { margin: 0 0 8px; }
 .pilih-pagu-paket .check-line { margin: 8px 0 12px; }
 [data-theme="dark"] .pilih-pagu-paket { background: rgba(8,12,28,.32); }
+.gabungan-kerja-field { grid-column: 1 / -1; }
+.gabungan-kerja-list { display: grid; gap: 4px; margin-top: 6px; }
+.gabungan-kerja-list .check-line { margin: 0; }
+.gabungan-dpa-list { display: grid; gap: 8px; margin-top: 12px; }
+.gabungan-dpa-item { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.28); }
+.gabungan-dpa-item p { margin: 4px 0 0; }
+[data-theme="dark"] .gabungan-dpa-item { background: rgba(8,12,28,.32); }
 .pagu-ringkas-blok { display: grid; gap: 10px; margin-top: 12px; }
 .pagu-ringkas-kartu { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; background: rgba(255,255,255,.28); }
 .pagu-ringkas-kartu > strong { display: block; margin-bottom: 8px; }

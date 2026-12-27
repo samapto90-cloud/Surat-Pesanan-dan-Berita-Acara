@@ -420,8 +420,57 @@ function salinAnggaran(sumber) {
     pagu: Number(a.pagu) || 0,
     kodeRup: a.kodeRup || "",
     noSk: a.noSk || "",
-    tglSk: a.tglSk || ""
+    tglSk: a.tglSk || "",
+    konsolidasi: Boolean(a.konsolidasi),
+    gabungan: bentukGabunganDpa(a.gabungan)
   };
+}
+
+function bentukGabunganDpa(list) {
+  if (!Array.isArray(list)) return [];
+  return list.filter(Boolean).map((row, idx) => ({
+    id: String(row.id || ("gab-" + idx + "-" + (row.kodeRekening || "") + "-" + (row.pekerjaan || ""))),
+    dpaId: String(row.dpaId || ""),
+    subKegiatan: String(row.subKegiatan || ""),
+    kodeRekening: String(row.kodeRekening || ""),
+    uraianBelanja: String(row.uraianBelanja || ""),
+    pekerjaan: String(row.pekerjaan || ""),
+    pagu: Number(row.pagu) || 0
+  })).filter((row) => row.kodeRekening);
+}
+
+function daftarGabunganAnggaran(anggaran) {
+  const a = anggaran || {};
+  if (!a.konsolidasi) return [];
+  return bentukGabunganDpa(a.gabungan);
+}
+
+function kunciGabunganDpa(baris) {
+  return [baris && baris.dpaId || "", baris && baris.kodeRekening || "", baris && baris.pekerjaan || ""].join("|");
+}
+
+function labelRekeningAnggaran(anggaran) {
+  const lines = daftarGabunganAnggaran(anggaran);
+  if (!lines.length) return String((anggaran && anggaran.kodeRekening) || "");
+  return [...new Set(lines.map((row) => row.kodeRekening).filter(Boolean))].join(", ");
+}
+
+function labelPekerjaanAnggaran(anggaran) {
+  const lines = daftarGabunganAnggaran(anggaran);
+  if (!lines.length) return String((anggaran && (anggaran.pekerjaan || anggaran.uraianBelanja)) || "");
+  return lines.map((row) => row.pekerjaan || row.uraianBelanja || row.kodeRekening).filter(Boolean).join("; ");
+}
+
+function sinkronAnggaranDariGabungan(state) {
+  const lines = daftarGabunganAnggaran(state.anggaran);
+  if (!lines.length) return;
+  const pertama = lines[0];
+  state.anggaran.dpaId = pertama.dpaId || state.anggaran.dpaId;
+  state.anggaran.subKegiatan = pertama.subKegiatan || state.anggaran.subKegiatan;
+  state.anggaran.kodeRekening = pertama.kodeRekening;
+  state.anggaran.uraianBelanja = pertama.uraianBelanja || "";
+  state.anggaran.pekerjaan = lines.length === 1 ? (pertama.pekerjaan || "") : labelPekerjaanAnggaran(state.anggaran);
+  state.anggaran.pagu = lines.reduce((sum, row) => sum + (Number(row.pagu) || 0), 0);
 }
 
 function anggaranPaket(state, paket) {
@@ -679,6 +728,10 @@ function kosongkanPilihanAnggaranDpa(state, opsi) {
   state.anggaran.uraianBelanja = "";
   state.anggaran.pekerjaan = "";
   state.anggaran.pagu = 0;
+  if (state.anggaran.konsolidasi) {
+    state.anggaran.gabungan = [];
+    if (typeof tarikItemDariGabunganDpa === "function") tarikItemDariGabunganDpa(state);
+  }
 }
 
 function terapkanPilihanAnggaranDpa(state, pilih) {
@@ -746,26 +799,203 @@ function nilaiPaketUntukPagu(paket) {
   }, 0);
 }
 
+function barisCocokFilterPagu(baris, filter) {
+  const pilih = filter || {};
+  if (pilih.kodeRekening && String(baris.kodeRekening || "") !== String(pilih.kodeRekening)) return false;
+  if (pilih.pekerjaan && String(baris.pekerjaan || "") !== String(pilih.pekerjaan)) return false;
+  if (pilih.subKegiatan && String(baris.subKegiatan || "").trim().toLowerCase() !== String(pilih.subKegiatan).trim().toLowerCase()) return false;
+  return true;
+}
+
 function cocokAnggaranPagu(anggaran, filter) {
   const a = anggaran || {};
+  const lines = daftarGabunganAnggaran(a);
+  if (lines.length) return lines.some((baris) => barisCocokFilterPagu(baris, filter));
   if (filter.kodeRekening && String(a.kodeRekening || "") !== String(filter.kodeRekening)) return false;
   if (filter.pekerjaan && String(a.pekerjaan || "") !== String(filter.pekerjaan)) return false;
   if (filter.subKegiatan && String(a.subKegiatan || "").trim().toLowerCase() !== String(filter.subKegiatan).trim().toLowerCase()) return false;
   return true;
 }
 
+function nilaiItemUntukPagu(kontrak, it) {
+  if (!it || it.jenisBaris === "header") return 0;
+  const hs = it.hsNegosiasi == null || it.hsNegosiasi === "" ? (Number(it.hargaNego) || 0) : (Number(it.hsNegosiasi) || 0);
+  const vol = kontrak && kontrak.mode === "SPK" ? (Number(it.volHps) || 0) : (Number(it.volNego) || Number(it.volHps) || 0);
+  return vol * hs + (Number(it.ongkir) || 0);
+}
+
+function nilaiPaketUntukFilter(paket, filter) {
+  const a = (paket && paket.anggaran) || {};
+  const kontrak = (paket && paket.kontrak) || {};
+  const pilih = filter || {};
+  const lines = daftarGabunganAnggaran(a);
+  if (lines.length && (pilih.kodeRekening || pilih.pekerjaan)) {
+    if (!lines.some((baris) => barisCocokFilterPagu(baris, pilih))) return 0;
+    const items = kontrak.items || [];
+    const bertanda = items.some((it) => it && (it.sumberDpa || it.kodeRekening || it.pekerjaan));
+    if (bertanda) {
+      return items.reduce((sum, it) => {
+        if (pilih.kodeRekening && String(it.kodeRekening || "") !== String(pilih.kodeRekening)) return sum;
+        if (pilih.pekerjaan && String(it.pekerjaan || "") !== String(pilih.pekerjaan)) return sum;
+        return sum + nilaiItemUntukPagu(kontrak, it);
+      }, 0);
+    }
+  }
+  if (!cocokAnggaranPagu(a, pilih)) return 0;
+  return nilaiPaketUntukPagu(paket);
+}
+
+function nilaiPaketIniUntukFilter(state, filter) {
+  return nilaiPaketUntukFilter({
+    kontrak: state.kontrak,
+    anggaran: state.anggaran
+  }, filter);
+}
+
 function sisaPaguTersedia(state, filter) {
   return ringkasPaguAnggaran(state, Object.assign({}, filter || {}, { nilaiPaketIni: 0 })).sisa;
 }
 
-function isiIdentitasDariPekerjaan(state) {
-  const kerja = String((state.anggaran && (state.anggaran.pekerjaan || state.anggaran.uraianBelanja)) || "").trim();
-  if (!kerja || !state.kontrak) return;
-  const nama = String(state.kontrak.namaPaket || "").trim();
-  const objek = String(state.kontrak.objekPekerjaan || "").trim();
-  if (!nama || /^Paket baru \d+$/i.test(nama)) state.kontrak.namaPaket = kerja;
-  if (!objek || /^Paket baru \d+$/i.test(objek) || objek === "Perawatan Body Repair Toyota Hilux Single Cabin") {
-    state.kontrak.objekPekerjaan = kerja;
+function identitasMasihOtomatis(nilai, state, labelLama) {
+  const teks = String(nilai || "").trim();
+  if (!teks) return true;
+  if (/^Paket baru \d+$/i.test(teks) || /^Konsolidasi /i.test(teks)) return true;
+  if (teks === "Perawatan Body Repair Toyota Hilux Single Cabin") return true;
+  const lama = String(labelLama || "").trim();
+  if (lama && (teks === lama || teks === "Konsolidasi " + lama)) return true;
+  const a = (state && state.anggaran) || {};
+  const lines = daftarGabunganAnggaran(a);
+  const namaBaris = lines.map((row) => row.pekerjaan || row.uraianBelanja || row.kodeRekening).filter(Boolean);
+  if (namaBaris.includes(teks)) return true;
+  if (teks === String(a.pekerjaan || "").trim() || teks === String(a.uraianBelanja || "").trim()) return true;
+  if (lines.length > 1 && teks === namaBaris.join("; ")) return true;
+  const bagian = teks.replace(/^Konsolidasi\s+/i, "").split(";").map((item) => item.trim()).filter(Boolean);
+  if (bagian.length > 1 && bagian.every((nama) => namaBaris.includes(nama))) return true;
+  return false;
+}
+
+function isiIdentitasDariPekerjaan(state, labelLama) {
+  const gabungan = daftarGabunganAnggaran(state.anggaran);
+  const kerja = gabungan.length > 1
+    ? labelPekerjaanAnggaran(state.anggaran)
+    : String((state.anggaran && (state.anggaran.pekerjaan || state.anggaran.uraianBelanja)) || "").trim();
+  if (!state.kontrak) return;
+  if (!kerja) return;
+  const namaIsi = gabungan.length > 1 ? "Konsolidasi " + kerja : kerja;
+  if (identitasMasihOtomatis(state.kontrak.namaPaket, state, labelLama)) state.kontrak.namaPaket = namaIsi;
+  if (identitasMasihOtomatis(state.kontrak.objekPekerjaan, state, labelLama)) state.kontrak.objekPekerjaan = kerja;
+}
+
+function itemDariBarisGabungan(baris, idx) {
+  const nama = baris.pekerjaan || baris.uraianBelanja || baris.kodeRekening;
+  return {
+    id: "it-dpa-" + Date.now() + "-" + idx,
+    kode: typeof hurufItem === "function" ? hurufItem(idx) : String(idx + 1),
+    jenisBaris: "item",
+    jenisItem: "LS",
+    uraian: nama,
+    spek: [baris.kodeRekening, baris.uraianBelanja].filter(Boolean).join(" · "),
+    spesifikasiRingkas: "",
+    satuan: "Paket",
+    volHps: 1,
+    hargaHps: 0,
+    volPen: 1,
+    hargaPen: 0,
+    jumlahPenawaranTertulis: null,
+    volNego: 1,
+    hargaNego: 0,
+    hsNegosiasi: 0,
+    ongkir: 0,
+    hasil: "Baik/Cukup/Sesuai",
+    kodeRekening: baris.kodeRekening || "",
+    pekerjaan: baris.pekerjaan || "",
+    sumberDpa: kunciGabunganDpa(baris)
+  };
+}
+
+function tarikItemDariGabunganDpa(state) {
+  if (!state.kontrak) return;
+  const lines = daftarGabunganAnggaran(state.anggaran);
+  const kunciAktif = new Set(lines.map(kunciGabunganDpa));
+  const lama = Array.isArray(state.kontrak.items) ? state.kontrak.items : [];
+  const manual = lama.filter((it) => !it || !it.sumberDpa);
+  const otomatis = lama.filter((it) => it && it.sumberDpa && kunciAktif.has(it.sumberDpa));
+  const sudah = new Set(otomatis.map((it) => it.sumberDpa));
+  lines.forEach((baris) => {
+    const kunci = kunciGabunganDpa(baris);
+    if (sudah.has(kunci)) return;
+    otomatis.push(itemDariBarisGabungan(baris, otomatis.length + manual.length));
+    sudah.add(kunci);
+  });
+  state.kontrak.items = otomatis.concat(manual);
+  state.kontrak.items.forEach((it, idx) => {
+    if (!it.kode) it.kode = typeof hurufItem === "function" ? hurufItem(idx) : String(idx + 1);
+  });
+}
+
+function tambahGabunganDpa(state, baris) {
+  if (!state.anggaran) return false;
+  state.anggaran.konsolidasi = true;
+  if (!Array.isArray(state.anggaran.gabungan)) state.anggaran.gabungan = [];
+  const row = bentukGabunganDpa([Object.assign({ id: "gab-" + Date.now() + "-" + Math.random().toString(16).slice(2, 6) }, baris)])[0];
+  if (!row) return false;
+  if (state.anggaran.gabungan.some((item) => kunciGabunganDpa(item) === kunciGabunganDpa(row))) return false;
+  const labelLama = labelPekerjaanAnggaran(state.anggaran);
+  state.anggaran.gabungan.push(row);
+  sinkronAnggaranDariGabungan(state);
+  tarikItemDariGabunganDpa(state);
+  isiIdentitasDariPekerjaan(state, labelLama);
+  return true;
+}
+
+function hapusGabunganDpa(state, id) {
+  if (!state.anggaran || !Array.isArray(state.anggaran.gabungan)) return;
+  const labelLama = labelPekerjaanAnggaran(state.anggaran);
+  state.anggaran.gabungan = state.anggaran.gabungan.filter((row) => row.id !== id);
+  if (state.anggaran.gabungan.length) sinkronAnggaranDariGabungan(state);
+  else {
+    state.anggaran.kodeRekening = state.ui && state.ui.dpaGabungRekening ? state.ui.dpaGabungRekening : "";
+    state.anggaran.uraianBelanja = "";
+    state.anggaran.pekerjaan = "";
+    state.anggaran.pagu = 0;
+  }
+  tarikItemDariGabunganDpa(state);
+  isiIdentitasDariPekerjaan(state, labelLama);
+}
+
+function setKonsolidasiAnggaran(state, aktif) {
+  if (!state.anggaran) return;
+  state.anggaran.konsolidasi = Boolean(aktif);
+  if (!Array.isArray(state.anggaran.gabungan)) state.anggaran.gabungan = [];
+  if (state.anggaran.konsolidasi && !state.anggaran.gabungan.length && state.anggaran.kodeRekening && state.anggaran.pekerjaan) {
+    tambahGabunganDpa(state, {
+      dpaId: state.anggaran.dpaId,
+      subKegiatan: state.anggaran.subKegiatan,
+      kodeRekening: state.anggaran.kodeRekening,
+      uraianBelanja: state.anggaran.uraianBelanja,
+      pekerjaan: state.anggaran.pekerjaan,
+      pagu: state.anggaran.pagu
+    });
+    return;
+  }
+  if (!state.anggaran.konsolidasi) {
+    const pertama = state.anggaran.gabungan[0] || null;
+    state.anggaran.gabungan = [];
+    if (pertama) {
+      state.anggaran.dpaId = pertama.dpaId || state.anggaran.dpaId;
+      state.anggaran.subKegiatan = pertama.subKegiatan || state.anggaran.subKegiatan;
+      state.anggaran.kodeRekening = pertama.kodeRekening || "";
+      state.anggaran.uraianBelanja = pertama.uraianBelanja || "";
+      state.anggaran.pekerjaan = pertama.pekerjaan || "";
+      state.anggaran.pagu = Number(pertama.pagu) || 0;
+    }
+    if (state.kontrak && Array.isArray(state.kontrak.items)) {
+      state.kontrak.items = state.kontrak.items.filter((it) => !it || !it.sumberDpa);
+      if (!state.kontrak.items.length) {
+        state.kontrak.items.push({ id: "it-" + Date.now(), kode: "a", jenisBaris: "item", jenisItem: "HS", uraian: "Item baru", spek: "", spesifikasiRingkas: "", satuan: "Unit", volHps: 1, hargaHps: 0, volPen: 1, hargaPen: 0, jumlahPenawaranTertulis: null, volNego: 1, hargaNego: 0, hsNegosiasi: 0, ongkir: 0, hasil: "Baik/Cukup/Sesuai" });
+      }
+    }
+    if (typeof isiIdentitasDariPekerjaan === "function") isiIdentitasDariPekerjaan(state);
   }
 }
 
@@ -776,13 +1006,16 @@ function ringkasPaguAnggaran(state, filter) {
   let paketLain = 0;
   (state.paketList || []).forEach((paket) => {
     if (!paket || paket.id === state.ui.selectedPaketId) return;
-    if (!cocokAnggaranPagu(anggaranPaket(state, paket), pilih)) return;
-    paketLain += nilaiPaketUntukPagu(paket);
+    paketLain += nilaiPaketUntukFilter(paket, pilih);
   });
   let eksternal = 0;
   (state.unifiedContracts || []).forEach((row) => {
     if (!row || row.internalContractId) return;
-    if (pilih.kodeRekening && String(row.kodeRekening || "") !== String(pilih.kodeRekening)) return;
+    if (pilih.kodeRekening) {
+      const kode = String(row.kodeRekening || "");
+      const daftar = kode.split(",").map((item) => item.trim()).filter(Boolean);
+      if (kode !== String(pilih.kodeRekening) && !daftar.includes(String(pilih.kodeRekening))) return;
+    }
     if (pilih.subKegiatan && String(row.subKegiatan || "").trim().toLowerCase() !== String(pilih.subKegiatan).trim().toLowerCase()) return;
     eksternal += Number(row.nilaiKontrak) || 0;
   });
@@ -845,6 +1078,8 @@ function ensureStateShape(state) {
   if (!state.anggaran.kodeKegiatan) state.anggaran.kodeKegiatan = "";
   if (!state.anggaran.kodeSubKegiatan) state.anggaran.kodeSubKegiatan = "";
   if (!state.anggaran.dpaId) state.anggaran.dpaId = "";
+  state.anggaran.konsolidasi = Boolean(state.anggaran.konsolidasi);
+  state.anggaran.gabungan = bentukGabunganDpa(state.anggaran.gabungan);
   sinkronDpaAktif(state);
   if (!state.ui) state.ui = getDefaultState().ui;
   if (state.ui.saringSisaPagu === undefined) state.ui.saringSisaPagu = true;

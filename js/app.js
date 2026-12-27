@@ -369,9 +369,9 @@ function renderDpaPage() {
           <li>Sumber dana: ${escapeHtml(a.sumberDana)}</li>
           <li>Kegiatan: ${escapeHtml(a.kegiatan)}</li>
           <li>Sub kegiatan: ${escapeHtml(a.subKegiatan)}</li>
-          <li>Kode rekening: ${escapeHtml(a.kodeRekening)}</li>
+          <li>Kode rekening: ${escapeHtml(typeof labelRekeningAnggaran === "function" ? labelRekeningAnggaran(a) : a.kodeRekening)}</li>
           <li>Uraian belanja: ${escapeHtml(a.uraianBelanja)}</li>
-          <li>Pekerjaan: ${escapeHtml(a.pekerjaan || "-")}</li>
+          <li>Pekerjaan: ${escapeHtml((typeof labelPekerjaanAnggaran === "function" ? labelPekerjaanAnggaran(a) : a.pekerjaan) || "-")}</li>
           <li>Pagu DPA: ${formatRupiah(a.pagu)}</li>
           <li>Kode RUP: ${escapeHtml(a.kodeRup)}</li>
         </ul>
@@ -914,9 +914,34 @@ document.addEventListener("click", (e) => {
     state.kontrak.items.push({ id: "it-" + Date.now(), kode: hurufItem(state.kontrak.items.length), jenisBaris: "item", jenisItem: "HS", uraian: "Item baru", spek: "", spesifikasiRingkas: "", satuan: "Unit", volHps: 1, hargaHps: 0, volPen: 1, hargaPen: 0, jumlahPenawaranTertulis: null, volNego: 1, hargaNego: 0, hsNegosiasi: 0, ongkir: 0, hasil: "Baik/Cukup/Sesuai" });
     navigate("input");
   }
+  if (e.target.id === "btn-tarik-dpa") {
+    if (session && !canEditPage(auth, session, "input")) return;
+    if (typeof tarikItemDariGabunganDpa === "function") tarikItemDariGabunganDpa(state);
+    persist();
+    navigate("input");
+    toast("Pekerjaan DPA ditarik ke item kontrak.");
+    return;
+  }
+  const hapusGabungan = e.target.closest("[data-hapus-gabungan]");
+  if (hapusGabungan) {
+    if (session && !canEditPage(auth, session, "input")) return;
+    if (typeof hapusGabunganDpa === "function") hapusGabunganDpa(state, hapusGabungan.getAttribute("data-hapus-gabungan"));
+    persist();
+    navigate("input");
+    return;
+  }
   if (e.target.dataset.delItem) {
+    const idx = Number(e.target.dataset.delItem);
+    const it = state.kontrak.items[idx];
     if (state.kontrak.items.length <= 1) return toast("Minimal satu item.");
-    state.kontrak.items.splice(Number(e.target.dataset.delItem), 1);
+    if (it && it.sumberDpa && state.anggaran && Array.isArray(state.anggaran.gabungan) && typeof hapusGabunganDpa === "function" && typeof kunciGabunganDpa === "function") {
+      const row = state.anggaran.gabungan.find((item) => kunciGabunganDpa(item) === it.sumberDpa);
+      if (row) hapusGabunganDpa(state, row.id);
+      else state.kontrak.items.splice(idx, 1);
+    } else {
+      state.kontrak.items.splice(idx, 1);
+    }
+    persist();
     navigate("input");
   }
   if (e.target.id === "add-termin") {
@@ -1396,6 +1421,13 @@ document.addEventListener("change", (e) => {
   }
   if (t.dataset.dpaPilih) {
     if (session && !canEditPage(auth, session, "input")) return;
+    const konsolidasi = Boolean(state.anggaran && state.anggaran.konsolidasi);
+    if (konsolidasi && t.dataset.dpaPilih === "kodeRekening") {
+      state.ui.dpaGabungRekening = t.value;
+      persist();
+      navigate("input");
+      return;
+    }
     const pilih = { bertahap: true };
     if (t.dataset.dpaPilih === "kegiatan") {
       pilih.kegiatan = t.value;
@@ -1414,6 +1446,10 @@ document.addEventListener("change", (e) => {
     }
     if (t.dataset.dpaPilih === "pekerjaan") pilih.pekerjaan = t.value;
     terapkanPilihanAnggaranDpa(state, pilih);
+    if (konsolidasi) {
+      state.ui.dpaGabungRekening = "";
+      if (typeof tarikItemDariGabunganDpa === "function") tarikItemDariGabunganDpa(state);
+    }
     const rek = typeof rekeningDpaUntukAnggaran === "function" ? rekeningDpaUntukAnggaran(state) : null;
     const isiDariRekening = t.dataset.dpaPilih === "kodeRekening" && rek && !(rek.pekerjaan && rek.pekerjaan.length);
     if ((t.dataset.dpaPilih === "pekerjaan" || isiDariRekening) && typeof isiIdentitasDariPekerjaan === "function") {
@@ -1423,8 +1459,43 @@ document.addEventListener("change", (e) => {
     navigate("input");
     return;
   }
+  if (t.dataset.dpaGabungKerja !== undefined || t.dataset.dpaGabungRekening !== undefined) {
+    if (session && !canEditPage(auth, session, "input")) return;
+    const doc = typeof dokumenDpaUntukAnggaran === "function" ? dokumenDpaUntukAnggaran(state) : null;
+    const kodeRek = (state.ui && state.ui.dpaGabungRekening) || (state.anggaran && state.anggaran.kodeRekening) || "";
+    const rekening = doc && (doc.rincian || []).find((row) => row.kode === kodeRek);
+    if (!doc || !rekening) return toast("Pilih kode rekening dulu.");
+    const namaKerja = t.dataset.dpaGabungKerja !== undefined ? t.getAttribute("data-dpa-gabung-kerja") : "";
+    const kerja = namaKerja ? (rekening.pekerjaan || []).find((row) => row.nama === namaKerja) : null;
+    if (t.checked) {
+      if (typeof tambahGabunganDpa === "function") {
+        tambahGabunganDpa(state, {
+          dpaId: doc.id,
+          subKegiatan: doc.subKegiatan,
+          kodeRekening: rekening.kode,
+          uraianBelanja: rekening.uraian || "",
+          pekerjaan: kerja ? kerja.nama : "",
+          pagu: Number((kerja && kerja.pagu) || rekening.pagu) || 0
+        });
+      }
+    } else if (typeof hapusGabunganDpa === "function") {
+      const row = (state.anggaran.gabungan || []).find((item) => item.kodeRekening === rekening.kode && String(item.pekerjaan || "") === String(namaKerja || ""));
+      if (row) hapusGabunganDpa(state, row.id);
+    }
+    persist();
+    navigate("input");
+    return;
+  }
   if (t.dataset.ui === "saringSisaPagu") {
     state.ui.saringSisaPagu = t.checked;
+    persist();
+    navigate("input");
+    return;
+  }
+  if (t.dataset.ui === "konsolidasiAnggaran") {
+    if (session && !canEditPage(auth, session, "input")) return;
+    if (typeof setKonsolidasiAnggaran === "function") setKonsolidasiAnggaran(state, t.checked);
+    state.ui.dpaGabungRekening = t.checked ? (state.anggaran.kodeRekening || "") : "";
     persist();
     navigate("input");
     return;
