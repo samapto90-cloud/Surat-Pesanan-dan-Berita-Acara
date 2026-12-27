@@ -779,7 +779,8 @@ export async function buildApp(env: Env) {
   app.get("/api/admin/audit-log", async (req) => {
     const auth = await current(req);
     if (auth.user.role !== "ADMIN") throw httpError(403, "Hanya admin");
-    return prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 500 });
+    const rows = await prisma.auditLog.findMany({ orderBy: { seq: "desc" }, take: 500 });
+    return rows.map((row) => ({ ...row, seq: row.seq.toString() }));
   });
 
   app.get("/api/admin/audit-integrity", async (req) => {
@@ -813,13 +814,13 @@ export async function buildApp(env: Env) {
     const contracts = await prisma.contract.findMany();
     const disbursements = await prisma.disbursement.findMany();
     const attachments = await prisma.attachment.findMany();
-    const logs = await prisma.auditLog.findMany({ orderBy: { createdAt: "asc" } });
+    const logs = await prisma.auditLog.findMany({ orderBy: { seq: "asc" } });
     const pejabat = await prisma.masterPejabat.findMany();
     const wb = await buildWorkbook([
       { name: "Kontrak", rows: [["id", "nomor", "nilai"], ...contracts.map((c) => [c.id, sanitizeSpreadsheetCell(c.nomorKontrak), String(c.nilaiKontrak)])] },
       { name: "Pencairan", rows: [["id", "status", "bruto"], ...disbursements.map((d) => [d.id, d.status, String(d.nilaiBruto)])] },
       { name: "Pejabat", rows: [["nama", "jabatan", "nip"], ...pejabat.map((p) => [sanitizeSpreadsheetCell(p.nama), p.jabatan, p.nip])] },
-      { name: "AuditLog", rows: [["waktu", "aksi", "hash"], ...logs.map((l) => [l.createdAt.toISOString(), l.action, l.currentHash])] },
+      { name: "AuditLog", rows: [["seq", "waktu", "aksi", "hash"], ...logs.map((l) => [l.seq.toString(), l.createdAt.toISOString(), l.action, l.currentHash])] },
       { name: "Lampiran", rows: [["nama", "kategori", "sha256"], ...attachments.map((a) => [sanitizeSpreadsheetCell(a.originalNameSanitized), a.kategoriBukti, a.sha256Checksum])] }
     ]);
     const zip = await zipBuffers([
