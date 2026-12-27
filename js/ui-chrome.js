@@ -73,6 +73,15 @@ document.addEventListener("click", (e) => {
     applyTheme(currentTheme() === "dark" ? "light" : "dark");
     return;
   }
+  const passToggle = e.target.closest("#btn-login-pass");
+  if (passToggle) {
+    const input = document.getElementById("login-pass");
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    passToggle.setAttribute("aria-pressed", show ? "true" : "false");
+    passToggle.textContent = show ? "Sembunyi" : "Lihat";
+    return;
+  }
   const swatch = e.target.closest(".palette-swatch");
   if (swatch) {
     applyPalette(swatch.getAttribute("data-palette"));
