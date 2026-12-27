@@ -509,6 +509,7 @@ function ensurePencairanShape(state) {
     row.nilaiPagu = Number(row.nilaiPagu) || 0;
     row.nilaiKontrak = Number(row.nilaiKontrak) || 0;
   });
+  if (typeof sinkronLokasiInternal === "function") sinkronLokasiInternal(state);
   state.disbursements.forEach((row) => {
     if (!row.pajak) row.pajak = { ppn: 0, pph21: 0, pph22: 0, pph23: 0, pphFinal: 0 };
     if (!row.dokumenMeta) row.dokumenMeta = dokumenMetaKosong("001");
@@ -958,6 +959,7 @@ function cekIdentitasCetak(html, contract) {
 }
 
 function daftarInternalUntukTarik(state) {
+  if (typeof sinkronLokasiInternal === "function") sinkronLokasiInternal(state);
   const seeded = (state.unifiedContracts || []).filter((row) => row.sourceType === "INTERNAL");
   const linked = new Set(seeded.map((row) => row.internalContractId).filter(Boolean));
   const fromPaket = (state.paketList || [])
@@ -1764,6 +1766,15 @@ function ujiMandiriPencairan(state) {
   const idsA = PRINT_DOCUMENTS.map((d) => d.id).join(",");
   hasil.push({ ok: PRINT_DOCUMENTS.length === 15 && !PRINT_DOCUMENTS.some((doc) => doc.id === "pdn" || doc.id === "spmk"), nama: "Registry berisi 15 dokumen tanpa PDN dan SPMK" });
   hasil.push({ ok: Boolean(ca && cb && ca.sourceType === "INTERNAL" && cb.sourceType === "EXTERNAL_INAPROC"), nama: "Sumber seed berbeda" });
+  if (ca && a && typeof daftarLokasiPencairan === "function") {
+    const paketLokasi = (state.paketList || []).find((row) => row.id === ca.internalContractId);
+    const namaPaket = paketLokasi && paketLokasi.kontrak ? (paketLokasi.kontrak.lokasiSerahTerimaList || []).map((row) => row.nama).filter(Boolean) : [];
+    const salinan = JSON.parse(JSON.stringify(a));
+    salinan.status = "DRAFT";
+    if (salinan.dokumenMeta) delete salinan.dokumenMeta.lokasiSerahTerimaDisesuaikan;
+    const namaCair = daftarLokasiPencairan(state, ca, salinan).map((row) => row.nama);
+    hasil.push({ ok: namaPaket.length > 0 && namaPaket.every((nama) => namaCair.includes(nama)), nama: "Lokasi identitas paket masuk ke pencairan" });
+  }
   if (ca && a) {
     const htmlA = PRINT_DOCUMENTS.map((doc) => renderPrintDocument(state, doc.id, ca, a)).join("");
     const htmlB = PRINT_DOCUMENTS.map((doc) => renderPrintDocument(state, doc.id, cb, b)).join("");
