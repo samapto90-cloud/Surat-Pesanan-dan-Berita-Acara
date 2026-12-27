@@ -299,7 +299,7 @@ function renderPencairanDoc(state, id, term) {
     return `${kopSurat(state)}
       <h3 style="text-align:center;text-decoration:underline">BERITA ACARA SERAH TERIMA PEKERJAAN</h3>
       <p style="text-align:center">Nomor: ${escapeHtml(term.noBast)}</p>
-      <p>${kalimatTanggalLengkap(term.tglBast)}, ${escapeHtml(r.nama)} menyerahkan hasil pekerjaan kepada PPK sesuai ${escapeHtml(k.mode)} Nomor ${escapeHtml(typeof hitungKontrakState === "function" ? hitungKontrakState(state).hasil.nomorKontrakAktif : k.nomor.spk)} tanggal ${formatTanggalIndo(typeof hitungKontrakState === "function" ? hitungKontrakState(state).hasil.tanggalKontrak : k.tanggal.spk)}.</p>
+      <p>${kalimatTanggalLengkap(term.tglBast)}, ${escapeHtml(r.nama)} menyerahkan hasil pekerjaan kepada PPK sesuai ${escapeHtml(k.mode)} Nomor ${escapeHtml(typeof hitungKontrakState === "function" ? hitungKontrakState(state).hasil.nomorKontrakAktif : k.nomor.spk)} tanggal ${formatTanggalIndo(typeof hitungKontrakState === "function" ? hitungKontrakState(state).hasil.tanggalKontrak : k.tanggal.spk)} pada lokasi ${typeof htmlLokasiSerahTerimaCetak === "function" ? htmlLokasiSerahTerimaCetak(typeof daftarLokasiKontrak === "function" ? daftarLokasiKontrak(state) : []) : escapeHtml(k.lokasi || "Kota Batam")}.</p>
       <table class="doc-table">
         <thead><tr><th>No</th><th>Uraian</th><th>Spesifikasi</th><th>Vol</th><th>Jumlah</th></tr></thead>
         <tbody>${k.items.map((it, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(it.uraian)}</td><td>${escapeHtml(it.spek)}</td><td>${it.volNego}</td><td>${formatRupiah(lineTotal(it, "volNego", "hargaNego"))}</td></tr>`).join("")}</tbody>

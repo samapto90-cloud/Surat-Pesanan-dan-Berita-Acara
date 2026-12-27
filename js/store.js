@@ -325,6 +325,7 @@ function getDefaultState() {
       objekPekerjaan: "Perawatan Body Repair Toyota Hilux Single Cabin",
       masaPelaksanaanHari: 197,
       lokasi: "Kota Batam, Provinsi Kepulauan Riau",
+      lokasiSerahTerimaList: [{ id: "lok-1", nama: "Kantor Dinas Pendidikan Kota Batam", alamat: "Jl. Pramuka, Kelurahan Sungai Harapan, Kecamatan Sekupang, Kota Batam" }],
       tkdnPersen: 85,
       ftzBatamNote: true,
       syaratKhususSp: "Harga sudah termasuk seluruh biaya material, jasa pemasangan, dan pengiriman ke lokasi Dinas Pendidikan Kota Batam.",
@@ -512,6 +513,7 @@ function ensureStateShape(state) {
     }
   }
   if (typeof sinkronIdentitasSistem === "function") sinkronIdentitasSistem(state);
+  if (typeof ensureLokasiSerahTerima === "function") ensureLokasiSerahTerima(state);
   return state;
 }
 
@@ -950,6 +952,10 @@ function runGuardrails(state) {
   }
   if (!hasDpaFile(state)) {
     issues.push({ level: "warn", title: "DPA rujukan belum diunggah", detail: "Unggah berkas DPA agar pagu, kegiatan, dan kode rekening dapat dicek terhadap dokumen anggaran." });
+  }
+  if (typeof daftarLokasiKontrak === "function") {
+    const lokasiSerah = daftarLokasiKontrak(state).filter((row) => String(row.nama || row.alamat || "").trim());
+    if (!lokasiSerah.length) issues.push({ level: "error", title: "Lokasi serah terima belum diisi", detail: "Isi sekurang-kurangnya satu lokasi serah terima. Paket dapat diserahkan di lebih dari satu lokasi." });
   }
   if (tot.nego > tot.hps && k.mode === "SPK") {
     issues.push({ level: "error", title: "Nilai negosiasi melebihi HPS", detail: `${formatRupiah(tot.nego)} > ${formatRupiah(tot.hps)}` });

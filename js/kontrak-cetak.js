@@ -44,6 +44,7 @@ function defaultKontrakCetakConfig() {
       idPaketSistem: "",
       nomorPesananSistem: "",
       lokasiSerahTerima: "Kantor Dinas Pendidikan Kota Batam",
+      lokasiSerahTerimaList: [{ id: "lok-1", nama: "Kantor Dinas Pendidikan Kota Batam", alamat: "Jl. Pramuka, Kelurahan Sungai Harapan, Kecamatan Sekupang, Kota Batam" }],
       biayaOngkirTotal: 0,
       gunakanTteSystemNote: true
     }
@@ -320,7 +321,7 @@ function renderSpkUtama(data, hasil) {
     </table>
     <div class="spk-instruksi">
       <strong>Instruksi kepada Penyedia</strong>
-      <p>Penyedia wajib melaksanakan pekerjaan sesuai SPK ini. Keterlambatan dikenakan denda 1/1000 = Rp${uangKontrak(hasil.dendaPerHari)} per hari dari ${escapeHtml(dasar)}. Syarat Umum SPK terlampir merupakan bagian yang tidak terpisahkan dari SPK ini.</p>
+      <p>Penyedia wajib melaksanakan pekerjaan sesuai SPK ini di ${escapeHtml(data.paket.lokasi || "Kota Batam")}. Lokasi serah terima: ${typeof kalimatLokasiSerahTerima === "function" ? escapeHtml(kalimatLokasiSerahTerima(data.dokumen.epurchasingMeta && data.dokumen.epurchasingMeta.lokasiSerahTerimaList)) : escapeHtml((data.dokumen.epurchasingMeta && data.dokumen.epurchasingMeta.lokasiSerahTerima) || data.paket.lokasi)}. Keterlambatan dikenakan denda 1/1000 = Rp${uangKontrak(hasil.dendaPerHari)} per hari dari ${escapeHtml(dasar)}. Syarat Umum SPK terlampir merupakan bagian yang tidak terpisahkan dari SPK ini.</p>
     </div>
     ${renderTtdKontrak(data)}
   </section>`;
@@ -367,7 +368,7 @@ function renderSpUtama(data, hasil) {
       </tbody>
     </table>
     <div class="spk-instruksi"><strong>Syarat dan Ketentuan Surat Pesanan</strong><ol>${syarat}</ol>
-      <p>Lokasi serah terima: ${escapeHtml(meta.lokasiSerahTerima || data.paket.lokasi)}. Denda keterlambatan 1/1000 = Rp${uangKontrak(hasil.dendaPerHari)} per hari dari ${escapeHtml(dasar)}.</p>
+      <p>Lokasi serah terima: ${typeof htmlLokasiSerahTerimaCetak === "function" ? htmlLokasiSerahTerimaCetak(meta.lokasiSerahTerimaList) : escapeHtml(meta.lokasiSerahTerima || data.paket.lokasi)}. Denda keterlambatan 1/1000 = Rp${uangKontrak(hasil.dendaPerHari)} per hari dari ${escapeHtml(dasar)}.</p>
     </div>
     ${renderTtdKontrak(data)}
     ${tte}
@@ -392,7 +393,6 @@ function renderKontrakCetakToolbar(state) {
       <div class="field"><label>ID Paket sistem</label><input data-path="kontrakCetak.epurchasingMeta.idPaketSistem" value="${escapeHtml(meta.idPaketSistem || "")}" /></div>
       <div class="field"><label>Nomor pesanan sistem</label><input data-path="kontrakCetak.epurchasingMeta.nomorPesananSistem" value="${escapeHtml(meta.nomorPesananSistem || "")}" /></div>
       <div class="field"><label>Biaya ongkir</label><input data-path="kontrakCetak.epurchasingMeta.biayaOngkirTotal" type="number" value="${escapeHtml(meta.biayaOngkirTotal || 0)}" /></div>
-      <div class="field"><label>Lokasi serah terima</label><input data-path="kontrakCetak.epurchasingMeta.lokasiSerahTerima" value="${escapeHtml(meta.lokasiSerahTerima || "")}" /></div>
     </div>
     <label class="check-line"><input type="checkbox" data-path="kontrakCetak.epurchasingMeta.gunakanTteSystemNote" ${meta.gunakanTteSystemNote ? "checked" : ""}/> Tampilkan catatan TTE / persetujuan sistem</label>` : "";
   return `<div class="card no-print ka-tools">
@@ -412,6 +412,9 @@ function renderKontrakCetakToolbar(state) {
     <label class="check-line"><input type="checkbox" data-path="kontrakCetak.dikenakanPph23" ${cfg.dikenakanPph23 !== false ? "checked" : ""}/> Dikenakan PPh 23</label>
     <label class="check-line"><input type="checkbox" data-path="kontrakCetak.tampilkanSyaratUmum" ${cfg.tampilkanSyaratUmum !== false ? "checked" : ""}/> Cetak lampiran syarat umum</label>
     ${spFields}
+  </div>
+  ${typeof renderEditorLokasiKontrak === "function" ? renderEditorLokasiKontrak(state) : ""}
+  <div class="card no-print ka-tools">
     <h3>Klausul syarat umum</h3>
     ${klausul.map((row, idx) => `<div class="item-card"><div class="field"><label>Pasal ${idx + 1}</label><input data-path="${pathKlausul}.${idx}.judul" value="${escapeHtml(row.judul || "")}" /></div><div class="field"><label>Isi</label><textarea data-path="${pathKlausul}.${idx}.isi" rows="2">${escapeHtml(row.isi || "")}</textarea></div></div>`).join("")}
   </div>`;

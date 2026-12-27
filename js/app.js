@@ -665,6 +665,14 @@ function renderGuard() {
 }
 
 document.addEventListener("click", (e) => {
+  if (e.target.closest("[data-lokasi-tambah], [data-lokasi-hapus]")) {
+    if (session && !canEditPage(auth, session, state.ui.page)) return;
+    if (typeof handleLokasiClick === "function" && handleLokasiClick(e, state)) {
+      persist();
+      navigate(state.ui.page);
+      return;
+    }
+  }
   if (state.ui.page === "pencairan" || e.target.closest("#cair-modal") || e.target.closest("[data-cair-add]")) {
     const handled = handlePencairanClick(e, state);
     if (handled) {
@@ -1068,6 +1076,10 @@ document.addEventListener("drop", (e) => {
 
 document.addEventListener("input", (e) => {
   const t = e.target;
+  if (t && typeof handleLokasiInput === "function" && handleLokasiInput(t, state)) {
+    persist();
+    return;
+  }
   if (t && state.ui.page === "pencairan") {
     const handled = handlePencairanInput(e, state);
     if (handled) {
@@ -1105,6 +1117,11 @@ document.addEventListener("input", (e) => {
 
 document.addEventListener("change", (e) => {
   const t = e.target;
+  if (t && typeof handleLokasiInput === "function" && handleLokasiInput(t, state)) {
+    persist();
+    if (typeof segarkanTautanLokasi === "function") segarkanTautanLokasi(t);
+    return;
+  }
   if (t && (state.ui.page === "pencairan" || t.closest("#cair-modal"))) {
     const handled = handlePencairanInput(e, state);
     if (handled) {

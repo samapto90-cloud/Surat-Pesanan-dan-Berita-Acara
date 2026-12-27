@@ -9,6 +9,7 @@ Target host frontend produksi: `https://pengadaan.sakubijak.com`. Host statis se
 - Master data OPD, pejabat (PA dan PPK terpisah), penyedia, dan anggaran
 - Unggah DPA (PDF atau gambar) sebagai rujukan pagu, kegiatan, dan kode rekening
 - Input paket berdasarkan sumber kontraknya: e-purchasing INAPROC (Surat Pesanan), pencatatan non-tender (SPK pengadaan langsung), atau SPSE untuk konstruksi dan konsultan. Paket bisa ditambah atau dihapus, dengan minimal satu paket tersisa
+- Lokasi pekerjaan dan lokasi serah terima dapat lebih dari satu, masing-masing dibuka di Google Maps. Daftar lokasi tercetak pada SPK, Surat Pesanan, PPBJ, dan BAST
 - Pratinjau dan cetak dokumen kontrak, termasuk undangan pengadaan langsung, HPS atau daftar kuantitas kosong, Berita Acara Koreksi Aritmatik, Berita Acara Evaluasi Penawaran, Berita Acara Klarifikasi dan Negosiasi Teknis dan Harga, Surat Penawaran Penyedia, Surat Penunjukan Penyedia Barang/Jasa, SPK atau Surat Pesanan beserta syarat umumnya, Surat Perintah Mulai Kerja, dan Surat Pernyataan Penggunaan Produk Dalam Negeri
 - Register Pencairan & Pembayaran untuk kontrak aplikasi maupun kontrak eksternal INAPROC, SPSE, atau sistem lain, dengan 15 dokumen cetak yang sama pada setiap transaksi. Surat Pernyataan Penggunaan PDN dan SPMK tetap di menu Dokumen Kontrak.
 - Tujuh dokumen Klaster 2 siap cetak: PPBJ, lampiran PPBJ, BAPP, BAST, lampiran BAST, BA Penyerahan, dan lampiran BA Penyerahan, dibaca dari kontrak dan pencairan yang sama
@@ -57,6 +58,6 @@ docker compose up -d --build
 
 Postgres hanya terbuka di `127.0.0.1:5432`. API hanya terbuka di `127.0.0.1:3001`. HTTPS diarahkan melalui Nginx, Caddy, atau Cloudflare. Health check API: `GET /api/health`.
 
-## Unggah ke Hostinger
+## Host produksi
 
-Unggah seluruh berkas repo (kecuali `.git`) ke document root subdomain `sampan.sakubijak.com`. `index.html` harus berada di akar subdomain.
+Frontend produksi memakai `https://pengadaan.sakubijak.com`. Host statis `sampan.sakubijak.com` tidak menjalankan API Fastify dan PostgreSQL, sehingga tidak cukup untuk login, audit, dan penyimpanan paket. Produksi harus memakai Docker Compose atau proses Node yang setara, dengan HTTPS di depan API.
