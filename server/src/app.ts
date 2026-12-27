@@ -16,7 +16,17 @@ import type { Role, User } from "@prisma/client";
 import { prisma } from "./db.js";
 import { allowedOrigins, type Env } from "./env.js";
 import { decryptField, digitsOnly, encryptField, hmacHex, maskLast4, randomToken, sha256Hex } from "./security/crypto.js";
-import { hashPassword, verifyPassword } from "./security/password.js";
+import {
+  clearSessionCookie,
+  createRotatedSession,
+  hasSubKegiatanScope,
+  hashPassword,
+  sessionCookieName,
+  setSessionCookie,
+  verifyMutationOrigin,
+  verifyPassword,
+  type AuthUser
+} from "./security/auth.js";
 import { assertSafeUpload } from "./security/upload.js";
 import { sanitizeFilename, sanitizeFolderSegment, sanitizeSpreadsheetCell } from "./security/sanitize.js";
 import { writeAuditLog, verifyAuditChain } from "./services/audit.js";
@@ -36,8 +46,17 @@ function actorMode(user: User): string {
 }
 
 function inScope(user: User, subKegiatan: string): boolean {
-  if (user.role === "ADMIN") return true;
-  return user.subKegiatanScopes.includes("*") || user.subKegiatanScopes.includes(subKegiatan);
+  return hasSubKegiatanScope({
+    id: user.id,
+    email: user.email,
+    nama: user.nama,
+    role: user.role,
+    subKegiatanScopes: user.subKegiatanScopes,
+    mfaEnabled: user.mfaEnabled,
+    mfaRequired: user.mfaRequired || user.role === "ADMIN",
+    sessionId: "",
+    mfaVerifiedAt: null
+  }, subKegiatan);
 }
 
 export async function buildApp(env: Env) {
@@ -75,8 +94,7 @@ export async function buildApp(env: Env) {
 
   app.addHook("onRequest", async (req, reply) => {
     if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && !req.url.startsWith("/api/public/")) {
-      const origin = String(req.headers.origin || "");
-      if (origin && !origins.includes(origin)) throw httpError(403, "Origin ditolak");
+      if (!verifyMutationOrigin(req, reply, env)) return;
       if (req.url !== "/api/auth/login" && req.url !== "/api/auth/mfa/verify" && req.url !== "/api/auth/mfa/enroll") {
         const csrfCookie = req.cookies.spba_csrf;
         const csrfHeader = String(req.headers["x-csrf-token"] || "");
@@ -86,18 +104,31 @@ export async function buildApp(env: Env) {
     reply.header("X-Content-Type-Options", "nosniff");
   });
 
-  async function current(req: FastifyRequest): Promise<Authed> {
-    const token = req.cookies.spba_session;
+  async function current(req: FastifyRequest, opts?: { allowPendingMfa?: boolean }): Promise<Authed> {
+    const token = req.cookies[sessionCookieName(env)];
     if (!token) throw httpError(401, "Belum masuk");
     const session = await prisma.session.findUnique({ where: { tokenHash: sha256Hex(token) }, include: { user: true } });
     if (!session || session.revokedAt || session.expiresAt < new Date()) throw httpError(401, "Sesi berakhir");
-    if (Date.now() - session.lastSeenAt.getTime() > idleMs) {
-      await prisma.session.update({ where: { id: session.id }, data: { revokedAt: new Date() } });
+    if (Date.now() - session.lastActivityAt.getTime() > idleMs) {
+      await prisma.session.deleteMany({ where: { id: session.id } });
       throw httpError(401, "Sesi menganggur berakhir");
     }
     if (!session.user.isActive) throw httpError(403, "Akun nonaktif");
-    if ((session.user.role === "ADMIN" || session.user.mfaRequired) && !session.mfaSatisfied) throw httpError(401, "MFA diperlukan");
-    await prisma.session.update({ where: { id: session.id }, data: { lastSeenAt: new Date() } });
+    if (!opts?.allowPendingMfa && (session.user.role === "ADMIN" || session.user.mfaRequired) && !session.mfaVerifiedAt) {
+      throw httpError(401, "MFA diperlukan");
+    }
+    await prisma.session.update({ where: { id: session.id }, data: { lastActivityAt: new Date() } });
+    req.authUser = {
+      id: session.user.id,
+      email: session.user.email,
+      nama: session.user.nama,
+      role: session.user.role,
+      subKegiatanScopes: session.user.subKegiatanScopes,
+      mfaEnabled: session.user.mfaEnabled,
+      mfaRequired: session.user.mfaRequired || session.user.role === "ADMIN",
+      sessionId: session.id,
+      mfaVerifiedAt: session.mfaVerifiedAt
+    } satisfies AuthUser;
     return { user: session.user, sessionId: session.id, actorMode: actorMode(session.user) };
   }
 
@@ -122,22 +153,17 @@ export async function buildApp(env: Env) {
     });
   }
 
-  async function issueSession(reply: FastifyReply, user: User, req: FastifyRequest, mfaSatisfied: boolean) {
-    await prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
-    const token = randomToken();
+  async function issueSession(reply: FastifyReply, user: User, req: FastifyRequest, mfaVerified: boolean) {
+    await prisma.session.deleteMany({ where: { userId: user.id } });
     const csrf = randomToken(16);
-    await prisma.session.create({
-      data: {
-        userId: user.id,
-        tokenHash: sha256Hex(token),
-        csrfToken: csrf,
-        ipAddress: clientIp(req),
-        userAgent: String(req.headers["user-agent"] || ""),
-        expiresAt: new Date(Date.now() + absMs),
-        mfaSatisfied
-      }
+    const token = await createRotatedSession(prisma, env, {
+      userId: user.id,
+      ipAddress: clientIp(req),
+      userAgent: String(req.headers["user-agent"] || ""),
+      mfaVerifiedAt: mfaVerified ? new Date() : null,
+      csrfToken: csrf
     });
-    reply.setCookie("spba_session", token, { httpOnly: true, secure: cookieSecure, sameSite: "lax", path: "/" });
+    setSessionCookie(reply, env, token);
     reply.setCookie("spba_csrf", csrf, { httpOnly: false, secure: cookieSecure, sameSite: "lax", path: "/" });
     return csrf;
   }
@@ -172,9 +198,8 @@ export async function buildApp(env: Env) {
   });
 
   app.post("/api/auth/mfa/enroll", async (req, reply) => {
-    const token = req.cookies.spba_session;
-    if (!token) throw httpError(401, "Belum masuk");
-    const session = await prisma.session.findUnique({ where: { tokenHash: sha256Hex(token) }, include: { user: true } });
+    const auth = await current(req, { allowPendingMfa: true });
+    const session = await prisma.session.findUnique({ where: { id: auth.sessionId }, include: { user: true } });
     if (!session) throw httpError(401, "Sesi tidak valid");
     const secret = authenticator.generateSecret();
     const packed = encryptField(env.FIELD_ENCRYPTION_KEY, secret);
@@ -185,22 +210,22 @@ export async function buildApp(env: Env) {
 
   app.post("/api/auth/mfa/verify", async (req, reply) => {
     const body = z.object({ code: z.string().min(6) }).strict().parse(req.body);
-    const token = req.cookies.spba_session;
-    if (!token) throw httpError(401, "Belum masuk");
-    const session = await prisma.session.findUnique({ where: { tokenHash: sha256Hex(token) }, include: { user: { include: { mfaSecret: true } } } });
+    const auth = await current(req, { allowPendingMfa: true });
+    const session = await prisma.session.findUnique({ where: { id: auth.sessionId }, include: { user: { include: { mfaSecret: true } } } });
     if (!session?.user.mfaSecret) throw httpError(400, "MFA belum didaftarkan");
     const secret = decryptField(env.FIELD_ENCRYPTION_KEY, session.user.mfaSecret.secretEnc);
     if (!authenticator.check(body.code, secret)) throw httpError(401, "Kode MFA salah");
     await prisma.user.update({ where: { id: session.userId }, data: { mfaEnabled: true } });
-    await prisma.session.update({ where: { id: session.id }, data: { mfaSatisfied: true } });
+    await prisma.session.update({ where: { id: session.id }, data: { mfaVerifiedAt: new Date() } });
     await audit(req, session.user, "MFA_VERIFY", "User", session.userId);
     return { ok: true, csrf: session.csrfToken };
   });
 
   app.post("/api/auth/logout", async (req, reply) => {
-    const auth = await current(req).catch(() => null);
-    if (auth) await prisma.session.update({ where: { id: auth.sessionId }, data: { revokedAt: new Date() } });
-    reply.clearCookie("spba_session", { path: "/" });
+    const auth = await current(req, { allowPendingMfa: true }).catch(() => null);
+    if (auth) await prisma.session.deleteMany({ where: { id: auth.sessionId } });
+    clearSessionCookie(reply, env);
+    reply.clearCookie("spba_csrf", { path: "/" });
     return { ok: true };
   });
 
@@ -689,7 +714,7 @@ export async function buildApp(env: Env) {
     }
     await prisma.user.update({ where: { id }, data });
     if (body.isActive === false || body.password || body.resetMfa) {
-      await prisma.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
+      await prisma.session.deleteMany({ where: { userId: id } });
     }
     await audit(req, auth.user, "USER_UPDATE", "User", id);
     return { ok: true };
@@ -698,7 +723,7 @@ export async function buildApp(env: Env) {
   app.get("/api/admin/sessions", async (req) => {
     const auth = await current(req);
     if (auth.user.role !== "ADMIN") throw httpError(403, "Hanya admin");
-    return prisma.session.findMany({ where: { revokedAt: null }, include: { user: { select: { email: true, nama: true, role: true } } }, orderBy: { lastSeenAt: "desc" } });
+    return prisma.session.findMany({ where: { revokedAt: null }, include: { user: { select: { email: true, nama: true, role: true } } }, orderBy: { lastActivityAt: "desc" } });
   });
 
   app.post("/api/admin/sessions/:id/revoke", async (req) => {

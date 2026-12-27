@@ -107,10 +107,10 @@ model Session {
   ipAddress    String?
   userAgent    String?
   createdAt    DateTime @default(now())
-  lastSeenAt   DateTime @default(now())
+  lastActivityAt DateTime @default(now())
   expiresAt    DateTime
   revokedAt    DateTime?
-  mfaSatisfied Boolean  @default(false)
+  mfaVerifiedAt DateTime?
 }
 
 model MfaSecret {

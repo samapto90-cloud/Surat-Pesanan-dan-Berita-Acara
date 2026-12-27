@@ -53,18 +53,19 @@ function cookieHeader(res: { headers: Record<string, unknown> }, prev = ""): str
 }
 
 async function login(app: Awaited<ReturnType<typeof buildApp>>, loginName: string, password: string, mfaSecret?: string): Promise<Jar> {
-  const res = await app.inject({ method: "POST", url: "/api/auth/login", payload: { login: loginName, password, year: "2026" } });
+  const origin = { origin: "http://127.0.0.1:8787" };
+  const res = await app.inject({ method: "POST", url: "/api/auth/login", headers: origin, payload: { login: loginName, password, year: "2026" } });
   expect(res.statusCode).toBe(200);
   let cookie = cookieHeader(res);
   let csrf = res.json().csrf as string;
   if (res.json().mfaRequired) {
     if (res.json().mfaEnroll) {
-      const enroll = await app.inject({ method: "POST", url: "/api/auth/mfa/enroll", headers: { cookie } });
+      const enroll = await app.inject({ method: "POST", url: "/api/auth/mfa/enroll", headers: { cookie, ...origin } });
       expect(enroll.statusCode).toBe(200);
       mfaSecret = enroll.json().secret;
     }
     const code = authenticator.generate(mfaSecret!);
-    const verify = await app.inject({ method: "POST", url: "/api/auth/mfa/verify", headers: { cookie }, payload: { code } });
+    const verify = await app.inject({ method: "POST", url: "/api/auth/mfa/verify", headers: { cookie, ...origin }, payload: { code } });
     expect(verify.statusCode).toBe(200);
     cookie = cookieHeader(verify, cookie);
     csrf = verify.json().csrf || csrf;
