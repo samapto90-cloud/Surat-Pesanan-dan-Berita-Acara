@@ -868,13 +868,25 @@ document.addEventListener("click", (e) => {
     state.ui.selectedTerminIdx = 0;
     navigate("pencairan");
   }
-  if (e.target.id === "btn-save") { persist(); toast("Perubahan disimpan di server."); }
+  if (e.target.id === "btn-save") {
+    persist();
+    if (typeof apiAvailable === "function") {
+      apiAvailable().then((ok) => toast(ok ? "Perubahan disimpan di server." : "Perubahan disimpan di peramban ini."));
+    } else {
+      toast("Perubahan disimpan.");
+    }
+  }
   if (e.target.id === "btn-logout") {
-    api("/api/auth/logout", { method: "POST", body: "{}" }).finally(() => {
+    const done = () => {
       saveSession(null);
       session = null;
       location.reload();
-    });
+    };
+    if (typeof apiAvailable === "function") {
+      apiAvailable().then((ok) => ok ? api("/api/auth/logout", { method: "POST", body: "{}" }).finally(done) : done());
+    } else {
+      api("/api/auth/logout", { method: "POST", body: "{}" }).finally(done);
+    }
   }
   const printMode = e.target.closest("[data-print-mode]");
   if (printMode) applyPrintMode(printMode.dataset.printMode);
@@ -885,7 +897,15 @@ document.addEventListener("click", (e) => {
     if (reason) {
       const disb = disbursementById(state, state.ui.cairDetailId);
       const contract = kontrakById(state, disb.contractId);
-      ensureServerRecords(state, contract, disb).then((ids) => api("/api/unlock-requests", { method: "POST", body: JSON.stringify({ contractId: ids.contractId, disbursementId: ids.disbursementId, reason }) })).then(() => toast("Koreksi diajukan.")).catch((err) => toast(err.message));
+      ensureServerRecords(state, contract, disb).then((ids) => {
+        if (ids.local) {
+          disb.unlockReason = reason;
+          persist();
+          toast("Koreksi dicatat di peramban ini.");
+          return;
+        }
+        return api("/api/unlock-requests", { method: "POST", body: JSON.stringify({ contractId: ids.contractId, disbursementId: ids.disbursementId, reason }) }).then(() => toast("Koreksi diajukan."));
+      }).catch((err) => toast(err.message));
     }
   }
   if (e.target.id === "adm-add-user") {

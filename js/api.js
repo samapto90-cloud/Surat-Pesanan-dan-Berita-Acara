@@ -1,7 +1,17 @@
 const API_BASE = "";
+let apiReadyPromise = null;
 
 function readCookie(name) {
   return document.cookie.split(";").map((p) => p.trim()).find((p) => p.startsWith(name + "="))?.slice(name.length + 1) || "";
+}
+
+async function apiAvailable() {
+  if (!apiReadyPromise) {
+    apiReadyPromise = fetch(API_BASE + "/api/health", { credentials: "include" })
+      .then((res) => res.ok)
+      .catch(() => false);
+  }
+  return apiReadyPromise;
 }
 
 async function api(path, options = {}) {

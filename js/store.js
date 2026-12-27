@@ -529,7 +529,12 @@ function ensureKoreksiShape(state) {
   if (state.pejabat.pp.skNomor === undefined) state.pejabat.pp.skNomor = "";
   if (!state.rekanan) state.rekanan = fresh.rekanan;
   if (!state.rekanan.statusPkp) state.rekanan.statusPkp = "";
+  if (!state.anggaran || typeof state.anggaran !== "object") state.anggaran = fresh.anggaran;
   if (!state.kontrak) state.kontrak = fresh.kontrak;
+  if (!state.kontrak.nomor) state.kontrak.nomor = fresh.kontrak.nomor;
+  if (!state.kontrak.tanggal) state.kontrak.tanggal = fresh.kontrak.tanggal;
+  if (!Array.isArray(state.kontrak.items)) state.kontrak.items = fresh.kontrak.items;
+  if (!Array.isArray(state.pencairan) || !state.pencairan.length) state.pencairan = fresh.pencairan;
   if (!state.kontrak.objekPekerjaan) state.kontrak.objekPekerjaan = state.kontrak.namaPaket || "";
   if (typeof pastikanSumberKontrak === "function") pastikanSumberKontrak(state.kontrak);
   const cfg = defaultKoreksiConfig();
@@ -842,6 +847,19 @@ function loadState(year) {
   const y = String(year || activeYear);
   setActiveYear(y);
   if (memoryState[y]) return memoryState[y];
+  try {
+    let raw = localStorage.getItem(yearStorageKey(y));
+    if (!raw && y === "2026") raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.opd && (parsed.kontrak || parsed.paketList)) {
+        const state = ensureStateShape(parsed);
+        state.opd.tahunAnggaran = y;
+        memoryState[y] = state;
+        return state;
+      }
+    }
+  } catch (e) {}
   const fresh = freshState(y);
   memoryState[y] = fresh;
   return fresh;
@@ -850,15 +868,17 @@ function loadState(year) {
 async function hydrateState(year) {
   const y = String(year || activeYear);
   setActiveYear(y);
-  try {
-    const remote = await api("/api/workspace/" + y);
-    if (remote && remote.state && remote.state.opd) {
-      const state = ensureStateShape(remote.state);
-      state.opd.tahunAnggaran = y;
-      memoryState[y] = state;
-      return state;
-    }
-  } catch (e) {}
+  if (typeof apiAvailable !== "function" || await apiAvailable()) {
+    try {
+      const remote = await api("/api/workspace/" + y);
+      if (remote && remote.state && remote.state.opd) {
+        const state = ensureStateShape(remote.state);
+        state.opd.tahunAnggaran = y;
+        memoryState[y] = state;
+        return state;
+      }
+    } catch (e) {}
+  }
   const local = loadState(y);
   memoryState[y] = local;
   return local;
@@ -869,11 +889,22 @@ function saveState(state) {
   setActiveYear(y);
   syncActivePaket(state);
   memoryState[y] = state;
+  try { localStorage.setItem(yearStorageKey(y), JSON.stringify(state)); } catch (e) {}
+  if (typeof apiAvailable === "function") {
+    apiAvailable().then((ok) => {
+      if (ok) api("/api/workspace/" + y, { method: "PUT", body: JSON.stringify({ state }) }).catch(() => {});
+    });
+    return;
+  }
   api("/api/workspace/" + y, { method: "PUT", body: JSON.stringify({ state }) }).catch(() => {});
 }
 
 function clearYearState(year) {
   delete memoryState[String(year)];
+  try {
+    localStorage.removeItem(yearStorageKey(year));
+    if (String(year) === "2026") localStorage.removeItem(STORAGE_KEY);
+  } catch (e) {}
 }
 
 function lineTotal(it, volKey, hargaKey) {

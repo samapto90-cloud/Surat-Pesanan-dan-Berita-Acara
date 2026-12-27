@@ -60,4 +60,4 @@ Postgres hanya terbuka di `127.0.0.1:5432`. API hanya terbuka di `127.0.0.1:3001
 
 ## Host produksi
 
-Frontend produksi memakai `https://pengadaan.sakubijak.com`. Host statis `sampan.sakubijak.com` tidak menjalankan API Fastify dan PostgreSQL, sehingga tidak cukup untuk login, audit, dan penyimpanan paket. Produksi harus memakai Docker Compose atau proses Node yang setara, dengan HTTPS di depan API.
+Frontend produksi memakai `https://pengadaan.sakubijak.com`. Host statis `sampan.sakubijak.com` belum menjalankan API Fastify dan PostgreSQL. Jika `GET /api/health` tidak tersedia, aplikasi memakai login lokal, data paket di peramban, dan akun lama `penyusun`, `pemeriksa`, serta `bendahara`. Setelah API produksi aktif di host yang sama, login, audit, dan penyimpanan paket beralih ke server. Produksi penuh memakai Docker Compose atau proses Node yang setara, dengan HTTPS di depan API.
