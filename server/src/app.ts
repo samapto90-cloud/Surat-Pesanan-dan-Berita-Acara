@@ -44,7 +44,7 @@ export async function buildApp(env: Env) {
   const app = Fastify({ logger: false, trustProxy: env.TRUST_PROXY });
   const origins = allowedOrigins(env);
   const drive = env.drive;
-  const cookieSecure = env.COOKIE_SECURE === "true";
+  const cookieSecure = env.COOKIE_SECURE;
   const idleMs = env.SESSION_IDLE_MINUTES * 60 * 1000;
   const absMs = env.SESSION_MAX_HOURS * 60 * 60 * 1000;
 
@@ -56,7 +56,7 @@ export async function buildApp(env: Env) {
         styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", "data:"],
         frameAncestors: ["'none'"],
-        upgradeInsecureRequests: env.COOKIE_SECURE === "true" ? [] : null
+        upgradeInsecureRequests: env.COOKIE_SECURE ? [] : null
       }
     },
     hsts: { maxAge: 31536000, includeSubDomains: true }
