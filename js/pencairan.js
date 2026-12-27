@@ -136,7 +136,7 @@ function nilaiPaketDariState(paket) {
 
 function kontrakDariPaket(state, paket) {
   const k = paket.kontrak || {};
-  const a = state.anggaran || {};
+  const a = typeof anggaranPaket === "function" ? anggaranPaket(state, paket) : (state.anggaran || {});
   const r = state.rekanan || {};
   return {
     id: "uc-" + paket.id,
