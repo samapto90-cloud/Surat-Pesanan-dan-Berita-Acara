@@ -1,7 +1,7 @@
 const TAHAP2B_DOC_IDS = ["resume", "ba_pem_adm", "lamp_ba_pem_adm", "ba_pemb", "lembar_penyerahan", "kartu_kendali", "bukti_kas"];
 const BUNDLE_PRESETS = {
   semua: PRINT_DOCUMENTS.map((doc) => doc.id),
-  kontrak: ["resume", "sppbj", "pdn", "spmk"],
+  kontrak: ["resume", "sppbj"],
   serah: ["ppbj", "lamp_ppbj", "bapp", "bast", "lamp_bast", "ba_peny", "lamp_ba_peny"],
   bayar: ["ba_pem_adm", "lamp_ba_pem_adm", "ba_pemb", "lembar_penyerahan", "kartu_kendali", "bukti_kas"]
 };
@@ -577,7 +577,7 @@ function guardTahap2b(state, contract, disb) {
     issues.push({ level: "error", title: "Nilai bruto atau bersih tidak rekonsiliasi", detail: "Resume, BA Pembayaran, dan Bukti Kas harus memakai bruto " + uangTahap2b(brutoAcuan) + " dan bersih " + uangTahap2b(bersihAcuan) + "." });
   }
   const tahun = String(contract.tahunAnggaran || "");
-  ["sppbj", "pdn", "spmk"].forEach((id) => {
+  ["sppbj"].forEach((id) => {
     const html = renderPrintDocument(state, id, contract, disb);
     if (tahun && tahun !== "2024" && tahun !== "2025" && /Tahun Anggaran 2024|Tahun Anggaran 2025|TAHUN ANGGARAN 2024|TAHUN ANGGARAN 2025/.test(html)) {
       issues.push({ level: "error", title: "Sisa tahun lama pada " + id.toUpperCase(), detail: "Dokumen masih memuat tahun anggaran 2024 atau 2025." });
@@ -620,10 +620,10 @@ function renderBundelModal(state) {
   const dipilih = idsBundelTerpilih(state);
   return `<div class="modal no-print" id="cair-bundle-modal">
     <div class="modal-card cair-modal-card">
-      <h2>Cetak Bundel Lengkap (17 Dokumen)</h2>
+      <h2>Cetak Bundel Lengkap (${PRINT_DOCUMENTS.length} Dokumen)</h2>
       <p class="muted">Pilih dokumen yang akan dicetak berurutan. Kartu Kendali memakai kertas landscape.</p>
       <div class="row-actions" style="margin-bottom:10px">
-        <button type="button" class="btn" data-cair-bundle-preset="semua">Semua 17</button>
+        <button type="button" class="btn" data-cair-bundle-preset="semua">Semua ${PRINT_DOCUMENTS.length}</button>
         <button type="button" class="btn" data-cair-bundle-preset="kontrak">Klaster Kontrak</button>
         <button type="button" class="btn" data-cair-bundle-preset="serah">Klaster Serah Terima</button>
         <button type="button" class="btn" data-cair-bundle-preset="bayar">Klaster Pembayaran & Kas</button>
@@ -819,9 +819,9 @@ function ujiTahap2b(state) {
   hasil.push({ ok: kas.includes("Batam, 12 Oktober 2026") && kas.includes("320.000,00") && kas.includes("15.680.000,00") && kas.includes("PENGGUNA ANGGARAN") && kas.includes("Bendahara Pengeluaran Pembantu"), nama: "Bukti kas Hilux" });
   const bundleA = PRINT_DOCUMENTS.map((doc) => renderPrintDocument(state, doc.id, ca, a));
   const bundleB = cb && b ? PRINT_DOCUMENTS.map((doc) => renderPrintDocument(state, doc.id, cb, b)) : [];
-  hasil.push({ ok: bundleA.length === 17 && bundleA.every((html) => html && html.length > 40), nama: "Bundel Mode A 17 dokumen" });
-  hasil.push({ ok: bundleB.length === 17 && bundleB.every((html) => html && html.length > 40), nama: "Bundel Mode B 17 dokumen" });
-  const klaster1 = ["sppbj", "pdn", "spmk"].map((id) => renderPrintDocument(state, id, ca, a)).join("\n");
-  hasil.push({ ok: klaster1.includes("046.1/SPK/NT/SEKR-DISDIK/V/2026") && !/Tahun Anggaran 2024|Tahun Anggaran 2025/.test(klaster1), nama: "SPPBJ PDN SPMK dari kontrak terpadu" });
+  hasil.push({ ok: bundleA.length === 15 && bundleA.every((html) => html && html.length > 40), nama: "Bundel Mode A 15 dokumen" });
+  hasil.push({ ok: bundleB.length === 15 && bundleB.every((html) => html && html.length > 40), nama: "Bundel Mode B 15 dokumen" });
+  const sppBj = renderPrintDocument(state, "sppbj", ca, a);
+  hasil.push({ ok: sppBj.includes("046.1/SPPBJ/NT/SEKR-DISDIK/V/2026") && sppBj.includes("Hilux") && !/Tahun Anggaran 2024|Tahun Anggaran 2025/.test(sppBj), nama: "SPPBJ dari kontrak terpadu" });
   return hasil;
 }
