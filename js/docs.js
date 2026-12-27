@@ -1,14 +1,5 @@
-function kopSurat(state) {
-  const o = state.opd;
-  return `<div class="kop">
-    <div style="width:56px;height:56px;border:2px solid #0f2a5e;border-radius:12px;display:grid;place-items:center;font-weight:800;color:#0f2a5e;">SB</div>
-    <div style="flex:1">
-      <h2>${escapeHtml(o.pemda)}</h2>
-      <h3>${escapeHtml(o.namaOpd)}</h3>
-      <p>${escapeHtml(o.alamat)}, Kode Pos ${escapeHtml(o.kodePos)}</p>
-      <p>Telepon ${escapeHtml(o.telepon)} · ${escapeHtml(o.website)} · ${escapeHtml(o.email)}</p>
-    </div>
-  </div>`;
+function kopSurat() {
+  return `<div class="kop"><img src="assets/kop-disdik-batam.png?v=20261226kop" alt="Kop surat Dinas Pendidikan Kota Batam" /></div>`;
 }
 
 function ttdTwo(leftTitle, leftSub, leftName, leftId, rightTitle, rightSub, rightName, rightId) {
@@ -305,8 +296,8 @@ function renderPencairanDoc(state, id, term) {
   }
 
   if (id === "bpk") {
-    return `<div style="border:2px solid #0f172a;padding:12px">
-      <p><strong>${escapeHtml(state.opd.pemda)}</strong><br/>${escapeHtml(state.opd.namaOpd)}</p>
+    return `${kopSurat()}
+    <div style="border:2px solid #0f172a;padding:12px">
       <h3 style="text-align:center">BUKTI PENGELUARAN KAS</h3>
       <p>Sudah terima dari Bendahara ${escapeHtml(state.opd.namaOpd)}</p>
       <p>Uang sebesar: <em>${terbilangRupiah(tax.bersih)}</em></p>
