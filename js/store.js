@@ -891,7 +891,7 @@ async function hydrateState(year) {
   if (typeof remoteStoreAvailable !== "function" || await remoteStoreAvailable()) {
     try {
       const remote = await api("/api/workspace/" + y);
-      if (remote && remote.state && remote.state.opd) {
+      if (remote && remote.state && !Array.isArray(remote.state) && remote.state.opd) {
         const state = ensureStateShape(remote.state);
         state.opd.tahunAnggaran = y;
         memoryState[y] = state;

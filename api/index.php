@@ -159,7 +159,7 @@ function downloadWorkspace(array $config, int $year): ?array {
   if ($status === 404 || $body === "") return null;
   if ($status >= 400) return null;
   $data = json_decode($body, true);
-  return is_array($data) ? $data : null;
+  return (is_array($data) && !empty($data["opd"])) ? $data : null;
 }
 
 try {
@@ -213,8 +213,9 @@ if (preg_match("#^/api/workspace/([0-9]{4})$#", $uri, $match)) {
     $stmt->execute([$year]);
     $row = $stmt->fetch();
     $state = $row ? json_decode((string) $row["state_json"], true) : null;
-    if (!is_array($state)) {
-      try { $state = downloadWorkspace($config, $year); } catch (Throwable $e) { $state = null; }
+    if (!is_array($state) || empty($state["opd"])) {
+      try { $downloaded = downloadWorkspace($config, $year); } catch (Throwable $e) { $downloaded = null; }
+      $state = (is_array($downloaded) && !empty($downloaded["opd"])) ? $downloaded : null;
       if (is_array($state)) {
         $pdo->prepare("INSERT INTO workspace (tahun, state_json, updated_at, synced_at) VALUES (?, ?, NOW(), NOW()) ON DUPLICATE KEY UPDATE state_json = VALUES(state_json), updated_at = NOW(), synced_at = NOW()")->execute([$year, json_encode($state, JSON_UNESCAPED_UNICODE)]);
       }
