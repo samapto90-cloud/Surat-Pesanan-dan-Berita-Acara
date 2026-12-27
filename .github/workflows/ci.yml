@@ -26,6 +26,7 @@ jobs:
           --health-retries 5
     env:
       DATABASE_URL: postgresql://spba:spba_ci@127.0.0.1:5432/spba_test
+      TEST_DATABASE_URL: postgresql://spba:spba_ci@127.0.0.1:5432/spba_test
       SESSION_SECRET: ci-session-secret-change-me-32chars
       FIELD_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
       GOOGLE_DRIVE_CREDENTIALS: '{"mode":"local","root":"/tmp/spba-ci-uploads"}'

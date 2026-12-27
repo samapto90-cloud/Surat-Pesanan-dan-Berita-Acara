@@ -8,7 +8,7 @@ import { hashPassword } from "../src/security/password.js";
 import { encryptField, hmacHex } from "../src/security/crypto.js";
 
 process.env.NODE_ENV = "test";
-process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || "postgresql://spba:spba_local_dev@127.0.0.1:5432/spba_test";
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || process.env.DATABASE_URL || "postgresql://spba:spba_local_dev@127.0.0.1:5432/spba_test";
 process.env.SESSION_SECRET = "test-session-secret-change-me-32ch";
 process.env.FIELD_ENCRYPTION_KEY = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 process.env.GOOGLE_DRIVE_CREDENTIALS = JSON.stringify({ mode: "local", root: "/tmp/spba-test-uploads" });
@@ -95,7 +95,7 @@ describe("Tahap 4 keamanan dan alur hard copy", () => {
   });
 
   afterAll(async () => {
-    await app.close();
+    if (app) await app.close();
     await prisma.$disconnect();
   });
 
