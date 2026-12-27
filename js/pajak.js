@@ -8,8 +8,34 @@ const PPH_PILIHAN = [
   ["PPH23", "PPh 23"],
   ["PPH22", "PPh 22"],
   ["PPH21", "PPh 21"],
-  ["UMKM_05", "PPh Final UMKM 0,5%"]
+  ["UMKM_05", "PPh Final UMKM 0,5%"],
+  ["PPH4_2", "PPh Pasal 4 Ayat (2)"]
 ];
+const PPH42_KATEGORI = [
+  ["KONSULTAN", "Jasa Konsultan Konstruksi (Perencanaan & Pengawasan)"],
+  ["FISIK", "Pekerjaan Fisik / Pelaksana Konstruksi"],
+  ["TERINTEGRASI", "Konstruksi Terintegrasi (Design & Build)"]
+];
+const PPH42_SERTIFIKASI = {
+  KONSULTAN: [
+    ["ADA", "Memiliki SBU (Badan) atau SKK (Perorangan)"],
+    ["TIDAK", "Tidak memiliki SBU / SKK"]
+  ],
+  FISIK: [
+    ["KECIL", "Memiliki SBU Kualifikasi Kecil / SKK Perorangan"],
+    ["MENENGAH", "Memiliki SBU Kualifikasi Menengah, Besar, atau Spesialis"],
+    ["TIDAK", "Tidak memiliki SBU / SKK"]
+  ],
+  TERINTEGRASI: [
+    ["ADA", "Memiliki SBU"],
+    ["TIDAK", "Tidak memiliki SBU"]
+  ]
+};
+const PPH42_TARIF = {
+  KONSULTAN: { ADA: 0.035, TIDAK: 0.06 },
+  FISIK: { KECIL: 0.0175, MENENGAH: 0.0265, TIDAK: 0.04 },
+  TERINTEGRASI: { ADA: 0.0265, TIDAK: 0.04 }
+};
 const DENDA_PILIHAN = [
   ["NONE", "Tanpa denda"],
   ["DENDA_1_1000", "Denda 1/1000 per hari"]
@@ -34,7 +60,47 @@ function tarifPpnMode(mode) {
   return 0;
 }
 
-function labelPphMode(mode, state) {
+function persenPphTeks(tarif) {
+  const persen = Math.round((Number(tarif) || 0) * 10000) / 100;
+  return String(persen).replace(".", ",");
+}
+
+function jenisPengadaanPph42(state, contract) {
+  if (contract && contract.internalContractId && state && Array.isArray(state.paketList)) {
+    const paket = state.paketList.find((row) => row && row.id === contract.internalContractId);
+    if (paket && paket.kontrak && paket.kontrak.jenisPengadaan) return paket.kontrak.jenisPengadaan;
+  }
+  if (contract && contract.jenisPengadaan) return contract.jenisPengadaan;
+  return (state && state.kontrak && state.kontrak.jenisPengadaan) || "";
+}
+
+function kategoriPph42Bawaan(state, contract) {
+  const jenis = jenisPengadaanPph42(state, contract);
+  if (jenis === "JASA_KONSULTANSI") return "KONSULTAN";
+  if (jenis === "KONSTRUKSI") return "FISIK";
+  return "FISIK";
+}
+
+function daftarSertifikasiPph42(kategori) {
+  return PPH42_SERTIFIKASI[kategori] || PPH42_SERTIFIKASI.FISIK;
+}
+
+function pastikanPph42(row, state, contract) {
+  if (!row) return row;
+  const kategoriSah = PPH42_KATEGORI.some(([id]) => id === row.pph42Kategori);
+  if (!kategoriSah) row.pph42Kategori = kategoriPph42Bawaan(state, contract);
+  const opsi = daftarSertifikasiPph42(row.pph42Kategori);
+  if (!opsi.some(([id]) => id === row.pph42Sertifikasi)) row.pph42Sertifikasi = opsi[0][0];
+  return row;
+}
+
+function tarifPph42(row, state, contract) {
+  pastikanPph42(row, state, contract);
+  const tabel = PPH42_TARIF[row.pph42Kategori] || PPH42_TARIF.FISIK;
+  return tabel[row.pph42Sertifikasi] || 0;
+}
+
+function labelPphMode(mode, state, acuan, contract) {
   if (mode === "PPH21") return "PPh Pasal 21 (5%)";
   if (mode === "PPH22") return "PPh Pasal 22 (1,5%)";
   if (mode === "PPH23") {
@@ -43,14 +109,16 @@ function labelPphMode(mode, state) {
     return "PPh Pasal 23 (" + String(persen).replace(".", ",") + "%)";
   }
   if (mode === "UMKM_05") return "PPh Final UMKM 0,5%";
+  if (mode === "PPH4_2") return "PPh Pasal 4 Ayat (2) (" + persenPphTeks(tarifPph42(acuan || {}, state, contract)) + "%)";
   return "Tanpa potongan PPh";
 }
 
-function tarifPphMode(mode, state) {
+function tarifPphMode(mode, state, acuan, contract) {
   if (mode === "PPH21") return 0.05;
   if (mode === "PPH22") return 0.015;
   if (mode === "PPH23") return persenPph23DariState(state) / 100;
   if (mode === "UMKM_05") return 0.005;
+  if (mode === "PPH4_2") return tarifPph42(acuan || {}, state, contract);
   return 0;
 }
 
@@ -58,7 +126,7 @@ function kunciPphMode(mode) {
   if (mode === "PPH21") return "pph21";
   if (mode === "PPH22") return "pph22";
   if (mode === "PPH23") return "pph23";
-  if (mode === "UMKM_05") return "pphFinal";
+  if (mode === "UMKM_05" || mode === "PPH4_2") return "pphFinal";
   return "";
 }
 
@@ -106,7 +174,7 @@ function inferPpnModeDisb(disb) {
 }
 
 function inferPphModeDisb(disb) {
-  if (disb && ["NONE", "PPH23", "PPH22", "PPH21", "UMKM_05"].includes(disb.pphMode)) return disb.pphMode;
+  if (disb && ["NONE", "PPH23", "PPH22", "PPH21", "UMKM_05", "PPH4_2"].includes(disb.pphMode)) return disb.pphMode;
   const p = (disb && disb.pajak) || {};
   if (Number(p.pph21)) return "PPH21";
   if (Number(p.pph22)) return "PPH22";
@@ -134,10 +202,10 @@ function tanggalSerahDisb(disb) {
   return meta.tanggalBast || meta.tanggalBaPeny || meta.tanggalBapp || "";
 }
 
-function hitungPajakInti(bruto, ppnMode, pphMode, dendaMode, state, contract, tanggalSelesai, tanggalSerah, ppnMengurangi) {
+function hitungPajakInti(bruto, ppnMode, pphMode, dendaMode, state, contract, tanggalSelesai, tanggalSerah, ppnMengurangi, acuan) {
   const nilai = Number(bruto) || 0;
   const ppn = Math.round(nilai * tarifPpnMode(ppnMode));
-  const pph = Math.round(nilai * tarifPphMode(pphMode, state));
+  const pph = Math.round(nilai * tarifPphMode(pphMode, state, acuan, contract));
   const dendaHitung = hitungDendaKeterlambatan({
     dendaMode,
     state,
@@ -150,7 +218,7 @@ function hitungPajakInti(bruto, ppnMode, pphMode, dendaMode, state, contract, ta
   const bersih = nilai - pph - dendaHitung.denda - ppnPotong;
   const barisTampil = [];
   if (ppnMode === "PPN_11" || ppnMode === "PPN_12") barisTampil.push({ jenis: "ppn", label: labelPpnMode(ppnMode), amount: ppn });
-  if (pphMode && pphMode !== "NONE") barisTampil.push({ jenis: "pph", label: labelPphMode(pphMode, state), amount: pph });
+  if (pphMode && pphMode !== "NONE") barisTampil.push({ jenis: "pph", label: labelPphMode(pphMode, state, acuan, contract), amount: pph });
   if (dendaMode === "DENDA_1_1000") {
     barisTampil.push({
       jenis: "denda",
@@ -163,7 +231,7 @@ function hitungPajakInti(bruto, ppnMode, pphMode, dendaMode, state, contract, ta
     ppn,
     ppnLabel: labelPpnMode(ppnMode),
     pph,
-    pphLabel: labelPphMode(pphMode, state),
+    pphLabel: labelPphMode(pphMode, state, acuan, contract),
     pphKey: kunciPphMode(pphMode),
     denda: dendaHitung.denda,
     hariTerlambat: dendaHitung.hariTerlambat,
@@ -189,13 +257,15 @@ function hitungPajakTermin(termin, state) {
     null,
     selesai,
     row.tglBast || "",
-    false
+    false,
+    row
   );
 }
 
 function hitungPajakDisb(disb, contract, state) {
   const row = disb || {};
   pastikanModePajakDisb(row);
+  if (row.pphMode === "PPH4_2") pastikanPph42(row, state, contract);
   const selesai = (contract && contract.tanggalSelesai) || "";
   return hitungPajakInti(
     row.nilaiBruto,
@@ -206,7 +276,8 @@ function hitungPajakDisb(disb, contract, state) {
     contract,
     selesai,
     tanggalSerahDisb(row),
-    Boolean(row.opsiPpnPengurangTransfer)
+    Boolean(row.opsiPpnPengurangTransfer),
+    row
   );
 }
 
@@ -240,8 +311,20 @@ function htmlRingkasPajak(hasil) {
   </div>`;
 }
 
+function htmlPilihanPph42(row, attr, state, contract) {
+  if (!row || row.pphMode !== "PPH4_2") return "";
+  pastikanPph42(row, state, contract);
+  const sertifikasi = daftarSertifikasiPph42(row.pph42Kategori);
+  return `<div class="pajak-pilih grid grid-2 pajak-pph42">
+      <div class="field"><label>Kategori pekerjaan</label><select ${attr}="pph42Kategori">${opsiDropdownPajak(PPH42_KATEGORI, row.pph42Kategori)}</select></div>
+      <div class="field"><label>Status sertifikasi (SBU / SKK)</label><select ${attr}="pph42Sertifikasi">${opsiDropdownPajak(sertifikasi, row.pph42Sertifikasi)}</select></div>
+    </div>
+    <p class="muted">Tarif PPh Final mengikuti kategori pekerjaan dan status sertifikasi penyedia.</p>`;
+}
+
 function htmlPilihanPajakDisb(disb, contract, state, untukEdit) {
   pastikanModePajakDisb(disb);
+  if (disb.pphMode === "PPH4_2") pastikanPph42(disb, state, contract);
   const hasil = terapkanHitungPajakDisb(disb, contract, state);
   const attr = untukEdit ? "data-cair-mode-pajak-edit" : "data-cair-mode-pajak";
   const dendaKet = disb.dendaMode === "DENDA_1_1000" ? `<p class="muted pajak-denda-ket">${escapeHtml(hasil.keteranganDenda)}</p>` : "";
@@ -250,16 +333,19 @@ function htmlPilihanPajakDisb(disb, contract, state, untukEdit) {
       <div class="field"><label>PPh</label><select ${attr}="pphMode">${opsiDropdownPajak(PPH_PILIHAN, disb.pphMode)}</select></div>
       <div class="field"><label>Potongan denda</label><select ${attr}="dendaMode">${opsiDropdownPajak(DENDA_PILIHAN, disb.dendaMode)}</select></div>
     </div>
+    ${htmlPilihanPph42(disb, attr, state, contract)}
     ${dendaKet}
     ${htmlRingkasPajak(hasil)}`;
 }
 
 function htmlPilihanPajakTermin(term, state) {
   if (!term.dendaMode) term.dendaMode = "NONE";
+  if (term.pphMode === "PPH4_2") pastikanPph42(term, state, null);
   const hasil = hitungPajakTermin(term, state);
   const dendaKet = term.dendaMode === "DENDA_1_1000" ? `<p class="muted pajak-denda-ket">${escapeHtml(hasil.keteranganDenda)}</p>` : "";
   return `<div class="field"><label>PPN</label><select data-term="ppnMode">${opsiDropdownPajak(PPN_PILIHAN, term.ppnMode || "FTZ_0")}</select></div>
     <div class="field"><label>PPh</label><select data-term="pphMode">${opsiDropdownPajak(PPH_PILIHAN, term.pphMode || "NONE")}</select></div>
     <div class="field"><label>Potongan denda</label><select data-term="dendaMode">${opsiDropdownPajak(DENDA_PILIHAN, term.dendaMode)}</select></div>
+    ${htmlPilihanPph42(term, "data-term", state, null)}
     <div class="pajak-termin-ringkas">${dendaKet}${htmlRingkasPajak(hasil)}</div>`;
 }
