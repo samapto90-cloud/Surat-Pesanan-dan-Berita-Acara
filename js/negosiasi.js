@@ -387,7 +387,7 @@ function renderNegosiasiToolbar(state) {
       <div class="field"><label>Font cetak</label><select data-path="negosiasi.fontCetak">${["Times New Roman","Arial","Bookman Old Style"].map((f) => `<option ${cfg.fontCetak === f ? "selected" : ""}>${f}</option>`).join("")}</select></div>
       <div class="field"><label>Jam mulai</label><input data-path="negosiasi.jamMulaiNegosiasi" value="${escapeHtml(cfg.jamMulaiNegosiasi)}" /></div>
       <div class="field"><label>Jam selesai</label><input data-path="negosiasi.jamSelesaiNegosiasi" value="${escapeHtml(cfg.jamSelesaiNegosiasi)}" /></div>
-      <div class="field"><label>Masa pelaksanaan (hari)</label><input data-path="kontrak.masaPelaksanaanHari" type="number" value="${escapeHtml(state.kontrak.masaPelaksanaanHari)}" /></div>
+      <div class="field"><label>Masa pelaksanaan (hari)</label><input type="number" value="${escapeHtml(String(typeof sinkronMasaPelaksanaan === "function" ? sinkronMasaPelaksanaan(state) : (state.kontrak.masaPelaksanaanHari || 0)))}" readonly /></div>
       <div class="field"><label>Kode RUP</label><input data-path="anggaran.kodeRup" value="${escapeHtml(state.anggaran.kodeRup)}" /></div>
     </div>
     <div class="row-actions" style="margin-top:8px"><button type="button" class="btn" id="btn-salin-koreksi">Salin dari Harga Koreksi</button></div>

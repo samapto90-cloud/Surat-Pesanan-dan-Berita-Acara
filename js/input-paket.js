@@ -397,7 +397,6 @@ function renderInputPaket(state) {
         ${field("kontrak.objekPekerjaan", "Objek pekerjaan", k.objekPekerjaan || k.namaPaket)}
         ${field("kontrak.lokasi", "Lokasi pekerjaan", k.lokasi)}
         <div class="field"><label>Peta lokasi pekerjaan</label>${typeof tautanGoogleMaps === "function" ? tautanGoogleMaps(k.lokasi, "Buka lokasi pekerjaan di Google Maps") : ""}</div>
-        ${field("kontrak.masaPelaksanaanHari", "Masa pelaksanaan (hari)", k.masaPelaksanaanHari, "number")}
         ${field("kontrak.tkdnPersen", "TKDN (%)", k.tkdnPersen, "number")}
         ${field("anggaran.kodeRup", "Kode RUP", state.anggaran.kodeRup)}
       </div>
@@ -468,8 +467,9 @@ function renderInputPaket(state) {
           ${field("kontrak.tanggal.spmk", "Tanggal SPMK", k.tanggal.spmk, "date")}
           ${field("kontrak.tanggal.mulai", "Mulai pelaksanaan", k.tanggal.mulai, "date")}
           ${field("kontrak.tanggal.selesai", "Selesai pelaksanaan", k.tanggal.selesai, "date")}
-          ${field("kontrak.masaPelaksanaanHari", "Masa pelaksanaan (hari)", k.masaPelaksanaanHari, "number")}
+          <div class="field"><label>Masa pelaksanaan (hari)</label><input type="number" value="${escapeHtml(String(typeof sinkronMasaPelaksanaan === "function" ? sinkronMasaPelaksanaan(state) : (k.masaPelaksanaanHari || 0)))}" readonly /></div>
         </div>
+        <p class="muted">Masa pelaksanaan dihitung otomatis dari mulai pelaksanaan sampai selesai pelaksanaan, termasuk kedua tanggal itu.</p>
       </div>
       ${blok("Produk dalam negeri", [["tkdn", "Surat Pernyataan PDN"]])}`;
   }
