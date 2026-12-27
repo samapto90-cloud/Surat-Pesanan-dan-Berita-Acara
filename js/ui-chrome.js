@@ -1,20 +1,38 @@
 const UI_THEME_KEY = "sp_dan_ba_theme_v1";
+const UI_PALETTE_KEY = "sp_dan_ba_palette_v1";
 const UI_SIDEBAR_KEY = "sp_dan_ba_sidebar_v1";
+const UI_PALETTES = ["water", "flame", "thunder", "sakura"];
 
 function currentTheme() {
   return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+}
+
+function currentPalette() {
+  const palette = document.documentElement.getAttribute("data-palette");
+  return UI_PALETTES.includes(palette) ? palette : "water";
 }
 
 function applyTheme(theme) {
   const next = theme === "dark" ? "dark" : "light";
   document.documentElement.setAttribute("data-theme", next);
   try { localStorage.setItem(UI_THEME_KEY, next); } catch (err) {}
-  const btn = document.getElementById("btn-theme");
-  if (btn) {
+  document.querySelectorAll("#btn-theme, #btn-theme-login").forEach((btn) => {
     btn.setAttribute("aria-pressed", next === "dark" ? "true" : "false");
     btn.title = next === "dark" ? "Ganti ke mode terang" : "Ganti ke mode gelap";
     btn.innerHTML = next === "dark" ? iconSun() : iconMoon();
-  }
+  });
+}
+
+function applyPalette(palette) {
+  const next = UI_PALETTES.includes(palette) ? palette : "water";
+  document.documentElement.setAttribute("data-palette", next);
+  try { localStorage.setItem(UI_PALETTE_KEY, next); } catch (err) {}
+  document.querySelectorAll(".palette-swatch").forEach((btn) => {
+    const active = btn.getAttribute("data-palette") === next;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-checked", active ? "true" : "false");
+    btn.setAttribute("role", "radio");
+  });
 }
 
 function applySidebar(collapsed) {
@@ -38,18 +56,26 @@ function iconSun() {
 
 function bootUiChrome() {
   let theme = "light";
+  let palette = "water";
   let collapsed = false;
   try {
     theme = localStorage.getItem(UI_THEME_KEY) || "light";
+    palette = localStorage.getItem(UI_PALETTE_KEY) || "water";
     collapsed = localStorage.getItem(UI_SIDEBAR_KEY) === "1";
   } catch (err) {}
   applyTheme(theme);
+  applyPalette(palette);
   applySidebar(collapsed);
 }
 
 document.addEventListener("click", (e) => {
-  if (e.target.closest("#btn-theme")) {
+  if (e.target.closest("#btn-theme, #btn-theme-login")) {
     applyTheme(currentTheme() === "dark" ? "light" : "dark");
+    return;
+  }
+  const swatch = e.target.closest(".palette-swatch");
+  if (swatch) {
+    applyPalette(swatch.getAttribute("data-palette"));
     return;
   }
   if (e.target.closest("#btn-sidebar")) {

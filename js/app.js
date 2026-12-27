@@ -128,16 +128,16 @@ function dashLineChart(values) {
   });
   const line = pts.map((pt, i) => (i ? "L" : "M") + pt[0].toFixed(1) + " " + pt[1].toFixed(1)).join(" ");
   const area = line + " L " + pts[pts.length - 1][0].toFixed(1) + " " + (h - padY) + " L " + pts[0][0].toFixed(1) + " " + (h - padY) + " Z";
-  const dots = pts.map((pt) => `<circle cx="${pt[0].toFixed(1)}" cy="${pt[1].toFixed(1)}" r="3.2" fill="#fff" stroke="#67e8f9" stroke-width="2"/>`).join("");
+  const dots = pts.map((pt) => `<circle cx="${pt[0].toFixed(1)}" cy="${pt[1].toFixed(1)}" r="3.2" fill="#fff" stroke="currentColor" stroke-width="2"/>`).join("");
   return `<svg class="dash-line" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
     <defs>
       <linearGradient id="dashFill" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#c4b5fd" stop-opacity=".55"/>
-        <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+        <stop class="dash-fill-a" offset="0%" stop-opacity=".55"/>
+        <stop class="dash-fill-b" offset="100%" stop-opacity="0"/>
       </linearGradient>
       <linearGradient id="dashStroke" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0%" stop-color="#e9d5ff"/>
-        <stop offset="100%" stop-color="#67e8f9"/>
+        <stop class="dash-stroke-a" offset="0%"/>
+        <stop class="dash-stroke-b" offset="100%"/>
       </linearGradient>
     </defs>
     <path d="${area}" fill="url(#dashFill)"/>
@@ -154,8 +154,8 @@ function dashDonut(pct) {
     <svg viewBox="0 0 140 140" aria-hidden="true">
       <defs>
         <linearGradient id="donutStroke" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#c4b5fd"/>
-          <stop offset="100%" stop-color="#38bdf8"/>
+          <stop class="dash-stroke-a" offset="0%"/>
+          <stop class="dash-stroke-b" offset="100%"/>
         </linearGradient>
       </defs>
       <circle cx="70" cy="70" r="${r}" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="12"/>
@@ -205,7 +205,7 @@ function renderDashboard() {
   const sisaBayar = Math.max(0, nilaiKontrakSemua - totalBayar - totalProses);
   const pct = nilaiKontrakSemua ? Math.min(100, Math.round((totalBayar / nilaiKontrakSemua) * 100)) : 0;
   const namaSapaan = session && session.nama ? session.nama : "Pengguna";
-  const warnaStatus = ["#c4b5fd", "#93c5fd", "#67e8f9", "#f0abfc", "#86efac"];
+  const warnaStatus = ["var(--p-bright)", "var(--p-mid)", "var(--p-glow)", "var(--p-deep)", "#86efac"];
   return `<div class="dash-grid">
     <div class="hero">
       <div>

@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-palette="water">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SP dan BA — Dinas Pendidikan Kota Batam</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='16' fill='%238b7cf6'/><text x='16' y='21' text-anchor='middle' fill='%23ffffff' font-size='12' font-family='sans-serif'>SB</text></svg>" />
-  <link rel="stylesheet" href="css/app.css?v=20261227ui9" />
+  <link rel="stylesheet" href="css/app.css?v=20261227ui11" />
 </head>
 <body>
   <div id="toast" class="toast no-print" hidden></div>
@@ -40,6 +40,15 @@
       <p class="eyebrow">Dinas Pendidikan Kota Batam</p>
       <h1>SP dan BA</h1>
       <p>Masuk untuk menyusun Surat Pesanan dan Berita Acara pencairan sesuai tahun anggaran.</p>
+      <div class="login-tools">
+        <div class="palette-pick" role="radiogroup" aria-label="Tema elemen">
+          <button type="button" class="palette-swatch" data-palette="water" title="Water Breathing" aria-label="Water Breathing"></button>
+          <button type="button" class="palette-swatch" data-palette="flame" title="Flame Breathing" aria-label="Flame Breathing"></button>
+          <button type="button" class="palette-swatch" data-palette="thunder" title="Thunder Breathing" aria-label="Thunder Breathing"></button>
+          <button type="button" class="palette-swatch" data-palette="sakura" title="Sakura Breathing" aria-label="Sakura Breathing"></button>
+        </div>
+        <button type="button" class="btn icon-btn" id="btn-theme-login" aria-pressed="false" title="Ganti tema"></button>
+      </div>
     </div>
     <form id="login-form" class="login-card">
       <h2>Masuk aplikasi</h2>
@@ -107,6 +116,12 @@
           </div>
         </div>
         <div class="topbar-actions">
+          <div class="palette-pick" role="radiogroup" aria-label="Tema elemen">
+            <button type="button" class="palette-swatch" data-palette="water" title="Water Breathing" aria-label="Water Breathing"></button>
+            <button type="button" class="palette-swatch" data-palette="flame" title="Flame Breathing" aria-label="Flame Breathing"></button>
+            <button type="button" class="palette-swatch" data-palette="thunder" title="Thunder Breathing" aria-label="Thunder Breathing"></button>
+            <button type="button" class="palette-swatch" data-palette="sakura" title="Sakura Breathing" aria-label="Sakura Breathing"></button>
+          </div>
           <button type="button" class="btn icon-btn" id="btn-theme" aria-pressed="false" title="Ganti tema"></button>
           <label class="year-chip">Tahun <select id="year-switch"></select></label>
           <button type="button" class="btn" id="btn-guard">Cek konsistensi <span id="guard-count">0</span></button>
@@ -118,26 +133,26 @@
     </div>
   </div>
 
-  <script src="js/ui-chrome.js?v=20261227ui9"></script>
-  <script src="js/format.js?v=20261227ui9"></script>
-  <script src="js/files.js?v=20261227ui9"></script>
-  <script src="js/auth.js?v=20261227ui9"></script>
-  <script src="js/store.js?v=20261227ui9"></script>
-  <script src="js/input-paket.js?v=20261227ui9"></script>
-  <script src="js/koreksi.js?v=20261227ui9"></script>
-  <script src="js/negosiasi.js?v=20261227ui9"></script>
-  <script src="js/evaluasi.js?v=20261227ui9"></script>
-  <script src="js/sppbj.js?v=20261227ui9"></script>
-  <script src="js/penawaran.js?v=20261227ui9"></script>
-  <script src="js/hps.js?v=20261227ui9"></script>
-  <script src="js/undangan.js?v=20261227ui9"></script>
-  <script src="js/kontrak-cetak.js?v=20261227ui9"></script>
-  <script src="js/spmk.js?v=20261227ui9"></script>
-  <script src="js/pdn.js?v=20261227ui9"></script>
-  <script src="js/docs.js?v=20261227ui9"></script>
-  <script src="js/pencairan-klaster2.js?v=20261227ui9"></script>
-  <script src="js/pencairan.js?v=20261227ui9"></script>
-  <script src="js/pencairan-tahap2b.js?v=20261227ui9"></script>
-  <script src="js/app.js?v=20261227ui9"></script>
+  <script src="js/ui-chrome.js?v=20261227ui11"></script>
+  <script src="js/format.js?v=20261227ui11"></script>
+  <script src="js/files.js?v=20261227ui11"></script>
+  <script src="js/auth.js?v=20261227ui11"></script>
+  <script src="js/store.js?v=20261227ui11"></script>
+  <script src="js/input-paket.js?v=20261227ui11"></script>
+  <script src="js/koreksi.js?v=20261227ui11"></script>
+  <script src="js/negosiasi.js?v=20261227ui11"></script>
+  <script src="js/evaluasi.js?v=20261227ui11"></script>
+  <script src="js/sppbj.js?v=20261227ui11"></script>
+  <script src="js/penawaran.js?v=20261227ui11"></script>
+  <script src="js/hps.js?v=20261227ui11"></script>
+  <script src="js/undangan.js?v=20261227ui11"></script>
+  <script src="js/kontrak-cetak.js?v=20261227ui11"></script>
+  <script src="js/spmk.js?v=20261227ui11"></script>
+  <script src="js/pdn.js?v=20261227ui11"></script>
+  <script src="js/docs.js?v=20261227ui11"></script>
+  <script src="js/pencairan-klaster2.js?v=20261227ui11"></script>
+  <script src="js/pencairan.js?v=20261227ui11"></script>
+  <script src="js/pencairan-tahap2b.js?v=20261227ui11"></script>
+  <script src="js/app.js?v=20261227ui11"></script>
 </body>
 </html>
