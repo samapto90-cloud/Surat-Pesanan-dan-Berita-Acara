@@ -182,7 +182,7 @@ function renderResumeKontrak(state, term) {
     <div class="resume-gap"></div>
     ${resumeLine("KEGIATAN", escapeHtml(a.kegiatan))}
     ${resumeLine("SUB KEGIATAN", escapeHtml(a.subKegiatan))}
-    ${resumeLine("PEKERJAAN", escapeHtml(k.namaPaket) + (selected ? " " + escapeHtml(selected.label) : "") + "<br/>" + escapeHtml(a.kodeRekening) + " " + escapeHtml(a.uraianBelanja || ""))}
+    ${resumeLine("PEKERJAAN", escapeHtml(k.namaPaket) + (selected ? " " + escapeHtml(selected.label) : "") + "<br/>" + escapeHtml(typeof labelRekeningAnggaran === "function" ? labelRekeningAnggaran(a) : a.kodeRekening) + " " + escapeHtml((typeof daftarGabunganAnggaran === "function" && daftarGabunganAnggaran(a).length) ? daftarGabunganAnggaran(a).map((row) => row.uraianBelanja || row.pekerjaan || "").filter(Boolean).join("; ") : (a.uraianBelanja || "")))}
     ${resumeLine("SUMBER DANA", escapeHtml(a.sumberDana))}
     <div class="resume-gap"></div>
     ${resumeLine("REKANAN", escapeHtml(r.nama))}
@@ -417,7 +417,7 @@ function renderPencairanDoc(state, id, term) {
           <div><strong>Telah dibukukan BPK</strong></div>
           <div class="bpk-meta"><span>Nomor</span><span>:</span><span>${escapeHtml(term.noBpk || "")}</span></div>
           <div class="bpk-meta"><span>Tanggal</span><span>:</span><span>${escapeHtml(bulanTahun)}</span></div>
-          <div class="bpk-meta"><span>Kode Rekening</span><span>:</span><span>${escapeHtml(a.kodeRekening)}</span></div>
+          <div class="bpk-meta"><span>Kode Rekening</span><span>:</span><span>${escapeHtml(typeof labelRekeningAnggaran === "function" ? labelRekeningAnggaran(a) : a.kodeRekening)}</span></div>
           <div class="bpk-meta"><span>Tahun Anggaran</span><span>:</span><span>Tahun Anggaran ${escapeHtml(state.opd.tahunAnggaran)}</span></div>
         </div>
       </div>
