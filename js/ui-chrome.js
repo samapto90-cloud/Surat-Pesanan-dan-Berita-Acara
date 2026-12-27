@@ -37,10 +37,10 @@ function iconSun() {
 }
 
 function bootUiChrome() {
-  let theme = "dark";
+  let theme = "light";
   let collapsed = false;
   try {
-    theme = localStorage.getItem(UI_THEME_KEY) || "dark";
+    theme = localStorage.getItem(UI_THEME_KEY) || "light";
     collapsed = localStorage.getItem(UI_SIDEBAR_KEY) === "1";
   } catch (err) {}
   applyTheme(theme);
