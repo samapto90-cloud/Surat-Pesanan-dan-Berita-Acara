@@ -423,6 +423,12 @@ input, select, textarea {
   background: rgba(8, 12, 32, .42); color: #fff; border-color: rgba(255,255,255,.28);
 }
 .field { margin-bottom: 10px; }
+.pajak-pilih { margin-top: 4px; }
+.pajak-ringkas { margin: 8px 0 12px; padding: 10px 12px; border-radius: 16px; background: rgba(255,255,255,.28); }
+.pajak-baris { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 13px; }
+.pajak-bersih { margin-top: 4px; border-top: 1px solid rgba(255,255,255,.55); padding-top: 6px; }
+.pajak-denda-ket { margin: 0 0 8px; }
+.pajak-termin-ringkas { grid-column: 1 / -1; }
 .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .tabs button { transition: transform .32s var(--bounce), box-shadow .2s ease, background .2s ease; transform-origin: center center; font-size: 14px; font-weight: 700; }
 .tabs button:hover, .tabs button:focus-visible { transform: translateY(-7px) scale(1.07); box-shadow: 0 14px 24px rgba(79,70,229,.2); }
