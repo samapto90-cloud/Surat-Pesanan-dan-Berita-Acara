@@ -149,11 +149,13 @@ function guardHps(state) {
     const html = renderHps(state);
     const area = html;
     const bocor = hasil.rows.filter((row) => !row.header).some((row) => {
-      const hs = String(Math.round(Number(row.hsHps) || 0));
-      const jumlah = String(row.jumlahHps);
-      return (Number(row.hsHps) > 0 && (area.includes(hs) || area.includes(formatAngkaId(row.hsHps, true)))) || (row.jumlahHps > 0 && (area.includes(jumlah) || area.includes(formatAngkaId(row.jumlahHps, true))));
+      const hargaBocor = Number(row.hsHps) > 0 && (typeof teksMemuatAngkaUtuh === "function" ? teksMemuatAngkaUtuh(area, row.hsHps, true) || teksMemuatAngkaUtuh(area, row.hsHps, false) : area.includes(formatAngkaId(row.hsHps, true)));
+      const jumlahBocor = row.jumlahHps > 0 && (typeof teksMemuatAngkaUtuh === "function" ? teksMemuatAngkaUtuh(area, row.jumlahHps, true) || teksMemuatAngkaUtuh(area, row.jumlahHps, false) : area.includes(formatAngkaId(row.jumlahHps, true)));
+      return hargaBocor || jumlahBocor;
     });
-    const totalBocor = area.includes(String(hasil.totalHps)) || area.includes(formatAngkaId(hasil.totalHps, true)) || area.includes(formatAngkaId(hasil.sisaPagu, true)) || /Nol Rupiah/.test(area);
+    const totalBocor = (typeof teksMemuatAngkaUtuh === "function"
+      ? teksMemuatAngkaUtuh(area, hasil.totalHps, true) || teksMemuatAngkaUtuh(area, hasil.totalHps, false) || (hasil.sisaPagu > 0 && (teksMemuatAngkaUtuh(area, hasil.sisaPagu, true) || teksMemuatAngkaUtuh(area, hasil.sisaPagu, false)))
+      : area.includes(formatAngkaId(hasil.totalHps, true)) || area.includes(formatAngkaId(hasil.sisaPagu, true))) || /Nol Rupiah/.test(area);
     const sumberBocor = (state.hps && state.hps.sumberReferensiHps || []).some((row) => row.namaSumber && area.includes(row.namaSumber));
     if (bocor || totalBocor || sumberBocor || area.includes("Kertas Kerja Referensi")) {
       issues.push({ level: "error", title: "Mode BQ membocorkan harga HPS", detail: "Daftar kuantitas kosong tidak boleh memuat harga satuan, jumlah, total HPS, sisa pagu, atau kertas kerja referensi." });
