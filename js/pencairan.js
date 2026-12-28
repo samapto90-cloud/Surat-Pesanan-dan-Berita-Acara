@@ -1148,7 +1148,7 @@ function renderCairModal(state) {
           </div>
           ${d.contract.nomorKontrak ? `<p>Paket: ${escapeHtml(d.contract.namaPaket)}<br/>Nilai kontrak ${formatRupiah(d.contract.nilaiKontrak)} · Sisa ${formatRupiah(sisaKontrakNilai(state, kontrakById(state, d.contract.id) || d.contract))}<br/>Tanggal kontrak ${escapeHtml(formatTanggalIndo(d.contract.tanggalKontrak))} · Tanggal selesai ${escapeHtml(formatTanggalIndo(d.contract.tanggalSelesai || d.contract.tanggalKontrak))}</p>
           <p class="muted">Nomor dan tanggal PPBJ, BAPP, BAST, dan BA Pembayaran mengikuti tanggal kontrak dan tanggal selesai paket. Setelah disimpan, semuanya dapat diubah di satu daftar.</p>
-          ${!d.contract.tanggalKontrak && !d.contract.tanggalSelesai ? `<div class="issue warn"><strong>Tanggal paket masih kosong</strong><div>Isi tanggal SPK atau tanggal selesai di Input Paket sebelum melanjutkan.</div></div>` : ""}` : ""}
+          ${!d.contract.tanggalKontrak && !d.contract.tanggalSelesai ? htmlIsuPeringatan({ level: "warn", title: "Tanggal paket masih kosong", detail: "Isi tanggal SPK atau tanggal selesai di Input Paket sebelum melanjutkan." }, state) : ""}` : ""}
         ` : `
           <div class="field"><label>Sub-sumber</label>
             <select data-cair-field="subSumber">
@@ -1186,7 +1186,7 @@ function renderCairModal(state) {
             <div class="field"><label>Tanggal bayar</label><input data-cair-disb="tanggalBayar" type="date" value="${escapeHtml(d.disbursement.tanggalBayar || "")}" /></div>
             <div class="field"><label>Nomor SP2D atau referensi CMS</label><input data-cair-disb="nomorSp2dAtauRefCms" value="${escapeHtml(d.disbursement.nomorSp2dAtauRefCms || "")}" /></div>
           </div>` : ""}
-        ${issues.map((it) => `<div class="issue ${it.level}"><strong>${escapeHtml(it.title)}</strong><div>${escapeHtml(it.detail)}</div></div>`).join("")}
+        ${issues.length ? htmlDaftarPeringatan(issues, "", state) : ""}
       `}
       <div class="modal-actions">
         <button type="button" class="btn" data-cair-close>Batal</button>
@@ -1301,12 +1301,12 @@ function fieldCair(label, attr, value, type, hanyaBaca) {
   return `<div class="field"><label>${escapeHtml(label)}</label><input ${attr} ${type ? `type="${type}"` : ""} value="${escapeHtml(value == null ? "" : value)}" ${hanyaBaca ? "readonly" : ""} /></div>`;
 }
 
-function htmlCatatanPencairan(issues) {
+function htmlCatatanPencairan(issues, state) {
   if (!issues.length) return "";
   const adaError = issues.some((it) => it.level === "error");
   return `<details class="cair-catatan no-print"${adaError ? " open" : ""}>
     <summary>${issues.length} catatan pemeriksaan</summary>
-    ${issues.map((it) => `<div class="issue ${it.level}"><strong>${escapeHtml(it.title)}</strong><div>${escapeHtml(it.detail)}</div></div>`).join("")}
+    ${htmlDaftarPeringatan(issues, "", state)}
   </details>`;
 }
 
@@ -1344,7 +1344,7 @@ function renderBagianDokumen(disb) {
   return `<div class="card no-print">
       <h3>Nomor dan tanggal dokumen</h3>
       <p class="muted">Semua berita acara ada di daftar ini. Ubah nomor atau tanggal di barisnya. Tanggal kosong membuat cetakan menampilkan -, -.</p>
-      ${kosong.length ? `<div class="issue warn"><strong>Tanggal belum lengkap</strong><div>${escapeHtml(kosong.join(", "))} belum punya tanggal.</div></div>` : `<div class="issue ok"><strong>Tanggal PPBJ, BAPP, BAST, dan BA Pembayaran sudah terisi</strong></div>`}
+      ${kosong.length ? htmlIsuPeringatan({ level: "warn", title: "Tanggal belum lengkap", detail: kosong.join(", ") + " belum punya tanggal." }) : `<div class="issue ok"><strong>Tanggal PPBJ, BAPP, BAST, dan BA Pembayaran sudah terisi</strong></div>`}
       <div class="cair-table-wrap"><table class="data cair-dokumen-tabel">
         <thead><tr><th>Dokumen</th><th>Nomor</th><th>Tanggal</th></tr></thead>
         <tbody>${DOKUMEN_NOMOR_CAIR.map(([, label, nomor, tanggal]) => `<tr>
@@ -1495,8 +1495,8 @@ function renderDetailPencairan(state) {
       <button type="button" class="btn ${state.ui.cairDetailTab === "rincian" ? "active" : ""}" data-cair-detail-tab="rincian">Rincian</button>
       <button type="button" class="btn ${state.ui.cairDetailTab === "cetak" ? "active" : ""}" data-cair-detail-tab="cetak">Cetak Dokumen (${PRINT_DOCUMENTS.length})</button>
     </div>
-    ${htmlCatatanPencairan(issues)}
-    ${tanggalBaKosong(disb.dokumenMeta).length ? `<div class="issue warn no-print"><strong>Tanggal PPBJ, BAPP, BAST, atau BA Pembayaran masih kosong</strong><div>Cetakan akan menampilkan -, -. Isi tanggal di satu daftar, tanpa memilih dokumen satu per satu.</div><button type="button" class="btn btn-small" data-cair-isi-dokumen>Isi nomor dan tanggal dokumen</button></div>` : ""}
+    ${htmlCatatanPencairan(issues, state)}
+    ${tanggalBaKosong(disb.dokumenMeta).length ? htmlIsuPeringatan({ level: "warn", title: "Tanggal PPBJ, BAPP, BAST, atau BA Pembayaran masih kosong", detail: "Cetakan akan menampilkan -, -. Isi tanggal di satu daftar, tanpa memilih dokumen satu per satu." }, state) : ""}
     ${state.ui.cairDetailTab !== "cetak" ? `<div class="card cair-bagian-bar no-print">
       <div class="cair-ringkas-tetap">
         <strong>Bruto ${formatRupiah(disb.nilaiBruto)}${pajakPemotong(disb) ? " · Pajak " + formatRupiah(pajakPemotong(disb)) : ""}${Number(disb.denda) ? " · Denda " + formatRupiah(disb.denda) : ""} · Bersih ${formatRupiah(nilaiBersihDisb(disb))}</strong>

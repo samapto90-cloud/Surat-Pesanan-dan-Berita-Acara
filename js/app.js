@@ -888,12 +888,11 @@ function renderUsersPage() {
 function renderGuard() {
   const issues = runGuardrails(state);
   const body = document.getElementById("guard-body");
-  body.innerHTML = issues.length
-    ? issues.map((it) => `<div class="issue ${it.level}"><strong>${escapeHtml(it.title)}</strong><div>${escapeHtml(it.detail)}</div></div>`).join("")
-    : `<div class="issue ok"><strong>Semua validasi lolos</strong></div>`;
+  body.innerHTML = htmlDaftarPeringatan(issues, "Semua validasi lolos", state);
 }
 
 document.addEventListener("click", (e) => {
+  if (typeof tanganiKlikPeringatan === "function" && tanganiKlikPeringatan(e, state)) return;
   if (e.target.closest("[data-lokasi-tambah], [data-lokasi-hapus]")) {
     if (session && !canEditPage(auth, session, state.ui.page)) return;
     if (typeof handleLokasiClick === "function" && handleLokasiClick(e, state)) {

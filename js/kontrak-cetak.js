@@ -438,10 +438,7 @@ function renderKontrakCetakToolbar(state) {
 
 function renderKontrakCetakGuardPanel(state) {
   const issues = guardKontrakCetak(state);
-  return `<div class="card no-print ka-guard">
-    <h3>Peringatan kontrak</h3>
-    ${issues.length ? issues.map((it) => `<div class="issue ${it.level}"><strong>${escapeHtml(it.title)}</strong><div>${escapeHtml(it.detail)}</div></div>`).join("") : `<div class="issue ok"><strong>Tidak ada peringatan kontrak</strong></div>`}
-  </div>`;
+  return htmlPanelPeringatan("Peringatan kontrak", issues, "Tidak ada peringatan kontrak", state);
 }
 
 function applyKontrakCetakPrintPage(state) {

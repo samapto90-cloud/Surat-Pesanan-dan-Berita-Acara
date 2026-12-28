@@ -339,16 +339,13 @@ function renderSppbjToolbar(state) {
     <h3>Tembusan</h3>
     ${tembusan}
     <button type="button" class="btn" id="btn-sppbj-tembusan">Tambah tembusan</button>
-    ${blocked ? `<div class="issue error"><strong>SPPBJ tidak dapat dicetak</strong><div>Penyedia harus lulus evaluasi dan sepakat negosiasi.</div></div>` : ""}
+    ${blocked ? htmlIsuPeringatan({ level: "error", title: "SPPBJ belum boleh diterbitkan", detail: "Penyedia harus lulus evaluasi dan sepakat negosiasi." }, state) : ""}
   </div>`;
 }
 
 function renderSppbjGuardPanel(state) {
   const issues = guardSppbj(state);
-  return `<div class="card no-print ka-guard">
-    <h3>Peringatan SPPBJ</h3>
-    ${issues.length ? issues.map((it) => `<div class="issue ${it.level}"><strong>${escapeHtml(it.title)}</strong><div>${escapeHtml(it.detail)}</div></div>`).join("") : `<div class="issue ok"><strong>Tidak ada peringatan SPPBJ</strong></div>`}
-  </div>`;
+  return htmlPanelPeringatan("Peringatan SPPBJ", issues, "Tidak ada peringatan SPPBJ", state);
 }
 
 function applySppbjPrintPage(state) {

@@ -318,10 +318,7 @@ function renderPdnToolbar(state) {
 
 function renderPdnGuardPanel(state) {
   const issues = guardSuratPdn(state);
-  return `<div class="card no-print ka-guard">
-    <h3>Peringatan surat PDN</h3>
-    ${issues.length ? issues.map((it) => `<div class="issue ${it.level}"><strong>${escapeHtml(it.title)}</strong><div>${escapeHtml(it.detail)}</div></div>`).join("") : `<div class="issue ok"><strong>Tidak ada peringatan surat PDN</strong></div>`}
-  </div>`;
+  return htmlPanelPeringatan("Peringatan surat PDN", issues, "Tidak ada peringatan surat PDN", state);
 }
 
 function applyPdnPrintPage(state) {

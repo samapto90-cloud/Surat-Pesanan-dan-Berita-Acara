@@ -338,10 +338,7 @@ function renderPenawaranToolbar(state) {
 
 function renderPenawaranGuardPanel(state) {
   const issues = guardPenawaran(state);
-  return `<div class="card no-print ka-guard">
-    <h3>Peringatan surat penawaran</h3>
-    ${issues.length ? issues.map((it) => `<div class="issue ${it.level}"><strong>${escapeHtml(it.title)}</strong><div>${escapeHtml(it.detail)}</div></div>`).join("") : `<div class="issue ok"><strong>Tidak ada peringatan surat penawaran</strong></div>`}
-  </div>`;
+  return htmlPanelPeringatan("Peringatan surat penawaran", issues, "Tidak ada peringatan surat penawaran", state);
 }
 
 function applyPenawaranPrintPage(state) {
