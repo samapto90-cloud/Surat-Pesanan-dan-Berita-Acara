@@ -154,6 +154,7 @@ function terapkanGeserLibur(state) {
     row.tanggalSelesai = item.tanggalSelesai;
   });
   salinJadwalKeKontrak(state);
+  sinkronkanTanggalUndangan(state);
   return preview;
 }
 
@@ -165,6 +166,60 @@ function salinJadwalKeKontrak(state) {
     selesai: row.tanggalSelesai,
     jam: [row.jamMulai, row.jamSelesai].filter(Boolean).join(" - ") + (row.jamMulai ? " WIB" : "")
   }));
+}
+
+function tahapJadwalPengadaan(state, id, pola) {
+  const rows = (state.undangan && state.undangan.jadwalPengadaan) || [];
+  return rows.find((row) => row.id === id) || rows.find((row) => pola.test(row.namaTahap || ""));
+}
+
+function isiTanggalTahap(row, tanggal) {
+  if (!row || !tanggal) return;
+  const lamaMulai = row.tanggalMulai;
+  const lamaSelesai = row.tanggalSelesai || lamaMulai;
+  row.tanggalMulai = tanggal;
+  const mulaiLama = parseDateSafe(lamaMulai);
+  const selesaiLama = parseDateSafe(lamaSelesai);
+  if (mulaiLama && selesaiLama && selesaiLama > mulaiLama) {
+    const hari = Math.round((selesaiLama.getTime() - mulaiLama.getTime()) / 86400000);
+    row.tanggalSelesai = tambahHariUndangan(tanggal, hari);
+  } else {
+    row.tanggalSelesai = tanggal;
+  }
+}
+
+function salinJamJadwalKeUndangan(state, idx) {
+  if (!state.kontrak || !state.undangan) return;
+  const terlihat = (state.undangan.jadwalPengadaan || []).filter((row) => row.tampilDiUndangan !== false);
+  const tahap = terlihat[idx];
+  const row = state.kontrak.jadwal && state.kontrak.jadwal[idx];
+  if (!tahap || !row) return;
+  const teks = String(row.jam || "").replace(/\s*WIB\s*$/i, "").trim();
+  const parts = teks.split(/\s*[-–]\s*/).map((item) => item.trim()).filter(Boolean);
+  tahap.jamMulai = parts[0] || "";
+  tahap.jamSelesai = parts[1] || parts[0] || "";
+}
+
+function salinTanggalProsesKeJadwal(state) {
+  if (!state || !state.kontrak) return;
+  const nonTender = typeof paketProsesNonTender === "function" ? paketProsesNonTender(state.kontrak) : state.kontrak.mode === "SPK";
+  if (nonTender && state.kontrak.tanggal) {
+    if (!state.undangan || typeof state.undangan !== "object") state.undangan = defaultUndanganConfig();
+    if (!Array.isArray(state.undangan.jadwalPengadaan) || !state.undangan.jadwalPengadaan.length) {
+      state.undangan.jadwalPengadaan = defaultUndanganConfig().jadwalPengadaan.map((row) => ({ ...row }));
+    }
+    const t = state.kontrak.tanggal;
+    isiTanggalTahap(tahapJadwalPengadaan(state, "tahap-undang", /undangan/i), t.undangan);
+    isiTanggalTahap(tahapJadwalPengadaan(state, "tahap-masuk", /pemasukan/i), t.penawaran);
+    isiTanggalTahap(tahapJadwalPengadaan(state, "tahap-evaluasi", /evaluasi/i), t.evaluasi || t.koreksi);
+    isiTanggalTahap(tahapJadwalPengadaan(state, "tahap-nego", /negosiasi/i), t.negosiasi);
+    isiTanggalTahap(tahapJadwalPengadaan(state, "tahap-bahp", /hasil pengadaan|bahp/i), state.sppbj && state.sppbj.tanggalBahp);
+    isiTanggalTahap(tahapJadwalPengadaan(state, "tahap-spk", /spk|surat perintah kerja/i), t.spk || t.sppbj);
+    if (t.undangan) state.undangan.tanggalUndangan = t.undangan;
+    const pemasukan = tahapJadwalPengadaan(state, "tahap-masuk", /pemasukan/i);
+    if (state.hps && pemasukan) state.hps.batasAkhirPemasukanPenawaran = pemasukan.tanggalSelesai || pemasukan.tanggalMulai;
+  }
+  salinJadwalKeKontrak(state);
 }
 
 function guardUndangan(state) {
@@ -321,18 +376,19 @@ function renderUndangan(state) {
 function renderUndanganToolbar(state) {
   const cfg = state.undangan || defaultUndanganConfig();
   const preview = pratinjauGeserLibur(state);
+  const tanggalIkutPaket = typeof paketProsesNonTender === "function" ? paketProsesNonTender(state.kontrak) : true;
   const rows = (cfg.jadwalPengadaan || []).map((row, idx) => `<div class="item-card">
     <div class="field"><label>Tahap</label><input data-path="undangan.jadwalPengadaan.${idx}.namaTahap" value="${escapeHtml(row.namaTahap || "")}" /></div>
     <div class="grid grid-4">
-      <div class="field"><label>Mulai</label><input data-path="undangan.jadwalPengadaan.${idx}.tanggalMulai" type="date" value="${escapeHtml(row.tanggalMulai || "")}" /></div>
-      <div class="field"><label>Selesai</label><input data-path="undangan.jadwalPengadaan.${idx}.tanggalSelesai" type="date" value="${escapeHtml(row.tanggalSelesai || "")}" /></div>
+      <div class="field"><label>Mulai</label><input ${tanggalIkutPaket ? "" : `data-path="undangan.jadwalPengadaan.${idx}.tanggalMulai"`} type="date" value="${escapeHtml(row.tanggalMulai || "")}" ${tanggalIkutPaket ? "readonly" : ""} /></div>
+      <div class="field"><label>Selesai</label><input ${tanggalIkutPaket ? "" : `data-path="undangan.jadwalPengadaan.${idx}.tanggalSelesai"`} type="date" value="${escapeHtml(row.tanggalSelesai || "")}" ${tanggalIkutPaket ? "readonly" : ""} /></div>
       <div class="field"><label>Jam mulai</label><input data-path="undangan.jadwalPengadaan.${idx}.jamMulai" value="${escapeHtml(row.jamMulai || "")}" /></div>
       <div class="field"><label>Jam selesai</label><input data-path="undangan.jadwalPengadaan.${idx}.jamSelesai" value="${escapeHtml(row.jamSelesai || "")}" /></div>
     </div>
     <label class="check-line"><input type="checkbox" data-path="undangan.jadwalPengadaan.${idx}.tampilDiUndangan" ${row.tampilDiUndangan !== false ? "checked" : ""}/> Tampilkan di tabel undangan</label>
   </div>`).join("");
   return `<div class="card no-print ka-tools">
-    <p class="muted">Nomor dan tanggal undangan mengikuti Input Paket.</p>
+    <p class="muted">${tanggalIkutPaket ? "Nomor, tanggal undangan, dan tanggal jadwal mengikuti Input Paket. Jam dan nama tahap tetap dapat diubah di sini." : "Nomor dan tanggal undangan mengikuti Input Paket."}</p>
     <div class="grid grid-4">
       <div class="field"><label>Nomor undangan</label><input value="${escapeHtml(state.kontrak.nomor.undangan || "")}" readonly /></div>
       <div class="field"><label>Tanggal undangan</label><input type="date" value="${escapeHtml(state.kontrak.tanggal.undangan || "")}" readonly /></div>
@@ -342,7 +398,7 @@ function renderUndanganToolbar(state) {
     </div>
     <label class="check-line"><input type="checkbox" data-path="undangan.tampilkanLampiranJadwalGantt" ${cfg.tampilkanLampiranJadwalGantt ? "checked" : ""}/> Sertakan halaman jadwal Gantt</label>
     <div class="row-actions">
-      <button type="button" class="btn" id="btn-undangan-sinkron">Sinkronkan Tanggal ke Semua Modul</button>
+      ${tanggalIkutPaket ? "" : `<button type="button" class="btn" id="btn-undangan-sinkron">Sinkronkan Tanggal ke Semua Modul</button>`}
       <button type="button" class="btn" id="btn-undangan-geser">Geser Tahap Libur ke Hari Kerja Berikutnya</button>
     </div>
     ${preview.length ? `<p class="muted">Pratinjau geser: ${preview.map((item) => escapeHtml(item.namaTahap + " " + item.dari + " → " + item.ke)).join("; ")}</p>` : ""}

@@ -315,15 +315,16 @@ function renderSppbj(state) {
 function renderSppbjToolbar(state) {
   const cfg = state.sppbj || defaultSppbjConfig();
   const blocked = sppbjTidakLayak(state);
+  const bahpIkutPaket = typeof paketProsesNonTender === "function" && paketProsesNonTender(state.kontrak);
   const tembusan = (cfg.tembusanSppbj || []).map((item, idx) => `<div class="grid grid-2"><input data-path="sppbj.tembusanSppbj.${idx}" value="${escapeHtml(item)}" /><button type="button" class="btn" data-sppbj-hapus="${idx}">Hapus</button></div>`).join("");
   return `<div class="card no-print ka-tools">
-    <p class="muted">Nomor dan tanggal SPPBJ mengikuti Input Paket.</p>
+    <p class="muted">${bahpIkutPaket ? "Nomor dan tanggal SPPBJ serta tanggal BAHP mengikuti Input Paket." : "Nomor dan tanggal SPPBJ mengikuti Input Paket."}</p>
     <div class="grid grid-4">
       <div class="field"><label>Nomor SPPBJ</label><input value="${escapeHtml(state.kontrak.nomor.sppbj || "")}" readonly /></div>
       <div class="field"><label>Tanggal SPPBJ</label><input type="date" value="${escapeHtml(state.kontrak.tanggal.sppbj || "")}" readonly /></div>
       <div class="field"><label>Lampiran</label><input data-path="sppbj.lampiranSppbj" value="${escapeHtml(cfg.lampiranSppbj || "")}" /></div>
       <div class="field"><label>Nomor BAHP</label><input data-path="sppbj.nomorBahp" value="${escapeHtml(cfg.nomorBahp || "")}" /></div>
-      <div class="field"><label>Tanggal BAHP</label><input data-path="sppbj.tanggalBahp" type="date" value="${escapeHtml(cfg.tanggalBahp || "")}" /></div>
+      <div class="field"><label>Tanggal BAHP</label><input ${bahpIkutPaket ? "" : `data-path="sppbj.tanggalBahp"`} type="date" value="${escapeHtml(cfg.tanggalBahp || "")}" ${bahpIkutPaket ? "readonly" : ""} /></div>
       <div class="field"><label>Batas tanda tangan SPK</label><input data-path="sppbj.batasTtdSpk" type="date" value="${escapeHtml(cfg.batasTtdSpk || "")}" /></div>
       <div class="field"><label>Tempat tanda tangan SPK</label><input data-path="sppbj.tempatTtdSpk" value="${escapeHtml(cfg.tempatTtdSpk || "")}" /></div>
       <div class="field"><label>Penandatangan</label><select data-path="sppbj.jabatanPenandatanganSppbj"><option value="PPK" ${cfg.jabatanPenandatanganSppbj !== "PA_MERANGKAP_PPK" ? "selected" : ""}>PPK</option><option value="PA_MERANGKAP_PPK" ${cfg.jabatanPenandatanganSppbj === "PA_MERANGKAP_PPK" ? "selected" : ""}>PA merangkap PPK</option></select></div>

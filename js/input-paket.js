@@ -521,6 +521,7 @@ function renderInputPaket(state) {
     const blok = (judul, pairs) => `<div class="card"><h3>${judul}</h3>${pairs.map(([key, label]) => `<div class="grid grid-2">${field("kontrak.nomor." + key, "Nomor " + label, (k.nomor && k.nomor[key]) || "")}${field("kontrak.tanggal." + key, "Tanggal " + label, (k.tanggal && k.tanggal[key]) || "", "date")}</div>`).join("")}</div>`;
     body = `${proses.length ? blok("Proses pemilihan", proses) : ""}
       ${blok("Penetapan dan kontrak", [["sppbj", "SPPBJ"], ["spk", kontrakLabel]])}
+      ${paketProsesNonTender(k) ? `<div class="card"><h3>Berita acara hasil pengadaan</h3><div class="grid grid-2">${field("sppbj.tanggalBahp", "Tanggal BAHP", (state.sppbj && state.sppbj.tanggalBahp) || "", "date")}</div><p class="muted">Tanggal BAHP dipakai pada jadwal pengadaan dan surat SPPBJ.</p></div>` : ""}
       <div class="card">
         <h3>Pelaksanaan</h3>
         <div class="grid grid-2">
@@ -597,10 +598,10 @@ function renderInputPaket(state) {
   }
 
   if (tabAktif === "jadwal") {
-    body = `<div class="card"><h3>Jadwal pengadaan langsung</h3>${k.jadwal.map((j, idx) => `<div class="grid grid-4 item-card">
+    body = `<div class="card"><h3>Jadwal pengadaan langsung</h3><p class="muted">Tanggal mengikuti Nomor dan tanggal. Di tab ini cukup isi jam tiap tahap, lalu hasil evaluasi di bawah.</p>${k.jadwal.map((j, idx) => `<div class="grid grid-4 item-card">
       <div>${escapeHtml(j.tahap)}</div>
-      <input type="date" data-jadwal="${idx}" data-field="mulai" value="${j.mulai}" />
-      <input type="date" data-jadwal="${idx}" data-field="selesai" value="${j.selesai}" />
+      <input type="date" value="${escapeHtml(j.mulai || "")}" readonly />
+      <input type="date" value="${escapeHtml(j.selesai || "")}" readonly />
       <input data-jadwal="${idx}" data-field="jam" value="${escapeHtml(j.jam)}" />
     </div>`).join("")}</div>` + ["adm", "teknis", "kualifikasi"].map((key) => `<div class="card"><h3>Evaluasi ${key}</h3>${k.evaluasi[key].map((row, idx) => `<div class="grid grid-3">
       <div>${escapeHtml(row.label)}</div>
