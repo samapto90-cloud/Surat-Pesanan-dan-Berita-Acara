@@ -332,6 +332,33 @@ function renderAnggaranPaketDpa(state) {
     </div>`;
 }
 
+function renderPilihPejabatPaket(state) {
+  if (typeof ensureDaftarPejabat === "function") ensureDaftarPejabat(state);
+  const canEdit = canEditPage(auth, session, "input");
+  const peranPilih = ["pa", "kpa", "ppk", "pptk", "pp", "bendahara", "pengurusBarang"];
+  return `<div class="card">
+    <h3>Pejabat paket</h3>
+    <p class="muted">Pilih pejabat yang bertugas pada paket ini. Nama, NIP, dan nomor SK mengikuti Master Data, jadi tidak perlu diketik ulang.</p>
+    <div class="row-actions" style="margin-bottom:12px"><button type="button" class="btn" data-nav="master">Buka daftar pejabat di Master Data</button></div>
+    <div class="grid grid-2">
+      ${peranPilih.map((peran) => {
+        const meta = metaPejabat(peran);
+        const daftar = daftarOrangPejabat(state, peran);
+        const dipilih = (state.pejabatPilihan && state.pejabatPilihan[peran]) || "";
+        const orang = orangPejabatById(state, peran, dipilih);
+        return `<div class="field"><label>${escapeHtml(meta.label)}</label>
+          <select data-pilih-pejabat="${escapeHtml(peran)}" ${canEdit ? "" : "disabled"}>
+            ${daftar.map((row, idx) => `<option value="${escapeHtml(row.id)}" ${row.id === dipilih ? "selected" : ""}>${escapeHtml(labelOrangPejabat(row, idx))}</option>`).join("")}
+          </select>
+        </div>
+        <div class="field"><label>NIP dan SK ${escapeHtml(meta.singkat)}</label>
+          <input value="${escapeHtml((orang.nip || "NIP belum diisi") + " · SK " + (orang.skNomor || "belum diisi"))}" readonly />
+        </div>`;
+      }).join("")}
+    </div>
+  </div>`;
+}
+
 function renderInputPaket(state) {
   if (typeof selaraskanSemuaAnggaranDpa === "function" && selaraskanSemuaAnggaranDpa(state) && typeof persist === "function") persist();
   const anggaranLama = state.anggaran && state.anggaran.kodeRekening && !state.anggaran.dpaId && !state.anggaran.konsolidasi;
@@ -416,6 +443,7 @@ function renderInputPaket(state) {
       <label class="check-line"><input type="checkbox" data-path="kontrak.ftzBatamNote" ${k.ftzBatamNote ? "checked" : ""}/> Sertakan klausul FTZ Batam</label>
       ${typeof renderEditorLokasiKontrak === "function" ? renderEditorLokasiKontrak(state, { dalamKartu: true }) : ""}
     </div>
+    ${renderPilihPejabatPaket(state)}
     <div class="card">
       <h3>${sumber === "EPURCHASING_INAPROC" ? "Identitas INAPROC" : sumber === "SPSE" ? "Identitas paket SPSE" : "Identitas pencatatan non-tender"}</h3>
       <div class="grid grid-2">
