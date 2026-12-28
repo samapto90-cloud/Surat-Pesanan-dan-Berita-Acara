@@ -221,19 +221,23 @@ function renderTabelNegoRingkas(data, hasil) {
       <td class="r">${uangKa(row.jumlahNegosiasi, sen)}</td>
       <td class="r">${uangKa(row.penurunanDariPenawaran, sen)}</td>
       <td class="r">${uangKa(row.efisiensiDariHps, sen)}</td>
-      <td class="c">${formatPersenId(row.rasioTerhadapHps)}</td>
+      <td class="c ka-nowrap">${formatPersenId(row.rasioTerhadapHps)}</td>
     </tr>`;
   }).join("");
   const extra = hasil.ppnTerpisah ? `
-    <tr><td colspan="3" class="r"><strong>Subtotal</strong></td><td class="r">${uangKa(hasil.subtotalHps, sen)}</td><td class="r">${uangKa(hasil.subtotalPenawaranTerkoreksi, sen)}</td><td></td><td class="r">${uangKa(hasil.subtotalNegosiasi, sen)}</td><td colspan="3"></td></tr>
-    <tr><td colspan="3" class="r"><strong>PPN ${formatPersenId(data.dokumen.tarifPpnPersen, 0)}%</strong></td><td class="r">${uangKa(hasil.ppnHps, sen)}</td><td class="r">${uangKa(hasil.ppnPenawaran, sen)}</td><td></td><td class="r">${uangKa(hasil.ppnNegosiasi, sen)}</td><td colspan="3"></td></tr>` : "";
-  return `<table class="ka-table">
+    <tr><td colspan="3" class="r"><strong>Subtotal</strong></td><td class="r">${uangKa(hasil.subtotalHps, sen)}</td><td class="r">${uangKa(hasil.subtotalPenawaranTerkoreksi, sen)}</td><td class="c">—</td><td class="r">${uangKa(hasil.subtotalNegosiasi, sen)}</td><td class="c">—</td><td class="c">—</td><td class="c">—</td></tr>
+    <tr><td colspan="3" class="r"><strong>PPN ${formatPersenId(data.dokumen.tarifPpnPersen, 0)}%</strong></td><td class="r">${uangKa(hasil.ppnHps, sen)}</td><td class="r">${uangKa(hasil.ppnPenawaran, sen)}</td><td class="c">—</td><td class="r">${uangKa(hasil.ppnNegosiasi, sen)}</td><td class="c">—</td><td class="c">—</td><td class="c">—</td></tr>` : "";
+  return `<table class="ka-table ka-table-rapat">
+    <colgroup>
+      <col style="width:4%" /><col style="width:21%" /><col style="width:8%" /><col style="width:11%" /><col style="width:11%" />
+      <col style="width:11%" /><col style="width:11%" /><col style="width:8%" /><col style="width:8%" /><col style="width:7%" />
+    </colgroup>
     <thead><tr>
-      <th>No</th><th>Uraian Pekerjaan</th><th>Vol/Sat</th><th>HPS Jumlah (Rp)</th><th>Penawaran Terkoreksi (Rp)</th>
-      <th>Harga Negosiasi Satuan (Rp)</th><th>Harga Negosiasi Jumlah (Rp)</th><th>Penurunan dr Penawaran (Rp)</th><th>Efisiensi dr HPS (Rp)</th><th>Rasio thd. HPS (%)</th>
+      <th>No</th><th>Uraian Pekerjaan</th><th>Vol/Sat</th><th>HPS<br/>Jumlah<br/>(Rp)</th><th>Penawaran<br/>Terkoreksi<br/>(Rp)</th>
+      <th>Negosiasi<br/>Satuan<br/>(Rp)</th><th>Negosiasi<br/>Jumlah<br/>(Rp)</th><th>Penurunan<br/>(Rp)</th><th>Efisiensi<br/>(Rp)</th><th>Rasio<br/>HPS<br/>(%)</th>
     </tr></thead>
     <tbody>${body}${extra}
-      <tr><td colspan="3" class="r"><strong>Jumlah Total</strong></td><td class="r"><strong>${uangKa(hasil.totalHps, sen)}</strong></td><td class="r"><strong>${uangKa(hasil.totalPenawaranTerkoreksi, sen)}</strong></td><td></td><td class="r"><strong>${uangKa(hasil.totalNegosiasi, sen)}</strong></td><td class="r"><strong>${uangKa(hasil.penurunanDariPenawaran, sen)}</strong></td><td class="r"><strong>${uangKa(hasil.efisiensiDariHps, sen)}</strong></td><td class="c"><strong>${formatPersenId(hasil.rasioTerhadapHps)}</strong></td></tr>
+      <tr><td colspan="3" class="r"><strong>Jumlah Total</strong></td><td class="r"><strong>${uangKa(hasil.totalHps, sen)}</strong></td><td class="r"><strong>${uangKa(hasil.totalPenawaranTerkoreksi, sen)}</strong></td><td class="c">—</td><td class="r"><strong>${uangKa(hasil.totalNegosiasi, sen)}</strong></td><td class="r"><strong>${uangKa(hasil.penurunanDariPenawaran, sen)}</strong></td><td class="r"><strong>${uangKa(hasil.efisiensiDariHps, sen)}</strong></td><td class="c"><strong>${formatPersenId(hasil.rasioTerhadapHps)}</strong></td></tr>
       <tr><td colspan="10"><strong>Terbilang negosiasi:</strong> ${escapeHtml(terbilangRupiah(hasil.totalNegosiasi))}</td></tr>
     </tbody>
   </table>`;
@@ -256,13 +260,18 @@ function renderTabelNegoLengkap(data, hasil) {
       <td class="r">${uangKa(row.jumlahNegosiasi, sen)}</td>
       <td class="r">${uangKa(row.penurunanDariPenawaran, sen)}</td>
       <td class="r">${uangKa(row.efisiensiDariHps, sen)}</td>
-      <td class="c">${formatPersenId(row.rasioTerhadapHps)}</td>
+      <td class="c ka-nowrap">${formatPersenId(row.rasioTerhadapHps)}</td>
     </tr>`;
   }).join("");
   const extra = hasil.ppnTerpisah ? `
-    <tr><td colspan="5" class="r"><strong>Subtotal</strong></td><td class="r">${uangKa(hasil.subtotalHps, sen)}</td><td></td><td class="r">${uangKa(hasil.subtotalPenawaranTerkoreksi, sen)}</td><td></td><td class="r">${uangKa(hasil.subtotalNegosiasi, sen)}</td><td colspan="3"></td></tr>
-    <tr><td colspan="5" class="r"><strong>PPN ${formatPersenId(data.dokumen.tarifPpnPersen, 0)}%</strong></td><td class="r">${uangKa(hasil.ppnHps, sen)}</td><td></td><td class="r">${uangKa(hasil.ppnPenawaran, sen)}</td><td></td><td class="r">${uangKa(hasil.ppnNegosiasi, sen)}</td><td colspan="3"></td></tr>` : "";
-  return `<table class="ka-table ka-table-full">
+    <tr><td colspan="5" class="r"><strong>Subtotal</strong></td><td class="r">${uangKa(hasil.subtotalHps, sen)}</td><td class="c">—</td><td class="r">${uangKa(hasil.subtotalPenawaranTerkoreksi, sen)}</td><td class="c">—</td><td class="r">${uangKa(hasil.subtotalNegosiasi, sen)}</td><td class="c">—</td><td class="c">—</td><td class="c">—</td></tr>
+    <tr><td colspan="5" class="r"><strong>PPN ${formatPersenId(data.dokumen.tarifPpnPersen, 0)}%</strong></td><td class="r">${uangKa(hasil.ppnHps, sen)}</td><td class="c">—</td><td class="r">${uangKa(hasil.ppnPenawaran, sen)}</td><td class="c">—</td><td class="r">${uangKa(hasil.ppnNegosiasi, sen)}</td><td class="c">—</td><td class="c">—</td><td class="c">—</td></tr>` : "";
+  return `<table class="ka-table ka-table-full ka-table-rapat">
+    <colgroup>
+      <col style="width:4%" /><col style="width:18%" /><col style="width:5%" /><col style="width:5%" />
+      <col style="width:8%" /><col style="width:8%" /><col style="width:8%" /><col style="width:8%" />
+      <col style="width:8%" /><col style="width:8%" /><col style="width:7%" /><col style="width:7%" /><col style="width:6%" />
+    </colgroup>
     <thead>
       <tr>
         <th rowspan="2">No</th><th rowspan="2">Uraian Pekerjaan</th><th rowspan="2">Sat</th><th rowspan="2">Vol</th>
@@ -276,7 +285,7 @@ function renderTabelNegoLengkap(data, hasil) {
       </tr>
     </thead>
     <tbody>${body}${extra}
-      <tr><td colspan="5" class="r"><strong>Jumlah Total</strong></td><td class="r"><strong>${uangKa(hasil.totalHps, sen)}</strong></td><td></td><td class="r"><strong>${uangKa(hasil.totalPenawaranTerkoreksi, sen)}</strong></td><td></td><td class="r"><strong>${uangKa(hasil.totalNegosiasi, sen)}</strong></td><td class="r"><strong>${uangKa(hasil.penurunanDariPenawaran, sen)}</strong></td><td class="r"><strong>${uangKa(hasil.efisiensiDariHps, sen)}</strong></td><td class="c"><strong>${formatPersenId(hasil.rasioTerhadapHps)}</strong></td></tr>
+      <tr><td colspan="5" class="r"><strong>Jumlah Total</strong></td><td class="r"><strong>${uangKa(hasil.totalHps, sen)}</strong></td><td class="c">—</td><td class="r"><strong>${uangKa(hasil.totalPenawaranTerkoreksi, sen)}</strong></td><td class="c">—</td><td class="r"><strong>${uangKa(hasil.totalNegosiasi, sen)}</strong></td><td class="r"><strong>${uangKa(hasil.penurunanDariPenawaran, sen)}</strong></td><td class="r"><strong>${uangKa(hasil.efisiensiDariHps, sen)}</strong></td><td class="c"><strong>${formatPersenId(hasil.rasioTerhadapHps)}</strong></td></tr>
       <tr><td colspan="13"><strong>Terbilang negosiasi:</strong> ${escapeHtml(terbilangRupiah(hasil.totalNegosiasi))}</td></tr>
     </tbody>
   </table>`;

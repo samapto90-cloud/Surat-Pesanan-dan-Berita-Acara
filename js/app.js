@@ -179,7 +179,47 @@ function navigate(page) {
   }
   halamanTampil = page;
   pulihkanGulirIsi(view, gulir, jejak);
+  sesuaikanPratinjauKertas();
   applyRoleChrome();
+}
+
+let pengamatKertas = null;
+let sedangSesuaikanKertas = false;
+
+function sesuaikanPratinjauKertas() {
+  if (sedangSesuaikanKertas) return;
+  sedangSesuaikanKertas = true;
+  try {
+    if (!pengamatKertas && typeof ResizeObserver === "function") {
+      pengamatKertas = new ResizeObserver(() => sesuaikanPratinjauKertas());
+    }
+    document.querySelectorAll(".paper-wrap").forEach((wrap) => {
+      if (pengamatKertas) pengamatKertas.observe(wrap);
+      let paper = wrap.querySelector(":scope > .paper");
+      let fit = wrap.querySelector(":scope > .paper-fit");
+      if (!paper && fit) paper = fit.querySelector(":scope > .paper");
+      if (!paper) return;
+      if (!fit) {
+        fit = document.createElement("div");
+        fit.className = "paper-fit";
+        paper.replaceWith(fit);
+        fit.appendChild(paper);
+      }
+      paper.style.transform = "none";
+      fit.style.width = "";
+      fit.style.height = "";
+      const gaya = getComputedStyle(wrap);
+      const tersedia = wrap.clientWidth - parseFloat(gaya.paddingLeft || "0") - parseFloat(gaya.paddingRight || "0");
+      const lebar = paper.offsetWidth;
+      const tinggi = paper.offsetHeight;
+      const skala = lebar > tersedia + 1 ? tersedia / lebar : 1;
+      fit.style.width = Math.ceil(lebar * skala) + "px";
+      fit.style.height = Math.ceil(tinggi * skala) + "px";
+      paper.style.transform = skala < 0.999 ? "scale(" + skala + ")" : "none";
+    });
+  } finally {
+    sedangSesuaikanKertas = false;
+  }
 }
 
 function dashboardBayarRows() {
@@ -2239,6 +2279,17 @@ document.getElementById("idle-relogin").addEventListener("click", () => {
   saveSession(null);
   location.reload();
 });
+
+window.addEventListener("resize", () => sesuaikanPratinjauKertas());
+window.addEventListener("beforeprint", () => {
+  document.querySelectorAll(".paper-fit").forEach((fit) => {
+    fit.style.width = "";
+    fit.style.height = "";
+    const paper = fit.querySelector(":scope > .paper");
+    if (paper) paper.style.transform = "none";
+  });
+});
+window.addEventListener("afterprint", () => sesuaikanPratinjauKertas());
 
 ensureAuthReady().then(async (readyAuth) => {
   auth = readyAuth;

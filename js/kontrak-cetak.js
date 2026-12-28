@@ -319,7 +319,10 @@ function renderSpkUtama(data, hasil) {
       <div>Pihak Pertama<br/>${escapeHtml(data.ppk.nama)}<br/>NIP. ${escapeHtml(data.ppk.nip)}<br/>${escapeHtml(data.ppk.jabatan)}</div>
       <div>Pihak Kedua<br/>${escapeHtml(data.penyedia.nama)}<br/>NPWP ${escapeHtml(data.penyedia.npwp || "-")}<br/>${escapeHtml(data.penyedia.alamat)}</div>
     </div>
-    <table class="ka-table">
+    <table class="ka-table ka-table-rapat">
+      <colgroup>
+        <col style="width:6%" /><col style="width:46%" /><col style="width:10%" /><col style="width:10%" /><col style="width:14%" /><col style="width:14%" />
+      </colgroup>
       <thead><tr><th>No</th><th>Uraian Pekerjaan</th><th>Kuantitas</th><th>Satuan</th><th>Harga Satuan (Rp)</th><th>Jumlah Harga (Rp)</th></tr></thead>
       <tbody>${rows}
         <tr><td colspan="5" class="r">Subtotal</td><td class="r">${uangKontrak(hasil.subtotalBarangJasa)}</td></tr>
@@ -369,7 +372,10 @@ function renderSpUtama(data, hasil) {
         <tr><td>PPK</td><td>${escapeHtml(data.ppk.nama)} · NIP. ${escapeHtml(data.ppk.nip)}</td></tr>
       </tbody>
     </table>
-    <table class="ka-table">
+    <table class="ka-table ka-table-rapat">
+      <colgroup>
+        <col style="width:5%" /><col style="width:37%" /><col style="width:9%" /><col style="width:9%" /><col style="width:13%" /><col style="width:13%" /><col style="width:14%" />
+      </colgroup>
       <thead><tr><th>No</th><th>Uraian Produk/Jasa</th><th>Kuantitas</th><th>Satuan</th><th>Harga Satuan (Rp)</th><th>Biaya Kirim/Lain (Rp)</th><th>Jumlah Harga (Rp)</th></tr></thead>
       <tbody>${rows}
         <tr><td colspan="6" class="r"><strong>Total Nilai Pesanan</strong></td><td class="r"><strong>${uangKontrak(hasil.nilaiKontrakBruto)}</strong></td></tr>

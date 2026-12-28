@@ -594,6 +594,8 @@ html:not([data-theme="dark"]) table.data tbody tr:nth-child(even) { background: 
 .paper.paper-f4 { width: 215mm; min-height: 330mm; }
 .paper.paper-ka.landscape.paper-a4-doc { width: 297mm; min-height: 210mm; }
 .paper.paper-ka.landscape.paper-f4 { width: 330mm; min-height: 215mm; }
+.paper-fit { margin: 0 auto; position: relative; }
+.paper-fit > .paper { transform-origin: top left; }
 .k2-ttd-kanan { margin: 12px 0 0 auto; width: 78mm; text-align: center; break-inside: avoid; page-break-inside: avoid; }
 .adm-hasil { margin: 4px 0; }
 .adm-hasil.aktif { font-size: 12pt; }
@@ -646,12 +648,20 @@ html:not([data-theme="dark"]) table.data tbody tr:nth-child(even) { background: 
 .ka-meta { display: grid; grid-template-columns: 52mm 4mm minmax(0, 1fr); gap: 1px 4px; margin: 0 0 2px; }
 .ka-id { margin: 0 0 8px 8mm; }
 .ka-ol { margin: 0 0 8px; padding-left: 18px; }
+.paper table { max-width: 100%; }
 .ka-table { width: 100%; border-collapse: collapse; font-size: 8pt; line-height: 1.25; margin: 6px 0; }
 .ka-table th, .ka-table td { border: 1px solid #000; padding: 3px 4px; vertical-align: top; color: #000; background: #fff; }
-.ka-table th { text-align: center; font-weight: 700; }
+.ka-table td { overflow-wrap: break-word; word-wrap: break-word; }
+.ka-table th { text-align: center; font-weight: 700; line-height: 1.15; overflow-wrap: normal; word-break: normal; hyphens: none; }
 .ka-table .c { text-align: center; }
-.ka-table .r { text-align: right; white-space: nowrap; }
+.ka-table .r, .ka-table .ka-nowrap { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+.ka-table .r { text-align: right; }
 .ka-table-full { font-size: 7.5pt; }
+.ka-table-rapat { table-layout: fixed; font-size: 7.3pt; }
+.ka-table-rapat th, .ka-table-rapat td { padding: 2px 2px; }
+.ka-table-rapat th { font-size: 6.7pt; }
+.ka-table-rapat .r { font-variant-numeric: tabular-nums; }
+.sppbj-table td { overflow-wrap: break-word; word-wrap: break-word; }
 .ka-headrow td { font-weight: 700; }
 .ka-flag { margin-top: 2px; font-size: 7.5pt; }
 .ka-note { font-size: 8.5pt; margin: 4px 0 8px; }
@@ -766,8 +776,8 @@ html:not([data-theme="dark"]) table.data tbody tr:nth-child(even) { background: 
 
 .spk-doc { color: #000; background: #fff; font-size: 8.5pt; line-height: 1.2; }
 .spk-doc .ka-kop { margin-bottom: 4px; padding-bottom: 3px; }
-.spk-grid { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #000; margin: 4px 0; }
-.spk-grid > div { border: 1px solid #000; padding: 2px 4px; }
+.spk-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border: 1px solid #000; margin: 4px 0; }
+.spk-grid > div { border: 1px solid #000; padding: 2px 4px; min-width: 0; overflow-wrap: break-word; word-wrap: break-word; }
 .spk-instruksi { border: 1px solid #000; padding: 3px 5px; margin: 4px 0; }
 .spk-instruksi p, .spk-instruksi ol { margin: 2px 0; }
 .spk-ttd { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; text-align: center; break-inside: avoid; page-break-inside: avoid; }
@@ -1103,6 +1113,8 @@ body.sidebar-collapsed .sidebar-foot .btn-ghost::after { content: "↺"; font-si
   .card::after, .hero::after, .topbar::after, .sidebar::after, .login-card::after, .modal-card::after, .drawer-card::after { display: none !important; }
   .paper { box-shadow: none; width: 100%; min-height: auto; height: auto; padding: 0; }
   .paper-a4 { width: 190mm; min-height: 277mm; height: 277mm; padding: 0; }
+  .paper-fit { width: auto !important; height: auto !important; }
+  .paper-fit > .paper { transform: none !important; }
   .paper, .paper.landscape, .paper.paper-ka, .paper.paper-a4-doc, .paper.paper-f4, .paper.paper-ka.landscape, .paper.paper-ka.landscape.paper-a4-doc, .paper.paper-ka.landscape.paper-f4 { width: 100% !important; max-width: 100% !important; min-height: auto !important; height: auto !important; padding: 0; color: #000; }
   .kartu-kendali-doc .k2-space { height: 10mm; }
   .ka-table thead { display: table-header-group; }
