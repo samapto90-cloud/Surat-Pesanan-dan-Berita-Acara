@@ -531,9 +531,9 @@ html:not([data-theme="dark"]) table.data tbody tr:nth-child(even) { background: 
 .resume-title { text-align: center; margin: 0 0 6px; font-size: 13pt; letter-spacing: .04em; }
 .resume-table { width: 100%; border-collapse: collapse; }
 .resume-table td { vertical-align: top; padding: 1.5px 0; }
-.resume-row { display: grid; grid-template-columns: 62mm 5mm minmax(0, 1fr); column-gap: 3px; align-items: start; }
-.resume-label { font-weight: 700; white-space: normal; overflow: visible; width: 62mm; padding-right: 2mm; }
-.resume-colon { width: 5mm; text-align: center; }
+.resume-row { break-inside: avoid; page-break-inside: avoid; }
+.resume-label { font-weight: 700; white-space: normal; overflow: visible; width: 62mm; padding-right: 2mm; vertical-align: top; }
+.resume-colon { width: 5mm; text-align: center; vertical-align: top; }
 .resume-value { min-width: 0; }
 .resume-gap, .resume-gap-row td { height: 7px; padding: 0; }
 .resume-rp { display: flex; justify-content: space-between; max-width: 52mm; }
@@ -615,13 +615,15 @@ html:not([data-theme="dark"]) table.data tbody tr:nth-child(even) { background: 
 .ba-pemb-dasar { margin: 4px 0 8px 18px; padding: 0; }
 .ba-pemb-hitung td.r, .kartu-tabel td.r, .ka-table td.r { text-align: right; }
 .ba-pemb-bersih td { background: #f8fafc; }
-.lembar-penyerahan-doc { font-size: 11.5pt; line-height: 1.4; }
-.lembar-blok { border: 1px solid #1e293b; padding: 8px 10px; margin: 8px 0; }
+.lembar-penyerahan-doc { font-size: 12pt; line-height: 1.45; display: flex; flex-direction: column; min-height: 248mm; }
+.lembar-penyerahan-doc .k2-ttd-kanan { margin-top: auto; }
+.lembar-blok { border: 1px solid #1e293b; padding: 10px 12px; margin: 10px 0; }
 .lembar-blok.redup { opacity: .45; }
 .lembar-blok h4 { margin: 0 0 6px; font-size: 12pt; }
 .lembar-cek { margin: 0; padding-left: 20px; }
 .lembar-cek li { margin: 3px 0; }
-.kartu-kendali-doc { font-size: 11pt; width: 100%; max-width: 100%; line-height: 1.35; border: 1.5px solid #111; padding: 8px 10px 10px; box-sizing: border-box; }
+.kartu-kendali-doc { font-size: 11pt; width: 100%; max-width: 100%; line-height: 1.35; border: 1.5px solid #111; padding: 8px 10px 10px; box-sizing: border-box; display: flex; flex-direction: column; min-height: 188mm; }
+.kartu-kendali-doc .k2-ttd-kanan { margin-top: auto; }
 .paper.paper-ka.landscape { padding: 8mm 8mm 10mm; }
 .kartu-kop { text-align: center; margin-bottom: 10px; font-weight: 700; }
 .kartu-judul { font-size: 16pt; text-decoration: underline; margin-top: 3px; letter-spacing: .04em; }
@@ -632,9 +634,8 @@ html:not([data-theme="dark"]) table.data tbody tr:nth-child(even) { background: 
 .kartu-tabel th, .kartu-tabel td { word-break: break-word; padding: 6px 5px; }
 .kartu-tabel th:nth-child(1), .kartu-tabel td:nth-child(1) { width: 10mm; }
 .kartu-tabel th:nth-child(8), .kartu-tabel td:nth-child(8) { width: 34mm; }
-.kartu-kosong td { height: 7.5mm; }
-.kartu-kendali-doc .k2-ttd-kanan { margin-top: 10px; }
-.kartu-kendali-doc .k2-space { height: 13mm; }
+.kartu-kosong td { height: 9mm; }
+.kartu-kendali-doc .k2-space { height: 14mm; }
 .bpk-resmi { border: 1.5px solid #111; padding: 12px 14px 12px; box-sizing: border-box; }
 .bpk-resmi .bpk-tax { grid-template-columns: 46mm 8mm minmax(0, 1fr); }
 .bpk-resmi .bpk-tax span:first-child { white-space: nowrap; }
@@ -1135,8 +1136,8 @@ body.sidebar-collapsed .sidebar-foot .btn-ghost::after { content: "↺"; font-si
   .paper-fit { width: auto !important; height: auto !important; }
   .paper-fit > .paper { transform: none !important; }
   .paper, .paper.landscape, .paper.paper-ka, .paper.paper-a4-doc, .paper.paper-f4, .paper.paper-ka.landscape, .paper.paper-ka.landscape.paper-a4-doc, .paper.paper-ka.landscape.paper-f4 { width: 100% !important; max-width: 100% !important; min-height: auto !important; height: auto !important; padding: 0; color: #000; }
-  .kartu-kendali-doc .k2-space { height: 12mm; }
-  .kartu-kendali-doc .k2-ttd-kanan { margin-top: 8px; }
+  .kartu-kendali-doc .k2-space { height: 14mm; }
+  .kartu-kendali-doc .k2-ttd-kanan { margin-top: auto; }
   .kartu-meta td { padding: 2px 3px; }
   .ka-table thead { display: table-header-group; }
   .ka-table tr, .ka-close, .sppbj-close, .k2-sign, .k2-pemeriksa, .k2-ttd-tengah, .k2-ttd-kanan { break-inside: avoid; page-break-inside: avoid; }
@@ -1149,19 +1150,22 @@ body.sidebar-collapsed .sidebar-foot .btn-ghost::after { content: "↺"; font-si
   .resume-sheet .k2-space { height: 11mm; }
   .resume-title { margin-bottom: 3px; font-size: 12pt; }
   .resume-table td { padding: 0.7px 0; }
-  .lembar-penyerahan-doc { font-size: 12pt; line-height: 1.42; }
+  .paper:has(.lembar-penyerahan-doc), .bundle-page:has(.lembar-penyerahan-doc) { min-height: 277mm !important; height: 277mm !important; display: flex; flex-direction: column; }
+  .lembar-penyerahan-doc { flex: 1 1 auto; display: flex; flex-direction: column; font-size: 12pt; line-height: 1.42; min-height: 0; }
   .lembar-penyerahan-doc .ka-title { font-size: 13pt; margin-top: 6px; }
   .lembar-penyerahan-doc .k2-id { margin: 8px 0 10px; }
   .lembar-penyerahan-doc .k2-id td { padding: 3.5px 0; }
   .lembar-penyerahan-doc .lembar-blok { padding: 10px 12px; margin: 10px 0; }
+  .lembar-penyerahan-doc .lembar-blok h4 { font-size: 12.5pt; }
   .lembar-penyerahan-doc .lembar-cek li { margin: 5px 0; }
   .lembar-penyerahan-doc .ka-p { margin: 10px 0; }
-  .lembar-penyerahan-doc .k2-ttd-kanan { margin-top: 12px; }
+  .lembar-penyerahan-doc .k2-ttd-kanan { margin-top: auto; padding-top: 6mm; }
   .lembar-penyerahan-doc .k2-space { height: 18mm; }
-  .kartu-kendali-doc { font-size: 10.5pt; }
-  .kartu-tabel { font-size: 9.5pt; }
-  .kartu-tabel th, .kartu-tabel td { padding: 4px 4px; }
-  .kartu-kosong td { height: 7mm; }
+  .paper:has(.kartu-kendali-doc), .bundle-page:has(.kartu-kendali-doc) { min-height: 190mm !important; height: 190mm !important; display: flex; flex-direction: column; }
+  .kartu-kendali-doc { flex: 1; display: flex; flex-direction: column; min-height: 188mm; font-size: 11pt; }
+  .kartu-tabel { font-size: 10pt; }
+  .kartu-tabel th, .kartu-tabel td { padding: 5px 5px; }
+  .kartu-kosong td { height: 9mm; }
   .paper:has(.bpk-resmi) { min-height: 277mm !important; height: 277mm !important; display: flex; flex-direction: column; }
   .bpk-resmi { flex: 1; display: flex; flex-direction: column; justify-content: space-between; min-height: 273mm; font-size: 11.5pt; padding: 10px 12px 10px; }
   .bpk-resmi .bpk-row { margin-bottom: 7px; }
