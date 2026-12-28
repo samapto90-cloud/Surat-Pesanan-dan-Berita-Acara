@@ -106,12 +106,13 @@ function bangunDataSuratPdn(state, hasilKontrak) {
 
 function sinkronkanPdn(state) {
   if (!state.pdn || !state.kontrak) return;
-  state.pdn.nomorSuratPdn = rapikanNomorPdn(state.pdn.nomorSuratPdn);
+  if (!state.kontrak.nomor) state.kontrak.nomor = {};
+  if (!state.kontrak.tanggal) state.kontrak.tanggal = {};
+  if (state.kontrak.nomor.tkdn) state.pdn.nomorSuratPdn = rapikanNomorPdn(state.kontrak.nomor.tkdn);
+  else state.pdn.nomorSuratPdn = rapikanNomorPdn(state.pdn.nomorSuratPdn);
   if (state.pdn.tampilkanNomorSuratPdn !== false && state.pdn.nomorSuratPdn) state.kontrak.nomor.tkdn = state.pdn.nomorSuratPdn;
-  if (state.pdn.tanggalSuratPdn) {
-    if (!state.kontrak.tanggal) state.kontrak.tanggal = {};
-    state.kontrak.tanggal.tkdn = state.pdn.tanggalSuratPdn;
-  }
+  if (state.kontrak.tanggal.tkdn) state.pdn.tanggalSuratPdn = state.kontrak.tanggal.tkdn;
+  else if (state.pdn.tanggalSuratPdn) state.kontrak.tanggal.tkdn = state.pdn.tanggalSuratPdn;
   const peran = ["PA", "KPA", "KABID_LAINNYA"].includes(state.pdn.penandatanganPdn) ? state.pdn.penandatanganPdn : "PPK";
   const labelBawaan = ["Pejabat Pembuat Komitmen (PPK)", "Pengguna Anggaran (PA)", "Kuasa Pengguna Anggaran (KPA)", "Kepala Bidang"];
   if (!state.pdn.labelJabatanTampilPdn || labelBawaan.includes(state.pdn.labelJabatanTampilPdn)) {
@@ -299,9 +300,10 @@ function renderPdnToolbar(state) {
       }).join("")
     : "";
   return `<div class="card no-print ka-tools">
+    <p class="muted">Nomor dan tanggal surat PDN mengikuti Input Paket.</p>
     <div class="grid grid-4">
-      <div class="field"><label>Nomor surat PDN</label><input data-path="pdn.nomorSuratPdn" value="${escapeHtml(cfg.nomorSuratPdn || "")}" /></div>
-      <div class="field"><label>Tanggal surat</label><input data-path="pdn.tanggalSuratPdn" type="date" value="${escapeHtml(cfg.tanggalSuratPdn || "")}" /></div>
+      <div class="field"><label>Nomor surat PDN</label><input value="${escapeHtml(cfg.nomorSuratPdn || "")}" readonly /></div>
+      <div class="field"><label>Tanggal surat</label><input type="date" value="${escapeHtml(cfg.tanggalSuratPdn || "")}" readonly /></div>
       <div class="field"><label>Penandatangan</label><select data-path="pdn.penandatanganPdn"><option value="PPK" ${cfg.penandatanganPdn !== "PA" && cfg.penandatanganPdn !== "KPA" && cfg.penandatanganPdn !== "KABID_LAINNYA" ? "selected" : ""}>PPK</option><option value="PA" ${cfg.penandatanganPdn === "PA" ? "selected" : ""}>PA</option><option value="KPA" ${cfg.penandatanganPdn === "KPA" ? "selected" : ""}>KPA</option><option value="KABID_LAINNYA" ${cfg.penandatanganPdn === "KABID_LAINNYA" ? "selected" : ""}>Kepala bidang lainnya</option></select></div>
       <div class="field"><label>Label jabatan</label><input data-path="pdn.labelJabatanTampilPdn" value="${escapeHtml(cfg.labelJabatanTampilPdn || "")}" /></div>
       <div class="field"><label>Cakupan PDN</label><select data-path="pdn.cakupanPdn"><option value="JASA_DAN_BAHAN_LOKAL" ${cfg.cakupanPdn !== "BARANG_PDN" && cfg.cakupanPdn !== "CAMPURAN_DENGAN_JUSTIFIKASI" ? "selected" : ""}>Jasa dan bahan lokal</option><option value="BARANG_PDN" ${cfg.cakupanPdn === "BARANG_PDN" ? "selected" : ""}>Barang PDN</option><option value="CAMPURAN_DENGAN_JUSTIFIKASI" ${cfg.cakupanPdn === "CAMPURAN_DENGAN_JUSTIFIKASI" ? "selected" : ""}>Campuran dengan justifikasi</option></select></div>

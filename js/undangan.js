@@ -332,9 +332,10 @@ function renderUndanganToolbar(state) {
     <label class="check-line"><input type="checkbox" data-path="undangan.jadwalPengadaan.${idx}.tampilDiUndangan" ${row.tampilDiUndangan !== false ? "checked" : ""}/> Tampilkan di tabel undangan</label>
   </div>`).join("");
   return `<div class="card no-print ka-tools">
+    <p class="muted">Nomor dan tanggal undangan mengikuti Input Paket.</p>
     <div class="grid grid-4">
-      <div class="field"><label>Nomor undangan</label><input data-path="kontrak.nomor.undangan" value="${escapeHtml(state.kontrak.nomor.undangan || "")}" /></div>
-      <div class="field"><label>Tanggal undangan</label><input data-path="kontrak.tanggal.undangan" type="date" value="${escapeHtml(state.kontrak.tanggal.undangan || "")}" /></div>
+      <div class="field"><label>Nomor undangan</label><input value="${escapeHtml(state.kontrak.nomor.undangan || "")}" readonly /></div>
+      <div class="field"><label>Tanggal undangan</label><input type="date" value="${escapeHtml(state.kontrak.tanggal.undangan || "")}" readonly /></div>
       <div class="field"><label>Lampiran</label><input data-path="undangan.lampiranUndangan" value="${escapeHtml(cfg.lampiranUndangan || "")}" /></div>
       <div class="field"><label>Telepon layanan</label><input data-path="undangan.teleponLayananPengadaan" value="${escapeHtml(cfg.teleponLayananPengadaan || "")}" /></div>
       <div class="field"><label>Ukuran kertas</label><select data-path="undangan.ukuranKertas"><option value="A4" ${cfg.ukuranKertas !== "F4" ? "selected" : ""}>A4</option><option value="F4" ${cfg.ukuranKertas === "F4" ? "selected" : ""}>F4 / Folio</option></select></div>

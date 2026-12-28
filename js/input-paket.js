@@ -277,12 +277,23 @@ function renderPilihPaguPaket(state) {
     ${!konsolidasi && ringkasPilih ? `<div class="pagu-ringkas-blok">${kartuPaguDpa(pekerjaan ? "Sisa pagu pekerjaan" : "Sisa pagu rekening", ringkasPilih)}</div>` : ""}`;
 }
 
+function fieldSumberDanaPaket(state) {
+  const a = state.anggaran || {};
+  const katalog = typeof daftarDpaKatalog === "function" ? daftarDpaKatalog(state) : [];
+  const dariDpa = katalog.some((doc) => String(doc.sumberDana || "").trim());
+  if (dariDpa) {
+    return `<div class="field"><label>Sumber dana</label><input value="${escapeHtml(a.sumberDana || "")}" readonly /></div>
+      <p class="muted">Sumber dana mengikuti berkas DPA yang dipilih.</p>`;
+  }
+  return field("anggaran.sumberDana", "Sumber dana", a.sumberDana);
+}
+
 function renderAnggaranPaketDpa(state) {
   const a = state.anggaran || {};
   const katalog = typeof daftarDpaKatalog === "function" ? daftarDpaKatalog(state) : [];
   if (!katalog.length) {
     return `<p class="muted">Pagu paket mengikuti isian di Identitas paket sampai DPA PDF diunggah.</p>
-      ${field("anggaran.sumberDana", "Sumber dana", a.sumberDana)}`;
+      ${fieldSumberDanaPaket(state)}`;
   }
   const doc = dokumenDpaUntukAnggaran(state);
   const gabungan = typeof daftarGabunganAnggaran === "function" ? daftarGabunganAnggaran(a) : [];
@@ -290,7 +301,7 @@ function renderAnggaranPaketDpa(state) {
     const nilaiSub = nilaiIniPaguPaket(state, { subKegiatan: doc && doc.subKegiatan });
     const ringkasSub = doc ? ringkasPaguAnggaran(state, { subKegiatan: doc.subKegiatan, pagu: Number(doc.pagu) || 0, nilaiPaketIni: nilaiSub }) : null;
     return `<p class="muted">Paket konsolidasi memakai ${gabungan.length} pekerjaan DPA. Pagu paket adalah jumlah pagu pekerjaan yang dipilih.</p>
-      ${field("anggaran.sumberDana", "Sumber dana", a.sumberDana)}
+      ${fieldSumberDanaPaket(state)}
       <div class="pagu-ringkas-blok">
         ${ringkasSub ? kartuPaguDpa("Sub kegiatan", ringkasSub) : ""}
         ${gabungan.map((row) => {
@@ -303,7 +314,7 @@ function renderAnggaranPaketDpa(state) {
   const pekerjaan = pekerjaanDpaUntukAnggaran(state);
   if (!doc || !rekening) {
     return `<p class="muted">Pilih kegiatan, sub kegiatan, kode rekening, dan pekerjaan di Identitas paket. Sisa pagu akan tampil di sini.</p>
-      ${field("anggaran.sumberDana", "Sumber dana", a.sumberDana)}`;
+      ${fieldSumberDanaPaket(state)}`;
   }
   const filterRek = { subKegiatan: doc.subKegiatan, kodeRekening: rekening.kode, pagu: Number(rekening.pagu) || 0 };
   const filterKerja = pekerjaan ? { subKegiatan: doc.subKegiatan, kodeRekening: rekening.kode, pekerjaan: pekerjaan.nama, pagu: Number(pekerjaan.pagu) || 0 } : null;
@@ -313,7 +324,7 @@ function renderAnggaranPaketDpa(state) {
     ? ringkasPaguAnggaran(state, Object.assign({}, filterKerja, { nilaiPaketIni: nilaiIniPaguPaket(state, filterKerja) }))
     : null;
   return `<p class="muted">${escapeHtml(a.pekerjaan || rekening.uraian || rekening.kode)}</p>
-    ${field("anggaran.sumberDana", "Sumber dana", a.sumberDana)}
+    ${fieldSumberDanaPaket(state)}
     <div class="pagu-ringkas-blok">
       ${kartuPaguDpa("Sub kegiatan", ringkasSub)}
       ${kartuPaguDpa("Kode rekening " + rekening.kode, ringkasRek)}
@@ -322,6 +333,7 @@ function renderAnggaranPaketDpa(state) {
 }
 
 function renderInputPaket(state) {
+  if (typeof selaraskanSemuaAnggaranDpa === "function" && selaraskanSemuaAnggaranDpa(state) && typeof persist === "function") persist();
   const anggaranLama = state.anggaran && state.anggaran.kodeRekening && !state.anggaran.dpaId && !state.anggaran.konsolidasi;
   if (anggaranLama && typeof daftarDpaKatalog === "function" && daftarDpaKatalog(state).length && typeof terapkanPilihanAnggaranDpa === "function") {
     terapkanPilihanAnggaranDpa(state, {
@@ -447,6 +459,7 @@ function renderInputPaket(state) {
       </div>
       <div class="card">
         <h3>Anggaran paket</h3>
+        ${typeof peringatanAnggaranPaket === "function" && peringatanAnggaranPaket(state) ? `<p class="muted">${escapeHtml(peringatanAnggaranPaket(state))}</p>` : ""}
         ${renderAnggaranPaketDpa(state)}
       </div>
     </div>`;

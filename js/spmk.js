@@ -76,10 +76,14 @@ function bangunDataSpmk(state, hasilKontrak) {
 
 function sinkronkanSpmk(state) {
   if (!state.spmk || !state.kontrak) return;
-  state.spmk.nomorSpmk = rapikanNomorSpmk(state.spmk.nomorSpmk);
-  state.kontrak.nomor.spmk = state.spmk.nomorSpmk;
-  if (state.spmk.tanggalSpmk) state.kontrak.tanggal.spmk = state.spmk.tanggalSpmk;
-  if (state.rekanan) state.rekanan.jabatan = state.spmk.jabatanDirekturPenyedia || state.rekanan.jabatan || "Direktur";
+  if (!state.kontrak.nomor) state.kontrak.nomor = {};
+  if (!state.kontrak.tanggal) state.kontrak.tanggal = {};
+  if (state.kontrak.nomor.spmk) state.spmk.nomorSpmk = rapikanNomorSpmk(state.kontrak.nomor.spmk);
+  else state.spmk.nomorSpmk = rapikanNomorSpmk(state.spmk.nomorSpmk);
+  if (state.spmk.nomorSpmk) state.kontrak.nomor.spmk = state.spmk.nomorSpmk;
+  if (state.kontrak.tanggal.spmk) state.spmk.tanggalSpmk = state.kontrak.tanggal.spmk;
+  else if (state.spmk.tanggalSpmk) state.kontrak.tanggal.spmk = state.spmk.tanggalSpmk;
+  if (state.rekanan && state.rekanan.jabatan) state.spmk.jabatanDirekturPenyedia = state.rekanan.jabatan;
 }
 
 function guardSpmk(state) {
@@ -215,9 +219,10 @@ function renderSpmkToolbar(state) {
   const sk = cfg.skPengangkatanPaAtauPpk || defaultSpmkConfig().skPengangkatanPaAtauPpk;
   const roman = /\.I\//.test(cfg.nomorSpmk || "");
   return `<div class="card no-print ka-tools">
+    <p class="muted">Nomor, tanggal, dan jabatan direktur mengikuti Input Paket.</p>
     <div class="grid grid-4">
-      <div class="field"><label>Nomor SPMK</label><input data-path="spmk.nomorSpmk" value="${escapeHtml(cfg.nomorSpmk || "")}" /></div>
-      <div class="field"><label>Tanggal SPMK</label><input data-path="spmk.tanggalSpmk" type="date" value="${escapeHtml(cfg.tanggalSpmk || "")}" /></div>
+      <div class="field"><label>Nomor SPMK</label><input value="${escapeHtml(cfg.nomorSpmk || "")}" readonly /></div>
+      <div class="field"><label>Tanggal SPMK</label><input type="date" value="${escapeHtml(cfg.tanggalSpmk || "")}" readonly /></div>
       <div class="field"><label>Jenis SK</label><select data-path="spmk.skPengangkatanPaAtauPpk.jenisSk"><option value="KEPUTUSAN_WALI_KOTA" ${sk.jenisSk !== "KEPUTUSAN_KEPALA_DINAS" ? "selected" : ""}>Keputusan Wali Kota</option><option value="KEPUTUSAN_KEPALA_DINAS" ${sk.jenisSk === "KEPUTUSAN_KEPALA_DINAS" ? "selected" : ""}>Keputusan Kepala Dinas</option></select></div>
       <div class="field"><label>Nomor SK</label><input data-path="spmk.skPengangkatanPaAtauPpk.nomorSk" value="${escapeHtml(sk.nomorSk || "")}" /></div>
       <div class="field"><label>Tanggal SK</label><input data-path="spmk.skPengangkatanPaAtauPpk.tanggalSk" type="date" value="${escapeHtml(sk.tanggalSk || "")}" /></div>
@@ -225,7 +230,7 @@ function renderSpmkToolbar(state) {
       <div class="field"><label>Nomor SK PPTK</label><input data-path="spmk.skPptk.nomorSk" value="${escapeHtml((cfg.skPptk && cfg.skPptk.nomorSk) || "")}" /></div>
       <div class="field"><label>Batas mulai kerja (hari)</label><input data-path="spmk.batasMulaiKerjaHari" type="number" value="${escapeHtml(cfg.batasMulaiKerjaHari)}" /></div>
       <div class="field"><label>Redaksi isi</label><select data-path="spmk.modeRedaksiIsiSpmk"><option value="PASCA_KONTRAK" ${cfg.modeRedaksiIsiSpmk !== "MENUNGGU_TTD_KONTRAK" ? "selected" : ""}>Pasca kontrak</option><option value="MENUNGGU_TTD_KONTRAK" ${cfg.modeRedaksiIsiSpmk === "MENUNGGU_TTD_KONTRAK" ? "selected" : ""}>Menunggu tanda tangan kontrak</option></select></div>
-      <div class="field"><label>Jabatan direktur</label><input data-path="spmk.jabatanDirekturPenyedia" value="${escapeHtml(cfg.jabatanDirekturPenyedia || "Direktur")}" /></div>
+      <div class="field"><label>Jabatan direktur</label><input value="${escapeHtml(cfg.jabatanDirekturPenyedia || "Direktur")}" readonly /></div>
       <div class="field"><label>Ukuran kertas</label><select data-path="spmk.ukuranKertas"><option value="A4" ${cfg.ukuranKertas !== "F4" ? "selected" : ""}>A4</option><option value="F4" ${cfg.ukuranKertas === "F4" ? "selected" : ""}>F4 / Folio</option></select></div>
     </div>
     <label class="check-line"><input type="checkbox" data-path="spmk.tampilkanRincianItemDiKetentuan" ${cfg.tampilkanRincianItemDiKetentuan !== false ? "checked" : ""}/> Tampilkan rincian item pada ketentuan</label>

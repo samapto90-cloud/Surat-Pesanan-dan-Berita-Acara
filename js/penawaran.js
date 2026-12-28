@@ -299,9 +299,10 @@ function renderPenawaranToolbar(state) {
   const marginAtas = 8;
   const lampiran = (cfg.daftarLampiranPenawaran || []).map((item, idx) => `<div class="grid grid-2"><input data-path="penawaran.daftarLampiranPenawaran.${idx}" value="${escapeHtml(item)}" /><button type="button" class="btn" data-penawaran-hapus="${idx}">Hapus</button></div>`).join("");
   return `<div class="card no-print ka-tools">
+    <p class="muted">Nomor dan tanggal penawaran mengikuti Input Paket.</p>
     <div class="grid grid-4">
-      <div class="field"><label>Nomor penawaran</label><input data-path="kontrak.nomor.penawaran" value="${escapeHtml(state.kontrak.nomor.penawaran || "")}" /></div>
-      <div class="field"><label>Tanggal penawaran</label><input data-path="kontrak.tanggal.penawaran" type="date" value="${escapeHtml(state.kontrak.tanggal.penawaran || "")}" /></div>
+      <div class="field"><label>Nomor penawaran</label><input value="${escapeHtml(state.kontrak.nomor.penawaran || "")}" readonly /></div>
+      <div class="field"><label>Tanggal penawaran</label><input type="date" value="${escapeHtml(state.kontrak.tanggal.penawaran || "")}" readonly /></div>
       <div class="field"><label>Lampiran</label><input data-path="penawaran.lampiranPenawaran" value="${escapeHtml(cfg.lampiranPenawaran || "")}" /></div>
       <div class="field"><label>Kota penawaran</label><input data-path="penawaran.kotaPenawaran" value="${escapeHtml(cfg.kotaPenawaran || "")}" /></div>
       <div class="field"><label>Masa berlaku (hari)</label><input data-path="penawaran.masaBerlakuPenawaranHari" type="number" value="${escapeHtml(cfg.masaBerlakuPenawaranHari)}" /></div>

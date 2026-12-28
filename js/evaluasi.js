@@ -248,9 +248,10 @@ function renderEvaluasiToolbar(state) {
     return `<input data-eva="${kind}" data-idx="${idx}" data-field="${field}" value="${escapeHtml(row[field] || "")}" />`;
   }).join("")}</div></div>`).join("");
   return `<div class="card no-print ka-tools">
+    <p class="muted">Nomor dan tanggal BA evaluasi mengikuti Input Paket.</p>
     <div class="grid grid-4">
-      <div class="field"><label>Nomor BA evaluasi</label><input data-path="kontrak.nomor.evaluasi" value="${escapeHtml(state.kontrak.nomor.evaluasi || "")}" /></div>
-      <div class="field"><label>Tanggal BA evaluasi</label><input data-path="kontrak.tanggal.evaluasi" type="date" value="${escapeHtml(state.kontrak.tanggal.evaluasi || "")}" /></div>
+      <div class="field"><label>Nomor BA evaluasi</label><input value="${escapeHtml(state.kontrak.nomor.evaluasi || "")}" readonly /></div>
+      <div class="field"><label>Tanggal BA evaluasi</label><input type="date" value="${escapeHtml(state.kontrak.tanggal.evaluasi || "")}" readonly /></div>
       <div class="field"><label>Jam mulai</label><input data-path="evaluasiBa.jamMulaiEvaluasi" value="${escapeHtml(cfg.jamMulaiEvaluasi)}" /></div>
       <div class="field"><label>Jam selesai</label><input data-path="evaluasiBa.jamSelesaiEvaluasi" value="${escapeHtml(cfg.jamSelesaiEvaluasi)}" /></div>
       <div class="field"><label>Metode evaluasi</label><input data-path="evaluasiBa.metodeEvaluasi" value="${escapeHtml(cfg.metodeEvaluasi)}" /></div>
