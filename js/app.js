@@ -87,6 +87,7 @@ function navigate(page) {
   document.getElementById("btn-save").hidden = !canEditPage(auth, session, page);
   const view = document.getElementById("view");
   view.classList.toggle("readonly", !canEditPage(auth, session, page));
+  view.scrollTop = 0;
   if (page === "dashboard") view.innerHTML = renderDashboard();
   if (page === "dpa") view.innerHTML = renderDpaPage();
   if (page === "master") view.innerHTML = renderMaster();
