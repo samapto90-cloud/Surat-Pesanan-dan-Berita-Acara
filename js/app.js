@@ -4,6 +4,7 @@ let dpaUrl = "";
 let dpaReady = false;
 let auth = emptyAuth();
 let session = null;
+let halamanTampil = "";
 
 const titles = {
   dashboard: ["Dashboard", "Ringkasan paket, kontrak, dan pembayaran"],
@@ -69,9 +70,62 @@ function applyRoleChrome() {
   resetBtn.hidden = !(session && session.roleId === "ADMIN");
 }
 
+function jejakFokusIsi(view) {
+  const el = document.activeElement;
+  if (!el || !view || !view.contains(el)) return null;
+  let caret = null;
+  let akhir = null;
+  try {
+    if (typeof el.selectionStart === "number") caret = el.selectionStart;
+    if (typeof el.selectionEnd === "number") akhir = el.selectionEnd;
+  } catch (err) {}
+  const jejak = {
+    id: el.id || "",
+    path: el.getAttribute("data-path") || "",
+    caret,
+    akhir,
+    data: {}
+  };
+  Object.keys(el.dataset || {}).forEach((kunci) => { jejak.data[kunci] = el.dataset[kunci]; });
+  return jejak;
+}
+
+function pilihJejakFokus(view, jejak) {
+  if (!jejak || !view) return null;
+  if (jejak.id) {
+    const byId = document.getElementById(jejak.id);
+    if (byId && view.contains(byId)) return byId;
+  }
+  if (jejak.path) {
+    const aman = String(jejak.path).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    const byPath = view.querySelector('[data-path="' + aman + '"]');
+    if (byPath) return byPath;
+  }
+  const kunci = Object.keys(jejak.data || {});
+  if (!kunci.length) return null;
+  return [...view.querySelectorAll("input, select, textarea, button")].find((el) => kunci.every((nama) => el.dataset[nama] === jejak.data[nama])) || null;
+}
+
+function pulihkanGulirIsi(view, gulir, jejak) {
+  if (!view) return;
+  view.scrollTop = gulir;
+  const el = pilihJejakFokus(view, jejak);
+  if (el && typeof el.focus === "function") {
+    el.focus({ preventScroll: true });
+    if (jejak && jejak.caret != null && typeof el.setSelectionRange === "function") {
+      try { el.setSelectionRange(jejak.caret, jejak.akhir == null ? jejak.caret : jejak.akhir); } catch (err) {}
+    }
+  }
+  view.scrollTop = gulir;
+}
+
 function navigate(page) {
   if (!session) return;
   if (!titles[page] || !canOpenPage(auth, session, page)) page = canOpenPage(auth, session, "dashboard") ? "dashboard" : (findRole(auth, session.roleId).pages[0] || "dashboard");
+  const view = document.getElementById("view");
+  const halamanSama = halamanTampil === page;
+  const gulir = halamanSama ? view.scrollTop : 0;
+  const jejak = halamanSama ? jejakFokusIsi(view) : null;
   state.ui.page = page;
   persist();
   applyRoleChrome();
@@ -85,9 +139,7 @@ function navigate(page) {
   const err = issues.filter((i) => i.level === "error").length;
   document.getElementById("guard-count").textContent = err || issues.length || "OK";
   document.getElementById("btn-save").hidden = !canEditPage(auth, session, page);
-  const view = document.getElementById("view");
   view.classList.toggle("readonly", !canEditPage(auth, session, page));
-  view.scrollTop = 0;
   if (page === "dashboard") view.innerHTML = renderDashboard();
   if (page === "dpa") view.innerHTML = renderDpaPage();
   if (page === "master") view.innerHTML = renderMaster();
@@ -118,10 +170,15 @@ function navigate(page) {
   if (page === "admin") {
     view.innerHTML = `<div class="card">Memuat panel admin...</div>`;
     renderAdminPage().then((html) => {
-      if (state.ui.page === "admin") view.innerHTML = html;
+      if (state.ui.page === "admin") {
+        view.innerHTML = html;
+        pulihkanGulirIsi(view, gulir, jejak);
+      }
       applyRoleChrome();
     }).catch((err) => { view.innerHTML = `<div class="card">${escapeHtml(err.message)}</div>`; });
   }
+  halamanTampil = page;
+  pulihkanGulirIsi(view, gulir, jejak);
   applyRoleChrome();
 }
 
