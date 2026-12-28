@@ -478,12 +478,222 @@ function anggaranPaket(state, paket) {
   return (state && state.anggaran) || {};
 }
 
+const PERAN_PEJABAT = [
+  { id: "pa", label: "Pengguna Anggaran (PA)", singkat: "PA", skJenis: "KEPUTUSAN_WALI_KOTA", jumlah: 1, unit: true },
+  { id: "kpa", label: "Kuasa Pengguna Anggaran (KPA)", singkat: "KPA", skJenis: "KEPUTUSAN_WALI_KOTA", jumlah: 4, unit: true },
+  { id: "ppk", label: "Pejabat Pembuat Komitmen (PPK)", singkat: "PPK", skJenis: "KEPUTUSAN_WALI_KOTA", jumlah: 4, unit: true },
+  { id: "pptk", label: "Pejabat Pelaksana Teknis Kegiatan (PPTK)", singkat: "PPTK", skJenis: "KEPUTUSAN_KEPALA_DINAS", jumlah: 12, unit: false },
+  { id: "pp", label: "Pejabat Pengadaan", singkat: "PP", skJenis: "KEPUTUSAN_KEPALA_DINAS", jumlah: 1, unit: false },
+  { id: "kabid", label: "Kepala Bidang", singkat: "Kabid", skJenis: "KEPUTUSAN_KEPALA_DINAS", jumlah: 0, unit: true },
+  { id: "bendahara", label: "Bendahara Pengeluaran Pembantu", singkat: "BPP", skJenis: "KEPUTUSAN_KEPALA_DINAS", jumlah: 1, unit: false },
+  { id: "pengurusBarang", label: "Pengurus Barang", singkat: "PB", skJenis: "KEPUTUSAN_KEPALA_DINAS", jumlah: 1, unit: false }
+];
+
+function metaPejabat(peran) {
+  return PERAN_PEJABAT.find((row) => row.id === peran) || { id: peran, label: peran, singkat: peran, skJenis: "KEPUTUSAN_WALI_KOTA", jumlah: 0, unit: false };
+}
+
+function orangPejabatBaru(peran, sumber) {
+  const meta = metaPejabat(peran);
+  const s = sumber || {};
+  return {
+    id: String(s.id || ("pj-" + peran + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6))),
+    nama: s.nama || "",
+    nip: s.nip || "",
+    jabatan: s.jabatan || meta.label,
+    jabatanResmi: s.jabatanResmi || s.jabatan || meta.label,
+    unitKerja: s.unitKerja || "",
+    alamatUnit: s.alamatUnit || "",
+    skJenis: s.skJenis === "KEPUTUSAN_KEPALA_DINAS" ? "KEPUTUSAN_KEPALA_DINAS" : (s.skJenis === "KEPUTUSAN_WALI_KOTA" ? "KEPUTUSAN_WALI_KOTA" : meta.skJenis),
+    skNomor: s.skNomor || "",
+    skTanggal: s.skTanggal || "",
+    skTentang: s.skTentang || ""
+  };
+}
+
+function salinOrangPejabat(orang) {
+  return orangPejabatBaru((orang && orang.peran) || "", orang || {});
+}
+
+function pilihanPejabatKosong() {
+  const pilihan = {};
+  PERAN_PEJABAT.forEach((row) => { pilihan[row.id] = ""; });
+  return pilihan;
+}
+
+function daftarOrangPejabat(state, peran) {
+  return ((state && state.daftarPejabat && state.daftarPejabat[peran]) || []).filter(Boolean);
+}
+
+function orangPejabatById(state, peran, id) {
+  const daftar = daftarOrangPejabat(state, peran);
+  return daftar.find((row) => row.id === id) || daftar[0] || orangPejabatBaru(peran, (state && state.pejabat && state.pejabat[peran]) || {});
+}
+
+function pastikanPilihanPejabat(state, pilihan) {
+  const hasil = Object.assign(pilihanPejabatKosong(), pilihan || {});
+  PERAN_PEJABAT.forEach((meta) => {
+    const daftar = daftarOrangPejabat(state, meta.id);
+    if (!daftar.find((row) => row.id === hasil[meta.id])) hasil[meta.id] = (daftar[0] && daftar[0].id) || "";
+  });
+  return hasil;
+}
+
+function labelOrangPejabat(orang, idx) {
+  const nama = String((orang && orang.nama) || "").trim();
+  const nip = String((orang && orang.nip) || "").trim();
+  if (nama && nip) return nama + " · " + nip;
+  if (nama) return nama;
+  return "Pejabat " + (idx + 1) + " belum diisi";
+}
+
+function ensureDaftarPejabat(state) {
+  if (!state.pejabat || typeof state.pejabat !== "object") state.pejabat = getDefaultState().pejabat;
+  if (!state.daftarPejabat || typeof state.daftarPejabat !== "object") state.daftarPejabat = {};
+  PERAN_PEJABAT.forEach((meta) => {
+    const lama = Array.isArray(state.daftarPejabat[meta.id]) ? state.daftarPejabat[meta.id] : [];
+    const sumber = lama.length ? lama : [state.pejabat[meta.id] || {}];
+    state.daftarPejabat[meta.id] = sumber.map((row, idx) => orangPejabatBaru(meta.id, Object.assign({}, row, {
+      id: row && row.id ? row.id : ("pj-" + meta.id + "-" + (idx + 1))
+    })));
+    if (!state.daftarPejabat[meta.id].length) state.daftarPejabat[meta.id] = [orangPejabatBaru(meta.id, {})];
+    state.daftarPejabat[meta.id].forEach((orang) => {
+      if (meta.unit && !orang.unitKerja) orang.unitKerja = (state.opd && state.opd.namaOpd) || "";
+      if (meta.unit && !orang.alamatUnit) orang.alamatUnit = (state.opd && state.opd.alamat) || "";
+    });
+  });
+  if (!state.pejabatPilihan || typeof state.pejabatPilihan !== "object") state.pejabatPilihan = pilihanPejabatKosong();
+  state.pejabatPilihan = pastikanPilihanPejabat(state, state.pejabatPilihan);
+  const skPpkLama = state.spmk && state.spmk.skPengangkatanPaAtauPpk;
+  const ppkAwal = state.daftarPejabat.ppk[0];
+  if (ppkAwal && !ppkAwal.skNomor && skPpkLama && skPpkLama.nomorSk) {
+    ppkAwal.skNomor = skPpkLama.nomorSk;
+    ppkAwal.skTanggal = skPpkLama.tanggalSk || ppkAwal.skTanggal;
+    ppkAwal.skJenis = skPpkLama.jenisSk === "KEPUTUSAN_KEPALA_DINAS" ? "KEPUTUSAN_KEPALA_DINAS" : "KEPUTUSAN_WALI_KOTA";
+  }
+  const skPptkLama = state.spmk && state.spmk.skPptk;
+  const pptkAwal = state.daftarPejabat.pptk[0];
+  if (pptkAwal && !pptkAwal.skNomor && skPptkLama && skPptkLama.nomorSk) {
+    pptkAwal.skNomor = skPptkLama.nomorSk;
+    pptkAwal.skTanggal = skPptkLama.tanggalSk || pptkAwal.skTanggal;
+  }
+  (state.paketList || []).forEach((paket) => {
+    paket.pejabatPilihan = pastikanPilihanPejabat(state, paket.pejabatPilihan || state.pejabatPilihan);
+  });
+  const aktif = (state.paketList || []).find((paket) => state.ui && paket.id === state.ui.selectedPaketId);
+  if (aktif) state.pejabatPilihan = pastikanPilihanPejabat(state, aktif.pejabatPilihan);
+  terapkanPejabatPaket(state);
+}
+
+function terapkanPejabatPaket(state) {
+  if (!state.daftarPejabat) return;
+  state.pejabatPilihan = pastikanPilihanPejabat(state, state.pejabatPilihan);
+  if (!state.pejabat) state.pejabat = {};
+  PERAN_PEJABAT.forEach((meta) => {
+    const orang = orangPejabatById(state, meta.id, state.pejabatPilihan[meta.id]);
+    state.pejabat[meta.id] = orangPejabatBaru(meta.id, orang);
+  });
+  const aktif = (state.paketList || []).find((paket) => state.ui && paket.id === state.ui.selectedPaketId);
+  if (aktif) aktif.pejabatPilihan = Object.assign(pilihanPejabatKosong(), state.pejabatPilihan);
+  sinkronSkDariPejabat(state);
+}
+
+function pilihPejabatPaket(state, peran, id) {
+  if (!PERAN_PEJABAT.some((row) => row.id === peran)) return;
+  ensureDaftarPejabat(state);
+  state.pejabatPilihan[peran] = id;
+  terapkanPejabatPaket(state);
+}
+
+function tambahPejabat(state, peran) {
+  ensureDaftarPejabat(state);
+  const orang = orangPejabatBaru(peran, {
+    unitKerja: (state.opd && state.opd.namaOpd) || "",
+    alamatUnit: (state.opd && state.opd.alamat) || ""
+  });
+  state.daftarPejabat[peran].push(orang);
+  return orang;
+}
+
+function hapusPejabat(state, peran, id) {
+  ensureDaftarPejabat(state);
+  const daftar = state.daftarPejabat[peran] || [];
+  if (daftar.length <= 1) return false;
+  state.daftarPejabat[peran] = daftar.filter((row) => row.id !== id);
+  (state.paketList || []).forEach((paket) => {
+    paket.pejabatPilihan = pastikanPilihanPejabat(state, paket.pejabatPilihan);
+  });
+  state.pejabatPilihan = pastikanPilihanPejabat(state, state.pejabatPilihan);
+  terapkanPejabatPaket(state);
+  return true;
+}
+
+function segarkanPejabatDariKatalog(state) {
+  ensureDaftarPejabat(state);
+}
+
+function sinkronSkDariPejabat(state) {
+  const ppk = (state.pejabat && state.pejabat.ppk) || {};
+  const pa = (state.pejabat && state.pejabat.pa) || {};
+  const pptk = (state.pejabat && state.pejabat.pptk) || {};
+  if (!state.spmk || typeof state.spmk !== "object") return;
+  const namaPa = String(pa.nama || "").trim().toLowerCase();
+  const namaPpk = String(ppk.nama || "").trim().toLowerCase();
+  state.spmk.skPengangkatanPaAtauPpk = {
+    jenisSk: ppk.skJenis === "KEPUTUSAN_KEPALA_DINAS" ? "KEPUTUSAN_KEPALA_DINAS" : "KEPUTUSAN_WALI_KOTA",
+    nomorSk: ppk.skNomor || "",
+    tanggalSk: ppk.skTanggal || "",
+    jabatanDalamSk: namaPa && namaPpk && namaPa === namaPpk ? "PA_MERANGKAP_PPK" : "PPK"
+  };
+  state.spmk.skPptk = {
+    nomorSk: pptk.skNomor || "",
+    tanggalSk: pptk.skTanggal || "",
+    jenisSk: pptk.skJenis === "KEPUTUSAN_WALI_KOTA" ? "KEPUTUSAN_WALI_KOTA" : "KEPUTUSAN_KEPALA_DINAS",
+    tentang: pptk.skTentang || ""
+  };
+}
+
+function pejabatDariPilihan(state, pilihan) {
+  const pilih = pastikanPilihanPejabat(state, pilihan);
+  const pa = orangPejabatById(state, "pa", pilih.pa);
+  const ppk = orangPejabatById(state, "ppk", pilih.ppk);
+  const pptk = orangPejabatById(state, "pptk", pilih.pptk);
+  const bpp = orangPejabatById(state, "bendahara", pilih.bendahara);
+  const barang = orangPejabatById(state, "pengurusBarang", pilih.pengurusBarang);
+  return {
+    paNama: pa.nama || "",
+    paNip: pa.nip || "",
+    ppkNama: ppk.nama || "",
+    ppkNip: ppk.nip || "",
+    pptkNama: pptk.nama || "",
+    pptkNip: pptk.nip || "",
+    bppNama: bpp.nama || "",
+    bppNip: bpp.nip || "",
+    pengurusBarangNama: barang.nama || "",
+    pengurusBarangNip: barang.nip || "",
+    paJabatan: "Pengguna Anggaran (PA)",
+    ppkMenyerahkanNama: "",
+    ppkMenyerahkanNip: ""
+  };
+}
+
+function skPptkDariPilihan(state, pilihan) {
+  const pptk = orangPejabatById(state, "pptk", pastikanPilihanPejabat(state, pilihan).pptk);
+  return {
+    jenisSk: pptk.skJenis === "KEPUTUSAN_WALI_KOTA" ? "KEPUTUSAN_WALI_KOTA" : "KEPUTUSAN_KEPALA_DINAS",
+    nomorSk: pptk.skNomor || "",
+    tanggalSk: pptk.skTanggal || "",
+    tentang: pptk.skTentang || ("Penetapan " + (pptk.jabatan || "Pejabat Pelaksana Teknis Kegiatan"))
+  };
+}
+
 function syncActivePaket(state) {
   if (!state.paketList || !state.paketList.length) return;
   const row = state.paketList.find((p) => p.id === state.ui.selectedPaketId) || state.paketList[0];
   row.kontrak = state.kontrak;
   row.pencairan = state.pencairan;
   row.anggaran = salinAnggaran(state.anggaran);
+  if (typeof pastikanPilihanPejabat === "function") row.pejabatPilihan = pastikanPilihanPejabat(state, state.pejabatPilihan);
   state.ui.selectedPaketId = row.id;
 }
 
@@ -495,6 +705,11 @@ function loadPaket(state, id) {
   state.kontrak = row.kontrak;
   state.pencairan = row.pencairan;
   if (row.anggaran && typeof row.anggaran === "object") state.anggaran = salinAnggaran(row.anggaran);
+  if (typeof ensureDaftarPejabat === "function") {
+    ensureDaftarPejabat(state);
+    state.pejabatPilihan = pastikanPilihanPejabat(state, row.pejabatPilihan);
+    terapkanPejabatPaket(state);
+  }
   state.ui.selectedTerminIdx = 0;
 }
 
@@ -529,6 +744,10 @@ function hapusPaketById(state, id, opsi) {
   state.kontrak = next.kontrak;
   state.pencairan = next.pencairan;
   if (next.anggaran && typeof next.anggaran === "object") state.anggaran = salinAnggaran(next.anggaran);
+  if (typeof ensureDaftarPejabat === "function") {
+    state.pejabatPilihan = pastikanPilihanPejabat(state, next.pejabatPilihan);
+    terapkanPejabatPaket(state);
+  }
   state.ui.selectedTerminIdx = 0;
   return paket;
 }
@@ -560,7 +779,8 @@ function createPaket(state) {
       sumberDana: state.anggaran && state.anggaran.sumberDana,
       noSk: state.anggaran && state.anggaran.noSk,
       tglSk: state.anggaran && state.anggaran.tglSk
-    })
+    }),
+    pejabatPilihan: typeof pastikanPilihanPejabat === "function" ? pastikanPilihanPejabat(state, state.pejabatPilihan) : undefined
   };
   state.paketList.push(paket);
   loadPaket(state, paket.id);
@@ -1197,13 +1417,15 @@ function ensureStateShape(state) {
   ensureKontrakCetakShape(state);
   ensureSpmkShape(state);
   ensurePdnShape(state);
+  if (typeof ensureDaftarPejabat === "function") ensureDaftarPejabat(state);
   if (typeof ensurePencairanShape === "function") ensurePencairanShape(state);
   if (!Array.isArray(state.paketList) || !state.paketList.length) {
     state.paketList = [{
       id: state.ui.selectedPaketId || "paket-1",
       kontrak: state.kontrak,
       pencairan: state.pencairan,
-      anggaran: salinAnggaran(state.anggaran)
+      anggaran: salinAnggaran(state.anggaran),
+      pejabatPilihan: typeof pastikanPilihanPejabat === "function" ? pastikanPilihanPejabat(state, state.pejabatPilihan) : undefined
     }];
   }
   if (!state.ui.selectedPaketId || !state.paketList.find((p) => p.id === state.ui.selectedPaketId)) {
@@ -1217,10 +1439,15 @@ function ensureStateShape(state) {
   state.paketList.forEach((paket) => {
     if (!paket.anggaran || typeof paket.anggaran !== "object") paket.anggaran = salinAnggaran(state.anggaran);
     else paket.anggaran = salinAnggaran(paket.anggaran);
+    if (typeof pastikanPilihanPejabat === "function") paket.pejabatPilihan = pastikanPilihanPejabat(state, paket.pejabatPilihan || state.pejabatPilihan);
   });
   state.kontrak = active.kontrak;
   state.pencairan = active.pencairan;
   if (active.anggaran) state.anggaran = salinAnggaran(Object.assign({}, state.anggaran, active.anggaran));
+  if (typeof ensureDaftarPejabat === "function") {
+    state.pejabatPilihan = pastikanPilihanPejabat(state, active.pejabatPilihan || state.pejabatPilihan);
+    terapkanPejabatPaket(state);
+  }
   if (Array.isArray(state.pencairan)) {
     state.pencairan.forEach((tr) => {
       if (!tr || typeof tr !== "object") return;
@@ -1257,6 +1484,7 @@ function ensureKoreksiShape(state) {
   if (!state.pejabat) state.pejabat = fresh.pejabat;
   if (!state.pejabat.pp) state.pejabat.pp = fresh.pejabat.pp;
   if (state.pejabat.pp.skNomor === undefined) state.pejabat.pp.skNomor = "";
+  if (typeof ensureDaftarPejabat === "function") ensureDaftarPejabat(state);
   if (!state.rekanan) state.rekanan = fresh.rekanan;
   if (!state.rekanan.statusPkp) state.rekanan.statusPkp = "";
   if (!state.anggaran || typeof state.anggaran !== "object") state.anggaran = fresh.anggaran;
@@ -1464,11 +1692,17 @@ function ensureSpmkShape(state) {
   if (!state.spmk.nomorSpmk) state.spmk.nomorSpmk = (state.kontrak && state.kontrak.nomor && state.kontrak.nomor.spmk) || cfg.nomorSpmk;
   if (!state.spmk.tanggalSpmk) state.spmk.tanggalSpmk = (state.kontrak && state.kontrak.tanggal && state.kontrak.tanggal.spmk) || cfg.tanggalSpmk;
   if (!state.spmk.skPengangkatanPaAtauPpk) state.spmk.skPengangkatanPaAtauPpk = { ...cfg.skPengangkatanPaAtauPpk };
-  if (state.spmk.skPengangkatanPaAtauPpk.jenisSk !== "KEPUTUSAN_KEPALA_DINAS") state.spmk.skPengangkatanPaAtauPpk.jenisSk = "KEPUTUSAN_WALI_KOTA";
   if (!state.spmk.skPengangkatanPaAtauPpk.nomorSk) state.spmk.skPengangkatanPaAtauPpk.nomorSk = cfg.skPengangkatanPaAtauPpk.nomorSk;
   if (!state.spmk.skPengangkatanPaAtauPpk.tanggalSk) state.spmk.skPengangkatanPaAtauPpk.tanggalSk = cfg.skPengangkatanPaAtauPpk.tanggalSk;
-  if (state.spmk.skPengangkatanPaAtauPpk.jabatanDalamSk !== "PPK") state.spmk.skPengangkatanPaAtauPpk.jabatanDalamSk = "PA_MERANGKAP_PPK";
   if (!state.spmk.skPptk) state.spmk.skPptk = { nomorSk: "" };
+  if (typeof ensureDaftarPejabat === "function") ensureDaftarPejabat(state);
+  if (typeof sinkronSkDariPejabat === "function") sinkronSkDariPejabat(state);
+  else {
+    if (state.spmk.skPengangkatanPaAtauPpk.jenisSk !== "KEPUTUSAN_KEPALA_DINAS") state.spmk.skPengangkatanPaAtauPpk.jenisSk = "KEPUTUSAN_WALI_KOTA";
+    if (!state.spmk.skPengangkatanPaAtauPpk.nomorSk) state.spmk.skPengangkatanPaAtauPpk.nomorSk = cfg.skPengangkatanPaAtauPpk.nomorSk;
+    if (!state.spmk.skPengangkatanPaAtauPpk.tanggalSk) state.spmk.skPengangkatanPaAtauPpk.tanggalSk = cfg.skPengangkatanPaAtauPpk.tanggalSk;
+    if (state.spmk.skPengangkatanPaAtauPpk.jabatanDalamSk !== "PPK") state.spmk.skPengangkatanPaAtauPpk.jabatanDalamSk = "PA_MERANGKAP_PPK";
+  }
   state.spmk.batasMulaiKerjaHari = Number(state.spmk.batasMulaiKerjaHari) || 1;
   if (state.spmk.modeRedaksiIsiSpmk !== "MENUNGGU_TTD_KONTRAK") state.spmk.modeRedaksiIsiSpmk = "PASCA_KONTRAK";
   if (state.spmk.tampilkanRincianItemDiKetentuan === undefined) state.spmk.tampilkanRincianItemDiKetentuan = true;
@@ -1799,11 +2033,18 @@ function runGuardrails(state) {
     issues.push({ level: "error", title: "Akumulasi pencairan melebihi kontrak", detail: `${formatRupiah(tot.totalPencairan)} > ${formatRupiah(tot.totalKontrak)}` });
   }
   Object.values(state.pejabat).forEach((p) => {
+    if (!p || typeof p !== "object") return;
     const digits = String(p.nip || "").replace(/\s+/g, "");
     if (digits && !/^\d{18}$/.test(digits)) {
       issues.push({ level: "warn", title: `NIP ${p.jabatan} perlu dicek`, detail: "Standar NIP PNS 18 digit." });
     }
     if (!p.nama) issues.push({ level: "warn", title: `${p.jabatan} belum diisi`, detail: "Lengkapi master data pejabat." });
+  });
+  ["ppk", "pptk"].forEach((peran) => {
+    const orang = state.pejabat && state.pejabat[peran];
+    if (orang && orang.nama && !orang.skNomor) {
+      issues.push({ level: "warn", title: "Nomor SK " + (orang.jabatan || peran) + " belum diisi", detail: "Isi nomor SK penetapan di Master Data. SPMK dan pencairan membaca nomor itu." });
+    }
   });
   if (!state.rekanan.npwp) issues.push({ level: "warn", title: "NPWP penyedia belum diisi", detail: "Lengkapi master data penyedia." });
   const nomorMap = {};

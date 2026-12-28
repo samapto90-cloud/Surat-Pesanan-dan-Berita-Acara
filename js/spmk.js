@@ -84,6 +84,7 @@ function sinkronkanSpmk(state) {
   if (state.kontrak.tanggal.spmk) state.spmk.tanggalSpmk = state.kontrak.tanggal.spmk;
   else if (state.spmk.tanggalSpmk) state.kontrak.tanggal.spmk = state.spmk.tanggalSpmk;
   if (state.rekanan && state.rekanan.jabatan) state.spmk.jabatanDirekturPenyedia = state.rekanan.jabatan;
+  if (typeof sinkronSkDariPejabat === "function") sinkronSkDariPejabat(state);
 }
 
 function guardSpmk(state) {
@@ -219,15 +220,15 @@ function renderSpmkToolbar(state) {
   const sk = cfg.skPengangkatanPaAtauPpk || defaultSpmkConfig().skPengangkatanPaAtauPpk;
   const roman = /\.I\//.test(cfg.nomorSpmk || "");
   return `<div class="card no-print ka-tools">
-    <p class="muted">Nomor, tanggal, dan jabatan direktur mengikuti Input Paket.</p>
+    <p class="muted">Nomor, tanggal, jabatan direktur, dan nomor SK mengikuti Input Paket serta Master Data pejabat.</p>
     <div class="grid grid-4">
       <div class="field"><label>Nomor SPMK</label><input value="${escapeHtml(cfg.nomorSpmk || "")}" readonly /></div>
       <div class="field"><label>Tanggal SPMK</label><input type="date" value="${escapeHtml(cfg.tanggalSpmk || "")}" readonly /></div>
-      <div class="field"><label>Jenis SK</label><select data-path="spmk.skPengangkatanPaAtauPpk.jenisSk"><option value="KEPUTUSAN_WALI_KOTA" ${sk.jenisSk !== "KEPUTUSAN_KEPALA_DINAS" ? "selected" : ""}>Keputusan Wali Kota</option><option value="KEPUTUSAN_KEPALA_DINAS" ${sk.jenisSk === "KEPUTUSAN_KEPALA_DINAS" ? "selected" : ""}>Keputusan Kepala Dinas</option></select></div>
-      <div class="field"><label>Nomor SK</label><input data-path="spmk.skPengangkatanPaAtauPpk.nomorSk" value="${escapeHtml(sk.nomorSk || "")}" /></div>
-      <div class="field"><label>Tanggal SK</label><input data-path="spmk.skPengangkatanPaAtauPpk.tanggalSk" type="date" value="${escapeHtml(sk.tanggalSk || "")}" /></div>
-      <div class="field"><label>Jabatan dalam SK</label><select data-path="spmk.skPengangkatanPaAtauPpk.jabatanDalamSk"><option value="PA_MERANGKAP_PPK" ${sk.jabatanDalamSk !== "PPK" ? "selected" : ""}>PA merangkap PPK</option><option value="PPK" ${sk.jabatanDalamSk === "PPK" ? "selected" : ""}>PPK</option></select></div>
-      <div class="field"><label>Nomor SK PPTK</label><input data-path="spmk.skPptk.nomorSk" value="${escapeHtml((cfg.skPptk && cfg.skPptk.nomorSk) || "")}" /></div>
+      <div class="field"><label>Jenis SK</label><input value="${escapeHtml(sk.jenisSk === "KEPUTUSAN_KEPALA_DINAS" ? "Keputusan Kepala Dinas" : "Keputusan Wali Kota")}" readonly /></div>
+      <div class="field"><label>Nomor SK PPK</label><input value="${escapeHtml(sk.nomorSk || "")}" readonly /></div>
+      <div class="field"><label>Tanggal SK PPK</label><input type="date" value="${escapeHtml(sk.tanggalSk || "")}" readonly /></div>
+      <div class="field"><label>Jabatan dalam SK</label><input value="${escapeHtml(sk.jabatanDalamSk === "PPK" ? "PPK" : "PA merangkap PPK")}" readonly /></div>
+      <div class="field"><label>Nomor SK PPTK</label><input value="${escapeHtml((cfg.skPptk && cfg.skPptk.nomorSk) || "")}" readonly /></div>
       <div class="field"><label>Batas mulai kerja (hari)</label><input data-path="spmk.batasMulaiKerjaHari" type="number" value="${escapeHtml(cfg.batasMulaiKerjaHari)}" /></div>
       <div class="field"><label>Redaksi isi</label><select data-path="spmk.modeRedaksiIsiSpmk"><option value="PASCA_KONTRAK" ${cfg.modeRedaksiIsiSpmk !== "MENUNGGU_TTD_KONTRAK" ? "selected" : ""}>Pasca kontrak</option><option value="MENUNGGU_TTD_KONTRAK" ${cfg.modeRedaksiIsiSpmk === "MENUNGGU_TTD_KONTRAK" ? "selected" : ""}>Menunggu tanda tangan kontrak</option></select></div>
       <div class="field"><label>Jabatan direktur</label><input value="${escapeHtml(cfg.jabatanDirekturPenyedia || "Direktur")}" readonly /></div>

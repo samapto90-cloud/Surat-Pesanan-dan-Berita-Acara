@@ -105,7 +105,11 @@ function sisaKontrakNilai(state, contract, exceptId) {
   return (Number(contract.nilaiKontrak) || 0) - cairKontrak(state, contract.id, exceptId);
 }
 
-function pejabatDariMaster(state) {
+function pejabatDariMaster(state, paket) {
+  if (typeof pejabatDariPilihan === "function") {
+    const pilihan = (paket && paket.pejabatPilihan) || (state && state.pejabatPilihan);
+    return pejabatDariPilihan(state, pilihan);
+  }
   const p = state.pejabat || {};
   return {
     paNama: (p.pa && p.pa.nama) || "",
@@ -165,8 +169,8 @@ function kontrakDariPaket(state, paket) {
       alamat: r.alamat || "",
       npwp: r.npwp || ""
     },
-    pejabat: pejabatDariMaster(state),
-    skPptk: defaultSkPptk(),
+    pejabat: pejabatDariMaster(state, paket),
+    skPptk: typeof skPptkDariPilihan === "function" ? skPptkDariPilihan(state, paket && paket.pejabatPilihan) : defaultSkPptk(),
     skPaAtauKpa: defaultSkPaAtauKpa(),
     lokasi: k.lokasi || "",
     lokasiSerahTerimaList: Array.isArray(k.lokasiSerahTerimaList) ? k.lokasiSerahTerimaList.map((row) => ({ ...row })) : [],
@@ -525,6 +529,7 @@ function ensurePencairanShape(state) {
         row.nilaiKontrak = ikut.nilaiKontrak;
         row.penyedia = ikut.penyedia;
         row.pejabat = ikut.pejabat;
+        row.skPptk = ikut.skPptk;
         const lama = Array.isArray(row.items) ? row.items : [];
         row.items = (ikut.items || []).map((it) => {
           const prev = lama.find((item) => item.id === it.id) || {};
@@ -1308,10 +1313,11 @@ function renderBagianKontrak(contract, state) {
         ${fieldCair("NIP pengurus barang", 'data-cair-pejabat="pengurusBarangNip"', p.pengurusBarangNip, "", ikutPaket)}
       </div>`
     : bagian === "sk" ? `<div class="grid grid-2">
-        ${fieldCair("Nomor SK PPTK", 'data-cair-sk="nomorSk"', sk.nomorSk)}
-        ${fieldCair("Tanggal SK PPTK", 'data-cair-sk="tanggalSk"', sk.tanggalSk, "date")}
+        ${fieldCair("Nomor SK PPTK", 'data-cair-sk="nomorSk"', sk.nomorSk, "", ikutPaket)}
+        ${fieldCair("Tanggal SK PPTK", 'data-cair-sk="tanggalSk"', sk.tanggalSk, "date", ikutPaket)}
       </div>
-      <div class="field"><label>Tentang SK PPTK</label><input data-cair-sk="tentang" value="${escapeHtml(sk.tentang || "")}" /></div>`
+      <div class="field"><label>Tentang SK PPTK</label><input data-cair-sk="tentang" value="${escapeHtml(sk.tentang || "")}" ${ikutPaket ? "readonly" : ""} /></div>
+      ${ikutPaket ? `<p class="muted">Nomor SK mengikuti PPTK yang dipilih di Input Paket. Ubah nomor SK di Master Data.</p>` : ""}`
     : `<div class="grid grid-2">
         ${fieldCair("Nama paket", 'data-cair-kontrak="namaPaket"', contract.namaPaket, "", ikutPaket)}
         ${fieldCair("Nomor kontrak", 'data-cair-kontrak="nomorKontrak"', contract.nomorKontrak, "", ikutPaket)}
@@ -1724,6 +1730,7 @@ function handlePencairanInput(e, state) {
       return "quiet";
     }
     if (contractEdit && t.dataset.cairSk) {
+      if (contractEdit.sourceType === "INTERNAL") return true;
       if (!contractEdit.skPptk) contractEdit.skPptk = defaultSkPptk();
       contractEdit.skPptk[t.dataset.cairSk] = t.value;
       return t.type === "date" ? true : "quiet";
