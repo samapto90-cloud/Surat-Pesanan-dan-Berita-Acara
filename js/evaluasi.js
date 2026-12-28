@@ -266,7 +266,7 @@ function renderEvaluasiToolbar(state) {
       <div class="field"><label>Font cetak</label><select data-path="evaluasiBa.fontCetak">${["Times New Roman","Arial","Bookman Old Style"].map((f) => `<option ${cfg.fontCetak === f ? "selected" : ""}>${f}</option>`).join("")}</select></div>
     </div>
     <label class="check-line"><input type="checkbox" data-path="evaluasiBa.menggunakanSuratKuasa" ${cfg.menggunakanSuratKuasa ? "checked" : ""}/> Penawaran ditandatangani dengan surat kuasa</label>
-    ${hasil.kesimpulanAkhir === "GUGUR" ? `<div class="issue error"><strong>Evaluasi GUGUR</strong><div>Lanjut ke negosiasi memerlukan konfirmasi.</div></div><button type="button" class="btn" id="btn-lanjut-nego">Lanjut ke negosiasi</button>` : `<button type="button" class="btn btn-primary" id="btn-lanjut-nego">Lanjut ke negosiasi</button>`}
+    ${hasil.kesimpulanAkhir === "GUGUR" ? htmlIsuPeringatan({ level: "error", title: "Evaluasi penawaran dinyatakan GUGUR", detail: "Lanjut ke negosiasi memerlukan konfirmasi." }, state) + `<button type="button" class="btn" id="btn-lanjut-nego">Lanjut ke negosiasi</button>` : `<button type="button" class="btn btn-primary" id="btn-lanjut-nego">Lanjut ke negosiasi</button>`}
     <h3>Administrasi</h3>${rowEditor("evaluasiAdm", cfg.evaluasiAdm, ["adaStatus", "hasil", "keterangan"])}
     <h3>Teknis</h3>${rowEditor("evaluasiTeknis", cfg.evaluasiTeknis, ["adaStatus", "hasil", "keterangan"])}
     <h3>Kualifikasi</h3>${rowEditor("evaluasiKualifikasi", cfg.evaluasiKualifikasi, ["dokumenBukti", "adaStatus", "evaluasi", "pembuktian"])}
@@ -277,10 +277,7 @@ function renderEvaluasiGuardPanel(state) {
   const data = buildEvaluasiData(state);
   const hasil = hitungEvaluasi(data, hitungKoreksiAritmatik(buildKoreksiData(state)));
   const issues = guardEvaluasi(data, hasil);
-  return `<div class="card no-print ka-guard">
-    <h3>Peringatan evaluasi penawaran</h3>
-    ${issues.length ? issues.map((it) => `<div class="issue ${it.level}"><strong>${escapeHtml(it.title)}</strong><div>${escapeHtml(it.detail)}</div></div>`).join("") : `<div class="issue ok"><strong>Tidak ada peringatan evaluasi</strong></div>`}
-  </div>`;
+  return htmlPanelPeringatan("Peringatan evaluasi penawaran", issues, "Tidak ada peringatan evaluasi", state);
 }
 
 function applyEvaluasiPrintPage(state) {

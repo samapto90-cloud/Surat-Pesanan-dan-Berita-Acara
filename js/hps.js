@@ -322,10 +322,7 @@ function renderHpsToolbar(state) {
 
 function renderHpsGuardPanel(state) {
   const issues = guardHps(state);
-  return `<div class="card no-print ka-guard">
-    <h3>Peringatan HPS</h3>
-    ${issues.length ? issues.map((it) => `<div class="issue ${it.level}"><strong>${escapeHtml(it.title)}</strong><div>${escapeHtml(it.detail)}</div></div>`).join("") : `<div class="issue ok"><strong>Tidak ada peringatan HPS</strong></div>`}
-  </div>`;
+  return htmlPanelPeringatan("Peringatan HPS", issues, "Tidak ada peringatan HPS", state);
 }
 
 function applyHpsPrintPage(state) {

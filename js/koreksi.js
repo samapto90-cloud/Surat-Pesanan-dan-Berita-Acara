@@ -539,10 +539,7 @@ function renderKoreksiGuardPanel(state) {
   const data = buildKoreksiData(state);
   const hasil = hitungKoreksiAritmatik(data);
   const issues = guardKoreksiAritmatik(data, hasil);
-  return `<div class="card no-print ka-guard">
-    <h3>Peringatan koreksi aritmatik</h3>
-    ${issues.length ? issues.map((it) => `<div class="issue ${it.level}"><strong>${escapeHtml(it.title)}</strong><div>${escapeHtml(it.detail)}</div></div>`).join("") : `<div class="issue ok"><strong>Tidak ada peringatan koreksi aritmatik</strong></div>`}
-  </div>`;
+  return htmlPanelPeringatan("Peringatan koreksi aritmatik", issues, "Tidak ada peringatan koreksi aritmatik", state);
 }
 
 function applyKoreksiPrintPage(state) {

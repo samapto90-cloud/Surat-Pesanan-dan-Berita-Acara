@@ -421,10 +421,7 @@ function renderNegosiasiGuardPanel(state) {
   const data = buildNegosiasiData(state);
   const hasil = hitungNegosiasi(data, hitungKoreksiAritmatik(buildKoreksiData(state)));
   const issues = guardNegosiasi(data, hasil);
-  return `<div class="card no-print ka-guard">
-    <h3>Peringatan klarifikasi dan negosiasi</h3>
-    ${issues.length ? issues.map((it) => `<div class="issue ${it.level}"><strong>${escapeHtml(it.title)}</strong><div>${escapeHtml(it.detail)}</div></div>`).join("") : `<div class="issue ok"><strong>Tidak ada peringatan negosiasi</strong></div>`}
-  </div>`;
+  return htmlPanelPeringatan("Peringatan klarifikasi dan negosiasi", issues, "Tidak ada peringatan negosiasi", state);
 }
 
 function applyNegosiasiPrintPage(state) {

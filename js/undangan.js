@@ -409,10 +409,7 @@ function renderUndanganToolbar(state) {
 
 function renderUndanganGuardPanel(state) {
   const issues = guardUndangan(state);
-  return `<div class="card no-print ka-guard">
-    <h3>Peringatan undangan</h3>
-    ${issues.length ? issues.map((it) => `<div class="issue ${it.level}"><strong>${escapeHtml(it.title)}</strong><div>${escapeHtml(it.detail)}</div></div>`).join("") : `<div class="issue ok"><strong>Tidak ada peringatan undangan</strong></div>`}
-  </div>`;
+  return htmlPanelPeringatan("Peringatan undangan", issues, "Tidak ada peringatan undangan", state);
 }
 
 function applyUndanganPrintPage(state) {

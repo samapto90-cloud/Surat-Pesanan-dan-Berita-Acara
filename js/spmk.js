@@ -241,10 +241,7 @@ function renderSpmkToolbar(state) {
 
 function renderSpmkGuardPanel(state) {
   const issues = guardSpmk(state);
-  return `<div class="card no-print ka-guard">
-    <h3>Peringatan SPMK</h3>
-    ${issues.length ? issues.map((it) => `<div class="issue ${it.level}"><strong>${escapeHtml(it.title)}</strong><div>${escapeHtml(it.detail)}</div></div>`).join("") : `<div class="issue ok"><strong>Tidak ada peringatan SPMK</strong></div>`}
-  </div>`;
+  return htmlPanelPeringatan("Peringatan SPMK", issues, "Tidak ada peringatan SPMK", state);
 }
 
 function applySpmkPrintPage(state) {
