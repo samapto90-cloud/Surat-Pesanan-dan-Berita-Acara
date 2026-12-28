@@ -1897,7 +1897,8 @@ function ensureUndanganShape(state) {
     if (!state.kontrak.tanggal.undangan) state.kontrak.tanggal.undangan = cfg.tanggalUndangan;
     state.undangan.tanggalUndangan = state.kontrak.tanggal.undangan;
   }
-  if (typeof salinJadwalKeKontrak === "function") salinJadwalKeKontrak(state);
+  if (typeof salinTanggalProsesKeJadwal === "function") salinTanggalProsesKeJadwal(state);
+  else if (typeof salinJadwalKeKontrak === "function") salinJadwalKeKontrak(state);
 }
 
 function ensureHpsShape(state) {

@@ -1712,6 +1712,9 @@ document.addEventListener("change", (e) => {
     if (t.dataset.path === "kontrak.nomor.undangan") state.kontrak.nomor.undangan = rapikanNomorUndangan(state.kontrak.nomor.undangan);
     if ((t.dataset.path === "kontrak.tanggal.mulai" || t.dataset.path === "kontrak.tanggal.selesai") && typeof sinkronMasaPelaksanaan === "function") sinkronMasaPelaksanaan(state);
     if (String(t.dataset.path || "").indexOf("undangan.jadwalPengadaan.") === 0) salinJadwalKeKontrak(state);
+    if (/^kontrak\.tanggal\.(undangan|penawaran|koreksi|evaluasi|negosiasi|sppbj|spk)$/.test(String(t.dataset.path || "")) || t.dataset.path === "sppbj.tanggalBahp") {
+      if (typeof salinTanggalProsesKeJadwal === "function") salinTanggalProsesKeJadwal(state);
+    }
     if (t.dataset.path === "kontrak.jenisPengadaan" && typeof pastikanSumberKontrak === "function") {
       pastikanSumberKontrak(state.kontrak);
       if (state.kontrak.sumberProses === "SPSE") {
@@ -1747,7 +1750,9 @@ document.addEventListener("change", (e) => {
     setTimeout(() => navigate(state.ui.page), 0);
   }
   if (t.dataset.jadwal) {
-    state.kontrak.jadwal[Number(t.dataset.jadwal)][t.dataset.field] = t.value;
+    const idx = Number(t.dataset.jadwal);
+    if (state.kontrak.jadwal[idx]) state.kontrak.jadwal[idx][t.dataset.field] = t.value;
+    if (t.dataset.field === "jam" && typeof salinJamJadwalKeUndangan === "function") salinJamJadwalKeUndangan(state, idx);
     persist();
   }
   if (t.dataset.eval) {
