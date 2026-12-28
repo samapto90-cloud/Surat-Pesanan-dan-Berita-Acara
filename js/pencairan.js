@@ -920,6 +920,7 @@ function renderPrintDocument(state, docId, contract, disb) {
   if (docId === "resume") {
     return `<div class="resume-sheet" data-print-doc="resume">
       <h3 class="resume-title">RESUME KONTRAK</h3>
+      <table class="resume-table"><tbody>
       ${resumeLine(contract.jenisKontrak === "SP" ? "SURAT PESANAN" : "SURAT PERINTAH KERJA", escapeHtml(contract.nomorKontrak))}
       ${resumeLine("TANGGAL", escapeHtml(formatTanggalIndo(contract.tanggalKontrak)))}
       ${resumeLine("NAMA PPK", `<span data-id-peran="ppk">${escapeHtml(p.ppkNama)}</span>`)}
@@ -936,6 +937,7 @@ function renderPrintDocument(state, docId, contract, disb) {
       ${resumeMoney("NILAI BRUTO", disb.nilaiBruto)}
       ${resumeMoney("PAJAK", pajak)}
       ${resumeMoney("NILAI BERSIH", bersih)}
+      </tbody></table>
       <div class="resume-sign"><div>Batam, ${escapeHtml(formatTanggalIndo(disb.tanggalBayar || meta.tanggalBaPemb))}</div><div>PPK</div><div class="resume-space"></div><div class="resume-name" data-id-peran="ppk">${escapeHtml(p.ppkNama)}</div><div>${escapeHtml(nipTeks(p.ppkNip))}</div></div>
     </div>`;
   }
