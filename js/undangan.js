@@ -275,7 +275,7 @@ function guardUndangan(state) {
   const html = renderUndangan(state);
   const hargaSatuan = (state.kontrak.items || []).some((it) => {
     const hs = Number(it.hargaHps) || 0;
-    return hs > 0 && (html.includes(String(hs)) || html.includes(formatAngkaId(hs, true)));
+    return hs > 0 && (typeof teksMemuatAngkaUtuh === "function" ? teksMemuatAngkaUtuh(html, hs, true) || teksMemuatAngkaUtuh(html, hs, false) : html.includes(formatAngkaId(hs, true)));
   });
   const sumber = ((state.hps && state.hps.sumberReferensiHps) || []).some((row) => row.namaSumber && html.includes(row.namaSumber));
   if (hargaSatuan || sumber || /Kertas Kerja Referensi/.test(html)) {

@@ -72,17 +72,25 @@ function kodeDariJudul(title, pola) {
   return match ? match[1] : "";
 }
 
+function teksMemuatHargaSatuan(teks, harga) {
+  if (typeof teksMemuatAngkaUtuh === "function") return teksMemuatAngkaUtuh(teks, harga, true) || teksMemuatAngkaUtuh(teks, harga, false);
+  return Number(harga) > 0 && String(teks || "").includes(formatAngkaId(harga, true));
+}
+
 function undanganBocorSasaran(state) {
   const html = typeof renderUndangan === "function" ? renderUndangan(state) : "";
   const sumber = ((state.hps && state.hps.sumberReferensiHps) || []);
   const idxSumber = sumber.findIndex((row) => row.namaSumber && html.includes(row.namaSumber));
   if (idxSumber >= 0) return sasaranKontrak("hps", '[data-path="hps.sumberReferensiHps.' + idxSumber + '.namaSumber"]');
   if (/Kertas Kerja Referensi/.test(html)) return sasaranKontrak("hps", '[data-path="hps.tampilkanLampiranSumberHps"]');
-  const hargaSatuan = ((state.kontrak && state.kontrak.items) || []).some((it) => {
-    const hs = Number(it.hargaHps) || 0;
-    return hs > 0 && (html.includes(String(hs)) || (typeof formatAngkaId === "function" && html.includes(formatAngkaId(hs, true))));
-  });
-  if (hargaSatuan) return sasaranKontrak("undangan", '[data-path="undangan.lampiranUndangan"]');
+  const hargaBocor = ((state.kontrak && state.kontrak.items) || []).map((it) => Number(it.hargaHps) || 0).find((hs) => teksMemuatHargaSatuan(html, hs));
+  const cfg = (state && state.undangan) || {};
+  if (hargaBocor && teksMemuatHargaSatuan(cfg.lampiranUndangan, hargaBocor)) return sasaranKontrak("undangan", '[data-path="undangan.lampiranUndangan"]');
+  if (hargaBocor && teksMemuatHargaSatuan(cfg.teleponLayananPengadaan, hargaBocor)) return sasaranKontrak("undangan", '[data-path="undangan.teleponLayananPengadaan"]');
+  const jadwal = cfg.jadwalPengadaan || [];
+  const idxTahap = jadwal.findIndex((row) => hargaBocor && teksMemuatHargaSatuan(row && row.namaTahap, hargaBocor));
+  if (idxTahap >= 0) return sasaranKontrak("undangan", '[data-path="undangan.jadwalPengadaan.' + idxTahap + '.namaTahap"]');
+  if (hargaBocor) return sasaranInput("items", '[data-item="0"][data-field="hargaHps"]');
   return sasaranKontrak("undangan", '[data-path="undangan.lampiranUndangan"]');
 }
 

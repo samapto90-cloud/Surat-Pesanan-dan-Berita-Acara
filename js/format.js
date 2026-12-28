@@ -104,6 +104,18 @@ function formatAngkaId(angka, sen) {
   return Math.round(n).toLocaleString("id-ID");
 }
 
+function teksMemuatAngkaUtuh(teks, angka, sen) {
+  const sumber = String(teks || "");
+  const nilai = Number(angka) || 0;
+  if (!(nilai > 0) || !sumber) return false;
+  const kandidat = [String(Math.round(nilai)), formatAngkaId(nilai, Boolean(sen))];
+  return kandidat.some((token) => {
+    if (!token) return false;
+    const aman = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp("(^|[^0-9])" + aman + "([^0-9]|$)").test(sumber);
+  });
+}
+
 function formatPersenId(angka, digit) {
   const n = Number(angka);
   if (!Number.isFinite(n)) return "-";
