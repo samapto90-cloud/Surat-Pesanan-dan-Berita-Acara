@@ -777,7 +777,7 @@ function terapkanPilihanAnggaranDpa(state, pilih) {
   if (rekening) {
     state.anggaran.kodeRekening = rekening.kode;
     state.anggaran.uraianBelanja = rekening.uraian || "";
-    state.anggaran.pagu = Number(pekerjaan && pekerjaan.pagu ? pekerjaan.pagu : rekening.pagu) || Number(doc.pagu) || 0;
+    state.anggaran.pagu = paguPilihanDpa(pekerjaan, rekening, doc);
   } else {
     state.anggaran.kodeRekening = "";
     state.anggaran.uraianBelanja = "";
@@ -787,6 +787,102 @@ function terapkanPilihanAnggaranDpa(state, pilih) {
   state.dpa.selectedId = doc.id;
   if (typeof sinkronDpaAktif === "function") sinkronDpaAktif(state);
   return true;
+}
+
+function paguPilihanDpa(pekerjaan, rekening, doc) {
+  if (pekerjaan && pekerjaan.pagu != null && pekerjaan.pagu !== "") return Number(pekerjaan.pagu) || 0;
+  if (rekening && rekening.pagu != null && rekening.pagu !== "") return Number(rekening.pagu) || 0;
+  return Number(doc && doc.pagu) || 0;
+}
+
+function cariBarisDpaUnik(state, kodeRekening, pekerjaan) {
+  const kode = String(kodeRekening || "").trim();
+  const nama = String(pekerjaan || "").trim();
+  if (!kode) return null;
+  const hits = [];
+  daftarDpaKatalog(state).forEach((doc) => {
+    (doc.rincian || []).forEach((rek) => {
+      if (String(rek.kode || "") !== kode) return;
+      if (!nama) {
+        hits.push({ doc, rek, kerja: null });
+        return;
+      }
+      const kerja = (rek.pekerjaan || []).find((row) => String(row.nama || "") === nama);
+      if (kerja) hits.push({ doc, rek, kerja });
+    });
+  });
+  if (nama) return hits.length === 1 ? hits[0] : null;
+  return hits.length === 1 ? hits[0] : null;
+}
+
+function samakanNilaiAnggaran(target, key, value) {
+  const berikut = key === "pagu" ? (Number(value) || 0) : (value == null ? "" : value);
+  const sekarang = key === "pagu" ? (Number(target[key]) || 0) : (target[key] == null ? "" : target[key]);
+  if (String(sekarang) === String(berikut)) return false;
+  target[key] = berikut;
+  return true;
+}
+
+function selaraskanAnggaranDenganDpa(anggaran, state) {
+  if (!anggaran || typeof daftarDpaKatalog !== "function" || !daftarDpaKatalog(state).length) return false;
+  let berubah = false;
+  if (anggaran.konsolidasi) {
+    const lines = bentukGabunganDpa(anggaran.gabungan);
+    lines.forEach((row) => {
+      const hit = cariBarisDpaUnik(state, row.kodeRekening, row.pekerjaan);
+      if (!hit) return;
+      const pagu = paguPilihanDpa(hit.kerja, hit.rek, hit.doc);
+      berubah = samakanNilaiAnggaran(row, "dpaId", hit.doc.id) || berubah;
+      berubah = samakanNilaiAnggaran(row, "subKegiatan", hit.doc.subKegiatan || "") || berubah;
+      berubah = samakanNilaiAnggaran(row, "uraianBelanja", hit.rek.uraian || "") || berubah;
+      berubah = samakanNilaiAnggaran(row, "pagu", pagu) || berubah;
+    });
+    anggaran.gabungan = lines;
+    const paguGabung = lines.reduce((sum, row) => sum + (Number(row.pagu) || 0), 0);
+    if (lines.length) {
+      berubah = samakanNilaiAnggaran(anggaran, "pagu", paguGabung) || berubah;
+      berubah = samakanNilaiAnggaran(anggaran, "dpaId", lines[0].dpaId || anggaran.dpaId || "") || berubah;
+      berubah = samakanNilaiAnggaran(anggaran, "subKegiatan", lines[0].subKegiatan || anggaran.subKegiatan || "") || berubah;
+    }
+    return berubah;
+  }
+  const hit = cariBarisDpaUnik(state, anggaran.kodeRekening, anggaran.pekerjaan);
+  if (!hit) return false;
+  const pagu = paguPilihanDpa(hit.kerja, hit.rek, hit.doc);
+  berubah = samakanNilaiAnggaran(anggaran, "dpaId", hit.doc.id) || berubah;
+  berubah = samakanNilaiAnggaran(anggaran, "kegiatan", hit.doc.kegiatan || anggaran.kegiatan || "") || berubah;
+  berubah = samakanNilaiAnggaran(anggaran, "kodeKegiatan", hit.doc.kodeKegiatan || "") || berubah;
+  berubah = samakanNilaiAnggaran(anggaran, "subKegiatan", hit.doc.subKegiatan || "") || berubah;
+  berubah = samakanNilaiAnggaran(anggaran, "kodeSubKegiatan", hit.doc.kodeSubKegiatan || "") || berubah;
+  if (hit.doc.sumberDana) berubah = samakanNilaiAnggaran(anggaran, "sumberDana", hit.doc.sumberDana) || berubah;
+  berubah = samakanNilaiAnggaran(anggaran, "kodeRekening", hit.rek.kode) || berubah;
+  berubah = samakanNilaiAnggaran(anggaran, "uraianBelanja", hit.rek.uraian || "") || berubah;
+  berubah = samakanNilaiAnggaran(anggaran, "pekerjaan", hit.kerja ? hit.kerja.nama : (anggaran.pekerjaan || "")) || berubah;
+  berubah = samakanNilaiAnggaran(anggaran, "pagu", pagu) || berubah;
+  return berubah;
+}
+
+function selaraskanSemuaAnggaranDpa(state) {
+  if (!state) return false;
+  let berubah = selaraskanAnggaranDenganDpa(state.anggaran, state);
+  (state.paketList || []).forEach((paket) => {
+    if (paket && paket.anggaran && selaraskanAnggaranDenganDpa(paket.anggaran, state)) berubah = true;
+  });
+  if (state.ui && state.ui.selectedPaketId) {
+    const aktif = (state.paketList || []).find((paket) => paket.id === state.ui.selectedPaketId);
+    if (aktif && aktif.anggaran) state.anggaran = salinAnggaran(aktif.anggaran);
+  }
+  return berubah;
+}
+
+function peringatanAnggaranPaket(state) {
+  const kerja = String((state && state.anggaran && state.anggaran.pekerjaan) || "").trim().toLowerCase();
+  if (!kerja || (state.anggaran && state.anggaran.konsolidasi)) return "";
+  const nama = String((state.kontrak && state.kontrak.namaPaket) || "").trim().toLowerCase();
+  const objek = String((state.kontrak && state.kontrak.objekPekerjaan) || "").trim().toLowerCase();
+  const cocok = (teks) => !teks || teks.includes(kerja) || kerja.includes(teks);
+  if (cocok(nama) && cocok(objek)) return "";
+  return "Nama paket atau objek pekerjaan tidak sama dengan pekerjaan DPA yang dipilih. Pilih ulang pagu di Identitas paket agar nilai kontrak dicek ke baris DPA yang benar.";
 }
 
 function nilaiPaketUntukPagu(paket) {
@@ -1145,6 +1241,8 @@ function ensureStateShape(state) {
     }
   }
   if (typeof sinkronIdentitasSistem === "function") sinkronIdentitasSistem(state);
+  if (typeof selaraskanSemuaAnggaranDpa === "function") selaraskanSemuaAnggaranDpa(state);
+  if (typeof ensurePencairanShape === "function") ensurePencairanShape(state);
   if (typeof ensureLokasiSerahTerima === "function") ensureLokasiSerahTerima(state);
   return state;
 }
@@ -1647,7 +1745,11 @@ function runGuardrails(state) {
     }, 0);
   }, 0) || tot.totalKontrak;
   const paguAktif = dpaAktifUntukSub(state, state.anggaran && state.anggaran.subKegiatan);
-  const paguCek = paguAktif && Number(paguAktif.pagu) > 0 ? Number(paguAktif.pagu) : Number(state.anggaran.pagu) || 0;
+  const paguPilihan = Number(state.anggaran && state.anggaran.pagu);
+  const adaPilihanPagu = Boolean(state.anggaran && (state.anggaran.konsolidasi || state.anggaran.pekerjaan || state.anggaran.kodeRekening));
+  const paguCek = adaPilihanPagu && Number.isFinite(paguPilihan) ? paguPilihan : (paguAktif && Number(paguAktif.pagu) > 0 ? Number(paguAktif.pagu) : 0);
+  const bedaDpa = typeof peringatanAnggaranPaket === "function" ? peringatanAnggaranPaket(state) : "";
+  if (bedaDpa) issues.push({ level: "warn", title: "Pekerjaan DPA tidak sesuai paket", detail: bedaDpa });
   const subAktifUnik = new Set(daftarDpa(state).filter((row) => row.aktif !== false && String(row.subKegiatan || "").trim()).map((row) => String(row.subKegiatan).trim().toLowerCase()));
   const nilaiCek = subAktifUnik.size > 1 ? tot.totalKontrak : totalSemua;
   if (nilaiCek > paguCek) {

@@ -508,6 +508,33 @@ function ensurePencairanShape(state) {
     });
     row.nilaiPagu = Number(row.nilaiPagu) || 0;
     row.nilaiKontrak = Number(row.nilaiKontrak) || 0;
+    if (row.sourceType === "INTERNAL" && row.internalContractId) {
+      const paket = (state.paketList || []).find((item) => item.id === row.internalContractId);
+      if (paket) {
+        const ikut = kontrakDariPaket(state, paket);
+        row.kegiatan = ikut.kegiatan;
+        row.subKegiatan = ikut.subKegiatan;
+        row.kodeRekening = ikut.kodeRekening;
+        row.sumberDana = ikut.sumberDana;
+        row.nilaiPagu = ikut.nilaiPagu;
+        row.namaPaket = ikut.namaPaket || row.namaPaket;
+        row.nomorKontrak = ikut.nomorKontrak || row.nomorKontrak;
+        row.tanggalKontrak = ikut.tanggalKontrak || row.tanggalKontrak;
+        row.tanggalMulai = ikut.tanggalMulai || row.tanggalMulai;
+        row.tanggalSelesai = ikut.tanggalSelesai || row.tanggalSelesai;
+        row.nilaiKontrak = ikut.nilaiKontrak;
+        row.penyedia = ikut.penyedia;
+        row.pejabat = ikut.pejabat;
+        const lama = Array.isArray(row.items) ? row.items : [];
+        row.items = (ikut.items || []).map((it) => {
+          const prev = lama.find((item) => item.id === it.id) || {};
+          return Object.assign({}, it, {
+            hasilPemeriksaan: prev.hasilPemeriksaan || it.hasilPemeriksaan,
+            catatanPemeriksaan: prev.catatanPemeriksaan || it.catatanPemeriksaan || ""
+          });
+        });
+      }
+    }
   });
   if (typeof sinkronLokasiInternal === "function") sinkronLokasiInternal(state);
   state.disbursements.forEach((row) => {
@@ -1196,8 +1223,8 @@ function renderKartuPaguTab(state) {
   </div>`;
 }
 
-function fieldCair(label, attr, value, type) {
-  return `<div class="field"><label>${escapeHtml(label)}</label><input ${attr} ${type ? `type="${type}"` : ""} value="${escapeHtml(value == null ? "" : value)}" /></div>`;
+function fieldCair(label, attr, value, type, hanyaBaca) {
+  return `<div class="field"><label>${escapeHtml(label)}</label><input ${attr} ${type ? `type="${type}"` : ""} value="${escapeHtml(value == null ? "" : value)}" ${hanyaBaca ? "readonly" : ""} /></div>`;
 }
 
 function htmlCatatanPencairan(issues) {
@@ -1261,23 +1288,24 @@ function renderBagianKontrak(contract, state) {
   const s = contract.penyedia || {};
   const sk = contract.skPptk || {};
   const bagian = state.ui.cairKontrakBagian || "paket";
+  const ikutPaket = contract.sourceType === "INTERNAL";
   const isi = bagian === "penyedia" ? `<div class="grid grid-2">
-        ${fieldCair("Penyedia", 'data-cair-penyedia-edit="nama"', s.nama)}
-        ${fieldCair("Direktur", 'data-cair-penyedia-edit="direktur"', s.direktur)}
-        ${fieldCair("Alamat penyedia", 'data-cair-penyedia-edit="alamat"', s.alamat)}
-        ${fieldCair("NPWP penyedia", 'data-cair-penyedia-edit="npwp"', s.npwp)}
+        ${fieldCair("Penyedia", 'data-cair-penyedia-edit="nama"', s.nama, "", ikutPaket)}
+        ${fieldCair("Direktur", 'data-cair-penyedia-edit="direktur"', s.direktur, "", ikutPaket)}
+        ${fieldCair("Alamat penyedia", 'data-cair-penyedia-edit="alamat"', s.alamat, "", ikutPaket)}
+        ${fieldCair("NPWP penyedia", 'data-cair-penyedia-edit="npwp"', s.npwp, "", ikutPaket)}
       </div>`
     : bagian === "pejabat" ? `<div class="grid grid-2">
-        ${fieldCair("Nama PA", 'data-cair-pejabat="paNama"', p.paNama)}
-        ${fieldCair("NIP PA", 'data-cair-pejabat="paNip"', p.paNip)}
-        ${fieldCair("Nama PPK", 'data-cair-pejabat="ppkNama"', p.ppkNama)}
-        ${fieldCair("NIP PPK", 'data-cair-pejabat="ppkNip"', p.ppkNip)}
-        ${fieldCair("Nama PPTK", 'data-cair-pejabat="pptkNama"', p.pptkNama)}
-        ${fieldCair("NIP PPTK", 'data-cair-pejabat="pptkNip"', p.pptkNip)}
-        ${fieldCair("Nama BPP", 'data-cair-pejabat="bppNama"', p.bppNama)}
-        ${fieldCair("NIP BPP", 'data-cair-pejabat="bppNip"', p.bppNip)}
-        ${fieldCair("Nama pengurus barang", 'data-cair-pejabat="pengurusBarangNama"', p.pengurusBarangNama)}
-        ${fieldCair("NIP pengurus barang", 'data-cair-pejabat="pengurusBarangNip"', p.pengurusBarangNip)}
+        ${fieldCair("Nama PA", 'data-cair-pejabat="paNama"', p.paNama, "", ikutPaket)}
+        ${fieldCair("NIP PA", 'data-cair-pejabat="paNip"', p.paNip, "", ikutPaket)}
+        ${fieldCair("Nama PPK", 'data-cair-pejabat="ppkNama"', p.ppkNama, "", ikutPaket)}
+        ${fieldCair("NIP PPK", 'data-cair-pejabat="ppkNip"', p.ppkNip, "", ikutPaket)}
+        ${fieldCair("Nama PPTK", 'data-cair-pejabat="pptkNama"', p.pptkNama, "", ikutPaket)}
+        ${fieldCair("NIP PPTK", 'data-cair-pejabat="pptkNip"', p.pptkNip, "", ikutPaket)}
+        ${fieldCair("Nama BPP", 'data-cair-pejabat="bppNama"', p.bppNama, "", ikutPaket)}
+        ${fieldCair("NIP BPP", 'data-cair-pejabat="bppNip"', p.bppNip, "", ikutPaket)}
+        ${fieldCair("Nama pengurus barang", 'data-cair-pejabat="pengurusBarangNama"', p.pengurusBarangNama, "", ikutPaket)}
+        ${fieldCair("NIP pengurus barang", 'data-cair-pejabat="pengurusBarangNip"', p.pengurusBarangNip, "", ikutPaket)}
       </div>`
     : bagian === "sk" ? `<div class="grid grid-2">
         ${fieldCair("Nomor SK PPTK", 'data-cair-sk="nomorSk"', sk.nomorSk)}
@@ -1285,22 +1313,22 @@ function renderBagianKontrak(contract, state) {
       </div>
       <div class="field"><label>Tentang SK PPTK</label><input data-cair-sk="tentang" value="${escapeHtml(sk.tentang || "")}" /></div>`
     : `<div class="grid grid-2">
-        ${fieldCair("Nama paket", 'data-cair-kontrak="namaPaket"', contract.namaPaket)}
-        ${fieldCair("Nomor kontrak", 'data-cair-kontrak="nomorKontrak"', contract.nomorKontrak)}
-        <div class="field"><label>Jenis kontrak</label><select data-cair-kontrak="jenisKontrak"><option value="SPK" ${contract.jenisKontrak !== "SP" ? "selected" : ""}>SPK</option><option value="SP" ${contract.jenisKontrak === "SP" ? "selected" : ""}>Surat Pesanan</option></select></div>
-        ${fieldCair("Tanggal kontrak", 'data-cair-kontrak="tanggalKontrak"', contract.tanggalKontrak, "date")}
-        ${fieldCair("Tanggal mulai", 'data-cair-kontrak="tanggalMulai"', contract.tanggalMulai, "date")}
-        ${fieldCair("Tanggal selesai", 'data-cair-kontrak="tanggalSelesai"', contract.tanggalSelesai, "date")}
-        ${fieldCair("Kegiatan", 'data-cair-kontrak="kegiatan"', contract.kegiatan)}
-        ${fieldCair("Sub kegiatan", 'data-cair-kontrak="subKegiatan"', contract.subKegiatan)}
-        ${fieldCair("Kode rekening", 'data-cair-kontrak="kodeRekening"', contract.kodeRekening)}
-        ${fieldCair("Sumber dana", 'data-cair-kontrak="sumberDana"', contract.sumberDana)}
-        ${fieldCair("Nilai pagu", 'data-cair-kontrak="nilaiPagu"', contract.nilaiPagu, "number")}
-        ${fieldCair("Nilai kontrak", 'data-cair-kontrak="nilaiKontrak"', contract.nilaiKontrak, "number")}
+        ${fieldCair("Nama paket", 'data-cair-kontrak="namaPaket"', contract.namaPaket, "", ikutPaket)}
+        ${fieldCair("Nomor kontrak", 'data-cair-kontrak="nomorKontrak"', contract.nomorKontrak, "", ikutPaket)}
+        <div class="field"><label>Jenis kontrak</label><select data-cair-kontrak="jenisKontrak" ${ikutPaket ? "disabled" : ""}><option value="SPK" ${contract.jenisKontrak !== "SP" ? "selected" : ""}>SPK</option><option value="SP" ${contract.jenisKontrak === "SP" ? "selected" : ""}>Surat Pesanan</option></select></div>
+        ${fieldCair("Tanggal kontrak", 'data-cair-kontrak="tanggalKontrak"', contract.tanggalKontrak, "date", ikutPaket)}
+        ${fieldCair("Tanggal mulai", 'data-cair-kontrak="tanggalMulai"', contract.tanggalMulai, "date", ikutPaket)}
+        ${fieldCair("Tanggal selesai", 'data-cair-kontrak="tanggalSelesai"', contract.tanggalSelesai, "date", ikutPaket)}
+        ${fieldCair("Kegiatan", 'data-cair-kontrak="kegiatan"', contract.kegiatan, "", ikutPaket)}
+        ${fieldCair("Sub kegiatan", 'data-cair-kontrak="subKegiatan"', contract.subKegiatan, "", ikutPaket)}
+        ${fieldCair("Kode rekening", 'data-cair-kontrak="kodeRekening"', contract.kodeRekening, "", ikutPaket)}
+        ${fieldCair("Sumber dana", 'data-cair-kontrak="sumberDana"', contract.sumberDana, "", ikutPaket)}
+        ${fieldCair("Nilai pagu", 'data-cair-kontrak="nilaiPagu"', contract.nilaiPagu, "number", ikutPaket)}
+        ${fieldCair("Nilai kontrak", 'data-cair-kontrak="nilaiKontrak"', contract.nilaiKontrak, "number", ikutPaket)}
       </div>`;
   return `<div class="card no-print">
       <h3>Kontrak dan pejabat</h3>
-      <p class="muted">Pilih kelompok data agar isian cetak tidak menumpuk ke bawah.</p>
+      <p class="muted">${ikutPaket ? "Kontrak dari aplikasi mengikuti Input Paket dan Master Data. Ubah di sana agar tidak diisi dua kali." : "Pilih kelompok data agar isian cetak tidak menumpuk ke bawah."}</p>
       <div class="field"><label>Kelompok data</label>
         <select data-cair-kontrak-bagian>
           ${BAGIAN_KONTRAK_CAIR.map(([id, nama]) => `<option value="${id}" ${id === bagian ? "selected" : ""}>${escapeHtml(nama)}</option>`).join("")}
@@ -1311,19 +1339,20 @@ function renderBagianKontrak(contract, state) {
 }
 
 function renderBagianItem(contract) {
+  const ikutPaket = contract.sourceType === "INTERNAL";
   const itemRows = (contract.items || []).map((it, idx) => `<tr>
     <td>${idx + 1}</td>
-    <td><input data-cair-item="${idx}" data-cair-item-field="uraian" value="${escapeHtml(it.uraian || "")}" /></td>
-    <td><input data-cair-item="${idx}" data-cair-item-field="spesifikasiTeknis" value="${escapeHtml(it.spesifikasiTeknis || "")}" /></td>
-    <td><input data-cair-item="${idx}" data-cair-item-field="vol" type="number" value="${escapeHtml(it.vol == null ? "" : it.vol)}" /></td>
-    <td><input data-cair-item="${idx}" data-cair-item-field="satuan" value="${escapeHtml(it.satuan || "")}" /></td>
-    <td><input data-cair-item="${idx}" data-cair-item-field="hargaSatuan" type="number" value="${escapeHtml(it.hargaSatuan == null ? "" : it.hargaSatuan)}" /></td>
-    <td><button type="button" class="btn btn-small" data-cair-item-del="${idx}">Hapus</button></td>
+    <td><input data-cair-item="${idx}" data-cair-item-field="uraian" value="${escapeHtml(it.uraian || "")}" ${ikutPaket ? "readonly" : ""} /></td>
+    <td><input data-cair-item="${idx}" data-cair-item-field="spesifikasiTeknis" value="${escapeHtml(it.spesifikasiTeknis || "")}" ${ikutPaket ? "readonly" : ""} /></td>
+    <td><input data-cair-item="${idx}" data-cair-item-field="vol" type="number" value="${escapeHtml(it.vol == null ? "" : it.vol)}" ${ikutPaket ? "readonly" : ""} /></td>
+    <td><input data-cair-item="${idx}" data-cair-item-field="satuan" value="${escapeHtml(it.satuan || "")}" ${ikutPaket ? "readonly" : ""} /></td>
+    <td><input data-cair-item="${idx}" data-cair-item-field="hargaSatuan" type="number" value="${escapeHtml(it.hargaSatuan == null ? "" : it.hargaSatuan)}" ${ikutPaket ? "readonly" : ""} /></td>
+    <td>${ikutPaket ? "" : `<button type="button" class="btn btn-small" data-cair-item-del="${idx}">Hapus</button>`}</td>
   </tr>`).join("");
   return `<div class="card no-print">
-      <div class="toolbar"><h3>Item pekerjaan</h3><button type="button" class="btn" data-cair-item-add>Tambah item</button></div>
+      <div class="toolbar"><h3>Item pekerjaan</h3>${ikutPaket ? `<span class="muted">Item mengikuti Input Paket.</span>` : `<button type="button" class="btn" data-cair-item-add>Tambah item</button>`}</div>
       <table class="data"><thead><tr><th>No</th><th>Uraian</th><th>Spesifikasi</th><th>Vol</th><th>Satuan</th><th>Harga satuan</th><th></th></tr></thead>
-      <tbody>${itemRows || `<tr><td colspan="7">Belum ada item. Tambahkan agar lampiran tidak hanya menampilkan ringkasan paket.</td></tr>`}</tbody></table>
+      <tbody>${itemRows || `<tr><td colspan="7">${ikutPaket ? "Belum ada item pada paket. Isi di Input Paket." : "Belum ada item. Tambahkan agar lampiran tidak hanya menampilkan ringkasan paket."}</td></tr>`}</tbody></table>
     </div>`;
 }
 
@@ -1563,6 +1592,7 @@ function handlePencairanClick(e, state) {
     const disb = disbursementById(state, state.ui.cairDetailId);
     const contract = disb ? kontrakById(state, disb.contractId) : null;
     if (!contract) return true;
+    if (contract.sourceType === "INTERNAL") return true;
     if (!Array.isArray(contract.items)) contract.items = [];
     contract.items.push({ id: "it-" + Date.now(), uraian: "", spesifikasiTeknis: "", vol: 1, satuan: "Unit", hargaSatuan: 0, ongkosKirim: 0, hasilPemeriksaan: "BAIK_SESUAI", catatanPemeriksaan: "" });
     return true;
@@ -1571,6 +1601,7 @@ function handlePencairanClick(e, state) {
   if (hapusItem) {
     const disb = disbursementById(state, state.ui.cairDetailId);
     const contract = disb ? kontrakById(state, disb.contractId) : null;
+    if (contract && contract.sourceType === "INTERNAL") return true;
     if (contract && Array.isArray(contract.items)) contract.items.splice(Number(hapusItem.dataset.cairItemDel), 1);
     return true;
   }
@@ -1669,6 +1700,7 @@ function handlePencairanInput(e, state) {
     if (typeof handleLokasiPencairanInput === "function" && handleLokasiPencairanInput(t, state)) return "quiet";
     const contractEdit = disb ? kontrakById(state, disb.contractId) : null;
     if (contractEdit && t.dataset.cairKontrak) {
+      if (contractEdit.sourceType === "INTERNAL") return true;
       contractEdit[t.dataset.cairKontrak] = t.type === "number" ? Number(t.value) || 0 : t.value;
       if (contractEdit.sourceType !== "INTERNAL" && (t.dataset.cairKontrak === "tanggalKontrak" || t.dataset.cairKontrak === "tanggalSelesai") && contractEdit.tanggalKontrak) {
         const nomorLama = { ...disb.dokumenMeta };
@@ -1682,10 +1714,12 @@ function handlePencairanInput(e, state) {
       return cairPerluGambarUlang(e, t) ? true : "quiet";
     }
     if (contractEdit && t.dataset.cairPenyediaEdit) {
+      if (contractEdit.sourceType === "INTERNAL") return true;
       contractEdit.penyedia[t.dataset.cairPenyediaEdit] = t.value;
       return "quiet";
     }
     if (contractEdit && t.dataset.cairPejabat) {
+      if (contractEdit.sourceType === "INTERNAL") return true;
       contractEdit.pejabat[t.dataset.cairPejabat] = t.value;
       return "quiet";
     }
@@ -1695,6 +1729,7 @@ function handlePencairanInput(e, state) {
       return t.type === "date" ? true : "quiet";
     }
     if (contractEdit && t.dataset.cairItem !== undefined) {
+      if (contractEdit.sourceType === "INTERNAL") return true;
       const item = contractEdit.items[Number(t.dataset.cairItem)];
       if (!item) return true;
       const field = t.dataset.cairItemField;

@@ -181,11 +181,20 @@ function sinkronkanKontrakAktif(state) {
   const jenis = state.kontrakCetak.jenisKontrak === "SP" ? "SP" : "SPK";
   state.kontrakCetak.jenisKontrak = jenis;
   state.kontrak.mode = jenis;
-  state.kontrakCetak.nomorKontrakSpk = rapikanNomorKontrak(state.kontrakCetak.nomorKontrakSpk);
-  state.kontrakCetak.nomorKontrakSp = rapikanNomorKontrak(state.kontrakCetak.nomorKontrakSp);
-  state.kontrak.nomor.spk = jenis === "SP" ? state.kontrakCetak.nomorKontrakSp : state.kontrakCetak.nomorKontrakSpk;
-  if (state.kontrakCetak.tanggalKontrak) state.kontrak.tanggal.spk = state.kontrakCetak.tanggalKontrak;
-  if (state.kontrakCetak.sumberDanaTampil && state.anggaran) state.anggaran.sumberDana = state.kontrakCetak.sumberDanaTampil;
+  if (!state.kontrak.nomor) state.kontrak.nomor = {};
+  if (!state.kontrak.tanggal) state.kontrak.tanggal = {};
+  const nomorPaket = rapikanNomorKontrak(state.kontrak.nomor.spk);
+  if (nomorPaket) {
+    if (jenis === "SP") state.kontrakCetak.nomorKontrakSp = nomorPaket;
+    else state.kontrakCetak.nomorKontrakSpk = nomorPaket;
+  } else {
+    state.kontrakCetak.nomorKontrakSpk = rapikanNomorKontrak(state.kontrakCetak.nomorKontrakSpk);
+    state.kontrakCetak.nomorKontrakSp = rapikanNomorKontrak(state.kontrakCetak.nomorKontrakSp);
+    state.kontrak.nomor.spk = jenis === "SP" ? state.kontrakCetak.nomorKontrakSp : state.kontrakCetak.nomorKontrakSpk;
+  }
+  if (state.kontrak.tanggal.spk) state.kontrakCetak.tanggalKontrak = state.kontrak.tanggal.spk;
+  else if (state.kontrakCetak.tanggalKontrak) state.kontrak.tanggal.spk = state.kontrakCetak.tanggalKontrak;
+  if (state.anggaran && state.anggaran.sumberDana) state.kontrakCetak.sumberDanaTampil = state.anggaran.sumberDana;
 }
 
 function teksKontrakGabungan(data, hasil) {
@@ -400,12 +409,13 @@ function renderKontrakCetakToolbar(state) {
       <button type="button" class="btn ${jenis === "SPK" ? "btn-primary" : ""}" data-jenis-kontrak="SPK">SPK — Pengadaan Langsung</button>
       <button type="button" class="btn ${jenis === "SP" ? "btn-primary" : ""}" data-jenis-kontrak="SP">SP — E-Purchasing</button>
     </div>
+    <p class="muted">Nomor, tanggal, dan sumber dana mengikuti Input Paket dan DPA. Ubah di sana agar tidak diisi dua kali.</p>
     <div class="grid grid-4">
-      <div class="field"><label>Nomor SPK</label><input data-path="kontrakCetak.nomorKontrakSpk" value="${escapeHtml(cfg.nomorKontrakSpk || "")}" /></div>
-      <div class="field"><label>Nomor SP</label><input data-path="kontrakCetak.nomorKontrakSp" value="${escapeHtml(cfg.nomorKontrakSp || "")}" /></div>
-      <div class="field"><label>Tanggal kontrak</label><input data-path="kontrakCetak.tanggalKontrak" type="date" value="${escapeHtml(cfg.tanggalKontrak || "")}" /></div>
+      <div class="field"><label>Nomor SPK</label><input value="${escapeHtml(cfg.nomorKontrakSpk || "")}" readonly /></div>
+      <div class="field"><label>Nomor SP</label><input value="${escapeHtml(cfg.nomorKontrakSp || "")}" readonly /></div>
+      <div class="field"><label>Tanggal kontrak</label><input type="date" value="${escapeHtml(cfg.tanggalKontrak || "")}" readonly /></div>
       <div class="field"><label>Dasar denda</label><select data-path="kontrakCetak.dasarPengenaanDenda"><option value="TOTAL_KONTRAK" ${cfg.dasarPengenaanDenda !== "BAGIAN_KONTRAK" ? "selected" : ""}>Total nilai kontrak</option><option value="BAGIAN_KONTRAK" ${cfg.dasarPengenaanDenda === "BAGIAN_KONTRAK" ? "selected" : ""}>Bagian kontrak yang terlambat</option></select></div>
-      <div class="field"><label>Sumber dana</label><input data-path="kontrakCetak.sumberDanaTampil" value="${escapeHtml(cfg.sumberDanaTampil || "")}" /></div>
+      <div class="field"><label>Sumber dana</label><input value="${escapeHtml(cfg.sumberDanaTampil || "")}" readonly /></div>
       <div class="field"><label>PPh 23 (%)</label><input data-path="kontrakCetak.persenPph23" type="number" value="${escapeHtml(cfg.persenPph23)}" /></div>
       <div class="field"><label>Ukuran kertas</label><select data-path="kontrakCetak.ukuranKertas"><option value="A4" ${cfg.ukuranKertas !== "F4" ? "selected" : ""}>A4</option><option value="F4" ${cfg.ukuranKertas === "F4" ? "selected" : ""}>F4 / Folio</option></select></div>
     </div>

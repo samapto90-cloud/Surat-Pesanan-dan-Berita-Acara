@@ -51,8 +51,8 @@ function koreksiPaperClass(state) {
   return ("paper-ka" + f4 + land).trim();
 }
 
-function field(path, label, value, type = "text") {
-  return `<div class="field"><label>${label}</label><input data-path="${path}" type="${type}" value="${escapeHtml(value)}" /></div>`;
+function field(path, label, value, type = "text", hanyaBaca) {
+  return `<div class="field"><label>${label}</label><input data-path="${path}" type="${type}" value="${escapeHtml(value)}" ${hanyaBaca ? "readonly" : ""} /></div>`;
 }
 
 function applyRoleChrome() {
@@ -116,8 +116,12 @@ function navigate(page) {
   }
   if (page === "admin") {
     view.innerHTML = `<div class="card">Memuat panel admin...</div>`;
-    renderAdminPage().then((html) => { if (state.ui.page === "admin") view.innerHTML = html; }).catch((err) => { view.innerHTML = `<div class="card">${escapeHtml(err.message)}</div>`; });
+    renderAdminPage().then((html) => {
+      if (state.ui.page === "admin") view.innerHTML = html;
+      applyRoleChrome();
+    }).catch((err) => { view.innerHTML = `<div class="card">${escapeHtml(err.message)}</div>`; });
   }
+  applyRoleChrome();
 }
 
 function dashboardBayarRows() {
@@ -378,7 +382,7 @@ function renderDpaPage() {
             <li>Pagu DPA: ${formatRupiah(a.pagu)}</li>
             <li>Kode RUP: ${escapeHtml(a.kodeRup)}</li>
           </ul>
-          <div class="row-actions" style="margin-top:12px"><button type="button" class="btn" data-nav="master">Ubah data anggaran</button></div>
+          <div class="row-actions" style="margin-top:12px"><button type="button" class="btn" data-nav="input">Ubah pagu di Input Paket</button></div>
         </div>
         <div class="card">
           <h3>Catatan rujukan</h3>
@@ -427,28 +431,36 @@ function renderMaster() {
     <div class="grid grid-2">${pejabat}</div>
     <div class="grid grid-2">
       <div class="card"><h3>Penyedia</h3>
-        ${field("rekanan.nama", "Nama perusahaan", state.rekanan.nama)}
-        ${field("rekanan.direktur", "Direktur", state.rekanan.direktur)}
-        ${field("rekanan.jabatan", "Jabatan", state.rekanan.jabatan)}
-        ${field("rekanan.alamat", "Alamat", state.rekanan.alamat)}
-        ${field("rekanan.npwp", "NPWP", state.rekanan.npwp)}
+        <p class="muted">Penyedia paket yang sedang dibuka diisi di Input Paket. Bank dan nomor rekening tetap di sini karena dipakai pada pencairan.</p>
+        <ul class="ref-list">
+          <li>Nama: ${escapeHtml(state.rekanan.nama || "-")}</li>
+          <li>Direktur: ${escapeHtml(state.rekanan.direktur || "-")}</li>
+          <li>Jabatan: ${escapeHtml(state.rekanan.jabatan || "-")}</li>
+          <li>NPWP: ${escapeHtml(state.rekanan.npwp || "-")}</li>
+          <li>Alamat: ${escapeHtml(state.rekanan.alamat || "-")}</li>
+        </ul>
+        <div class="row-actions" style="margin:12px 0"><button type="button" class="btn" data-nav="input">Ubah penyedia di Input Paket</button></div>
         <div class="field"><label>Status PKP</label><select data-path="rekanan.statusPkp"><option value="" ${!state.rekanan.statusPkp ? "selected" : ""}>Belum dipilih</option><option value="NON_PKP" ${state.rekanan.statusPkp === "NON_PKP" ? "selected" : ""}>Non-PKP</option><option value="PKP" ${state.rekanan.statusPkp === "PKP" ? "selected" : ""}>PKP</option></select></div>
         ${field("rekanan.bank", "Bank", state.rekanan.bank)}
         ${field("rekanan.noRek", "Nomor rekening", state.rekanan.noRek)}
       </div>
       <div class="card"><h3>Anggaran / DPA</h3>
-        <p class="muted">${hasDpaFile(state) ? "Rujukan terunggah: " + daftarDpa(state).length + " berkas" : "Belum ada berkas DPA rujukan."}</p>
-        <div class="row-actions" style="margin-bottom:12px"><button type="button" class="btn" data-nav="dpa">${hasDpaFile(state) ? "Buka rujukan DPA" : "Unggah DPA"}</button></div>
-        ${field("anggaran.sumberDana", "Sumber dana", state.anggaran.sumberDana)}
-        ${field("anggaran.kegiatan", "Kegiatan", state.anggaran.kegiatan)}
-        ${field("anggaran.subKegiatan", "Sub kegiatan", state.anggaran.subKegiatan)}
-        ${field("anggaran.kodeRekening", "Kode rekening", state.anggaran.kodeRekening)}
-        ${field("anggaran.uraianBelanja", "Uraian belanja", state.anggaran.uraianBelanja)}
-        ${field("anggaran.pekerjaan", "Pekerjaan", state.anggaran.pekerjaan || "")}
-        ${field("anggaran.pagu", "Pagu DPA", state.anggaran.pagu, "number")}
-        ${field("anggaran.kodeRup", "Kode RUP", state.anggaran.kodeRup)}
-        ${field("anggaran.noSk", "Nomor SK", state.anggaran.noSk)}
-        ${field("anggaran.tglSk", "Tanggal SK", state.anggaran.tglSk, "date")}
+        <p class="muted">${hasDpaFile(state) ? "Rujukan terunggah: " + daftarDpa(state).length + " berkas. Nilai di bawah mengikuti pilihan pagu paket dan berkas DPA." : "Belum ada berkas DPA rujukan."}</p>
+        <div class="row-actions" style="margin-bottom:12px">
+          <button type="button" class="btn" data-nav="dpa">${hasDpaFile(state) ? "Buka rujukan DPA" : "Unggah DPA"}</button>
+          <button type="button" class="btn" data-nav="input">Pilih pagu di Input Paket</button>
+        </div>
+        ${typeof peringatanAnggaranPaket === "function" && peringatanAnggaranPaket(state) ? `<p class="muted">${escapeHtml(peringatanAnggaranPaket(state))}</p>` : ""}
+        <ul class="ref-list">
+          <li>Sumber dana: ${escapeHtml(state.anggaran.sumberDana || "-")}</li>
+          <li>Kegiatan: ${escapeHtml(state.anggaran.kegiatan || "-")}</li>
+          <li>Sub kegiatan: ${escapeHtml(state.anggaran.subKegiatan || "-")}</li>
+          <li>Kode rekening: ${escapeHtml(typeof labelRekeningAnggaran === "function" ? labelRekeningAnggaran(state.anggaran) : (state.anggaran.kodeRekening || "-"))}</li>
+          <li>Uraian belanja: ${escapeHtml(state.anggaran.uraianBelanja || "-")}</li>
+          <li>Pekerjaan: ${escapeHtml((typeof labelPekerjaanAnggaran === "function" ? labelPekerjaanAnggaran(state.anggaran) : state.anggaran.pekerjaan) || "-")}</li>
+          <li>Pagu DPA: ${formatRupiah(state.anggaran.pagu)}</li>
+          <li>Kode RUP: ${escapeHtml(state.anggaran.kodeRup || "-")}</li>
+        </ul>
       </div>
     </div>
   </div>`;
@@ -1763,7 +1775,7 @@ function pakaiDpaDoc(id) {
   } else {
     if (row.subKegiatan) state.anggaran.subKegiatan = row.subKegiatan;
     if (row.kegiatan) state.anggaran.kegiatan = row.kegiatan;
-    if (Number(row.pagu) > 0) state.anggaran.pagu = Number(row.pagu);
+    if (row.pagu != null && row.pagu !== "") state.anggaran.pagu = Number(row.pagu) || 0;
   }
   state.dpa.selectedId = id;
   persist();
