@@ -687,6 +687,124 @@ function skPptkDariPilihan(state, pilihan) {
   };
 }
 
+function penyediaBaru(sumber) {
+  const s = sumber || {};
+  const status = s.statusPkp === "PKP" || s.statusPkp === "NON_PKP" ? s.statusPkp : "";
+  return {
+    id: String(s.id || ("py-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6))),
+    nama: s.nama || "",
+    direktur: s.direktur || "",
+    jabatan: s.jabatan || "Direktur",
+    alamat: s.alamat || "",
+    npwp: s.npwp || "",
+    statusPkp: status,
+    bank: s.bank || "",
+    noRek: s.noRek || ""
+  };
+}
+
+function salinPenyediaKeRekanan(penyedia) {
+  const p = penyediaBaru(penyedia);
+  return {
+    nama: p.nama,
+    direktur: p.direktur,
+    jabatan: p.jabatan,
+    alamat: p.alamat,
+    npwp: p.npwp,
+    statusPkp: p.statusPkp,
+    bank: p.bank,
+    noRek: p.noRek
+  };
+}
+
+function daftarPenyedia(state) {
+  return ((state && state.daftarPenyedia) || []).filter(Boolean);
+}
+
+function penyediaById(state, id) {
+  const daftar = daftarPenyedia(state);
+  return daftar.find((row) => row.id === id) || daftar[0] || penyediaBaru((state && state.rekanan) || {});
+}
+
+function pastikanPenyediaId(state, id) {
+  const daftar = daftarPenyedia(state);
+  if (daftar.find((row) => row.id === id)) return id;
+  return (daftar[0] && daftar[0].id) || "";
+}
+
+function labelPenyedia(row, idx) {
+  const nama = String((row && row.nama) || "").trim();
+  const npwp = String((row && row.npwp) || "").trim();
+  if (nama && npwp) return nama + " · " + npwp;
+  if (nama) return nama;
+  return "Penyedia " + ((idx || 0) + 1) + " belum diisi";
+}
+
+function ensureDaftarPenyedia(state) {
+  if (!state.rekanan || typeof state.rekanan !== "object") state.rekanan = getDefaultState().rekanan;
+  const lama = Array.isArray(state.daftarPenyedia) ? state.daftarPenyedia.filter(Boolean) : [];
+  if (!lama.length) {
+    state.daftarPenyedia = [penyediaBaru(Object.assign({}, state.rekanan, { id: state.rekanan.id || "py-1" }))];
+  } else {
+    state.daftarPenyedia = lama.map((row, idx) => penyediaBaru(Object.assign({}, row, {
+      id: row && row.id ? row.id : ("py-" + (idx + 1))
+    })));
+  }
+  if (!state.daftarPenyedia.length) state.daftarPenyedia = [penyediaBaru({ id: "py-1" })];
+  if (!state.penyediaId) state.penyediaId = state.daftarPenyedia[0].id;
+  state.penyediaId = pastikanPenyediaId(state, state.penyediaId);
+  (state.paketList || []).forEach((paket) => {
+    paket.penyediaId = pastikanPenyediaId(state, paket.penyediaId || state.penyediaId);
+  });
+  const aktif = (state.paketList || []).find((paket) => state.ui && paket.id === state.ui.selectedPaketId);
+  if (aktif) state.penyediaId = pastikanPenyediaId(state, aktif.penyediaId);
+  terapkanPenyediaPaket(state);
+}
+
+function terapkanPenyediaPaket(state) {
+  if (!Array.isArray(state.daftarPenyedia) || !state.daftarPenyedia.length) return;
+  state.penyediaId = pastikanPenyediaId(state, state.penyediaId);
+  state.rekanan = salinPenyediaKeRekanan(penyediaById(state, state.penyediaId));
+  const aktif = (state.paketList || []).find((paket) => state.ui && paket.id === state.ui.selectedPaketId);
+  if (aktif) aktif.penyediaId = state.penyediaId;
+  if (state.spmk && state.rekanan.jabatan) state.spmk.jabatanDirekturPenyedia = state.rekanan.jabatan;
+}
+
+function pilihPenyediaPaket(state, id) {
+  ensureDaftarPenyedia(state);
+  state.penyediaId = pastikanPenyediaId(state, id);
+  terapkanPenyediaPaket(state);
+}
+
+function tambahPenyedia(state) {
+  ensureDaftarPenyedia(state);
+  const row = penyediaBaru({});
+  state.daftarPenyedia.push(row);
+  return row;
+}
+
+function hapusPenyedia(state, id) {
+  ensureDaftarPenyedia(state);
+  if (state.daftarPenyedia.length <= 1) return false;
+  state.daftarPenyedia = state.daftarPenyedia.filter((row) => row.id !== id);
+  (state.paketList || []).forEach((paket) => {
+    paket.penyediaId = pastikanPenyediaId(state, paket.penyediaId);
+  });
+  state.penyediaId = pastikanPenyediaId(state, state.penyediaId);
+  terapkanPenyediaPaket(state);
+  return true;
+}
+
+function segarkanPenyediaDariKatalog(state) {
+  ensureDaftarPenyedia(state);
+}
+
+function penyediaDariPaket(state, paket) {
+  const id = (paket && paket.penyediaId) || (state && state.penyediaId);
+  if (daftarPenyedia(state).length) return salinPenyediaKeRekanan(penyediaById(state, id));
+  return salinPenyediaKeRekanan((state && state.rekanan) || {});
+}
+
 function syncActivePaket(state) {
   if (!state.paketList || !state.paketList.length) return;
   const row = state.paketList.find((p) => p.id === state.ui.selectedPaketId) || state.paketList[0];
@@ -694,6 +812,7 @@ function syncActivePaket(state) {
   row.pencairan = state.pencairan;
   row.anggaran = salinAnggaran(state.anggaran);
   if (typeof pastikanPilihanPejabat === "function") row.pejabatPilihan = pastikanPilihanPejabat(state, state.pejabatPilihan);
+  if (typeof pastikanPenyediaId === "function") row.penyediaId = pastikanPenyediaId(state, state.penyediaId);
   state.ui.selectedPaketId = row.id;
 }
 
@@ -709,6 +828,11 @@ function loadPaket(state, id) {
     ensureDaftarPejabat(state);
     state.pejabatPilihan = pastikanPilihanPejabat(state, row.pejabatPilihan);
     terapkanPejabatPaket(state);
+  }
+  if (typeof ensureDaftarPenyedia === "function") {
+    ensureDaftarPenyedia(state);
+    state.penyediaId = pastikanPenyediaId(state, row.penyediaId);
+    terapkanPenyediaPaket(state);
   }
   state.ui.selectedTerminIdx = 0;
 }
@@ -748,6 +872,10 @@ function hapusPaketById(state, id, opsi) {
     state.pejabatPilihan = pastikanPilihanPejabat(state, next.pejabatPilihan);
     terapkanPejabatPaket(state);
   }
+  if (typeof ensureDaftarPenyedia === "function") {
+    state.penyediaId = pastikanPenyediaId(state, next.penyediaId);
+    terapkanPenyediaPaket(state);
+  }
   state.ui.selectedTerminIdx = 0;
   return paket;
 }
@@ -780,7 +908,8 @@ function createPaket(state) {
       noSk: state.anggaran && state.anggaran.noSk,
       tglSk: state.anggaran && state.anggaran.tglSk
     }),
-    pejabatPilihan: typeof pastikanPilihanPejabat === "function" ? pastikanPilihanPejabat(state, state.pejabatPilihan) : undefined
+    pejabatPilihan: typeof pastikanPilihanPejabat === "function" ? pastikanPilihanPejabat(state, state.pejabatPilihan) : undefined,
+    penyediaId: typeof pastikanPenyediaId === "function" ? pastikanPenyediaId(state, state.penyediaId) : undefined
   };
   state.paketList.push(paket);
   loadPaket(state, paket.id);
@@ -1418,6 +1547,7 @@ function ensureStateShape(state) {
   ensureSpmkShape(state);
   ensurePdnShape(state);
   if (typeof ensureDaftarPejabat === "function") ensureDaftarPejabat(state);
+  if (typeof ensureDaftarPenyedia === "function") ensureDaftarPenyedia(state);
   if (typeof ensurePencairanShape === "function") ensurePencairanShape(state);
   if (!Array.isArray(state.paketList) || !state.paketList.length) {
     state.paketList = [{
@@ -1425,7 +1555,8 @@ function ensureStateShape(state) {
       kontrak: state.kontrak,
       pencairan: state.pencairan,
       anggaran: salinAnggaran(state.anggaran),
-      pejabatPilihan: typeof pastikanPilihanPejabat === "function" ? pastikanPilihanPejabat(state, state.pejabatPilihan) : undefined
+      pejabatPilihan: typeof pastikanPilihanPejabat === "function" ? pastikanPilihanPejabat(state, state.pejabatPilihan) : undefined,
+      penyediaId: typeof pastikanPenyediaId === "function" ? pastikanPenyediaId(state, state.penyediaId) : undefined
     }];
   }
   if (!state.ui.selectedPaketId || !state.paketList.find((p) => p.id === state.ui.selectedPaketId)) {
@@ -1440,6 +1571,7 @@ function ensureStateShape(state) {
     if (!paket.anggaran || typeof paket.anggaran !== "object") paket.anggaran = salinAnggaran(state.anggaran);
     else paket.anggaran = salinAnggaran(paket.anggaran);
     if (typeof pastikanPilihanPejabat === "function") paket.pejabatPilihan = pastikanPilihanPejabat(state, paket.pejabatPilihan || state.pejabatPilihan);
+    if (typeof pastikanPenyediaId === "function") paket.penyediaId = pastikanPenyediaId(state, paket.penyediaId || state.penyediaId);
   });
   state.kontrak = active.kontrak;
   state.pencairan = active.pencairan;
@@ -1447,6 +1579,10 @@ function ensureStateShape(state) {
   if (typeof ensureDaftarPejabat === "function") {
     state.pejabatPilihan = pastikanPilihanPejabat(state, active.pejabatPilihan || state.pejabatPilihan);
     terapkanPejabatPaket(state);
+  }
+  if (typeof ensureDaftarPenyedia === "function") {
+    state.penyediaId = pastikanPenyediaId(state, active.penyediaId || state.penyediaId);
+    terapkanPenyediaPaket(state);
   }
   if (Array.isArray(state.pencairan)) {
     state.pencairan.forEach((tr) => {
@@ -1487,6 +1623,7 @@ function ensureKoreksiShape(state) {
   if (typeof ensureDaftarPejabat === "function") ensureDaftarPejabat(state);
   if (!state.rekanan) state.rekanan = fresh.rekanan;
   if (!state.rekanan.statusPkp) state.rekanan.statusPkp = "";
+  if (typeof ensureDaftarPenyedia === "function") ensureDaftarPenyedia(state);
   if (!state.anggaran || typeof state.anggaran !== "object") state.anggaran = fresh.anggaran;
   if (!state.kontrak) state.kontrak = fresh.kontrak;
   if (!state.kontrak.nomor) state.kontrak.nomor = fresh.kontrak.nomor;
@@ -1821,6 +1958,8 @@ function siapkanTahunBaru(state, year) {
   });
   state.dpa = emptyDpa();
   state.rekanan = { nama: "", direktur: "", jabatan: "Direktur", alamat: "", npwp: "", statusPkp: "", bank: "", noRek: "" };
+  state.daftarPenyedia = [penyediaBaru({ id: "py-1" })];
+  state.penyediaId = "py-1";
   fresh.kontrak.namaPaket = "Paket baru 1";
   fresh.kontrak.objekPekerjaan = "";
   fresh.kontrak.items = [];
@@ -1837,7 +1976,8 @@ function siapkanTahunBaru(state, year) {
     id: "paket-1",
     kontrak: state.kontrak,
     pencairan: state.pencairan,
-    anggaran: salinAnggaran(state.anggaran)
+    anggaran: salinAnggaran(state.anggaran),
+    penyediaId: "py-1"
   }];
   if (state.ui) state.ui.selectedPaketId = "paket-1";
   state.unifiedContracts = [];
@@ -2046,7 +2186,7 @@ function runGuardrails(state) {
       issues.push({ level: "warn", title: "Nomor SK " + (orang.jabatan || peran) + " belum diisi", detail: "Isi nomor SK penetapan di Master Data. SPMK dan pencairan membaca nomor itu." });
     }
   });
-  if (!state.rekanan.npwp) issues.push({ level: "warn", title: "NPWP penyedia belum diisi", detail: "Lengkapi master data penyedia." });
+  if (!state.rekanan.npwp) issues.push({ level: "warn", title: "NPWP penyedia belum diisi", detail: "Lengkapi NPWP penyedia di Master Data, lalu pilih penyedia itu di Input Paket." });
   const nomorMap = {};
   const addNo = (label, no) => {
     const clean = String(no || "").trim();

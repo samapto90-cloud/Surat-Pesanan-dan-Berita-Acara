@@ -141,7 +141,7 @@ function nilaiPaketDariState(paket) {
 function kontrakDariPaket(state, paket) {
   const k = paket.kontrak || {};
   const a = typeof anggaranPaket === "function" ? anggaranPaket(state, paket) : (state.anggaran || {});
-  const r = state.rekanan || {};
+  const r = typeof penyediaDariPaket === "function" ? penyediaDariPaket(state, paket) : (state.rekanan || {});
   return {
     id: "uc-" + paket.id,
     sourceType: "INTERNAL",
@@ -167,7 +167,10 @@ function kontrakDariPaket(state, paket) {
       direktur: r.direktur || "",
       jabatan: r.jabatan || "Direktur",
       alamat: r.alamat || "",
-      npwp: r.npwp || ""
+      npwp: r.npwp || "",
+      statusPkp: r.statusPkp || "",
+      bank: r.bank || "",
+      noRek: r.noRek || ""
     },
     pejabat: pejabatDariMaster(state, paket),
     skPptk: typeof skPptkDariPilihan === "function" ? skPptkDariPilihan(state, paket && paket.pejabatPilihan) : defaultSkPptk(),
@@ -736,7 +739,9 @@ function stateCetakDariKontrak(appState, contract, disb) {
     jabatan: contract.penyedia.jabatan || "Direktur",
     alamat: contract.penyedia.alamat,
     npwp: contract.penyedia.npwp,
-    statusPkp: "NON_PKP"
+    statusPkp: contract.penyedia.statusPkp || "NON_PKP",
+    bank: contract.penyedia.bank || "",
+    noRek: contract.penyedia.noRek || ""
   };
   clone.pejabat = clone.pejabat || {};
   clone.pejabat.pa = { ...(clone.pejabat.pa || {}), nama: contract.pejabat.paNama, nip: contract.pejabat.paNip };

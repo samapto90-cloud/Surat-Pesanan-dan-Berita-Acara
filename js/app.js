@@ -8,7 +8,7 @@ let session = null;
 const titles = {
   dashboard: ["Dashboard", "Ringkasan paket, kontrak, dan pembayaran"],
   dpa: ["Rujukan DPA", "Unggah dokumen anggaran untuk dicek saat menyusun SP dan BA"],
-  master: ["Master Data", "Identitas dinas, daftar pejabat, SK penetapan, dan rekening penyedia"],
+  master: ["Master Data", "Identitas dinas, daftar pejabat, SK penetapan, dan daftar penyedia"],
   input: ["Input Paket", "Isi paket dari INAPROC, pencatatan non-tender, atau SPSE"],
   kontrak: ["Dokumen Kontrak", "Pilih nomor kontrak, lalu buka HPS dan berita acara"],
   pencairan: ["Pencairan & Pembayaran", "Register pembayaran internal dan eksternal"],
@@ -87,6 +87,7 @@ function navigate(page) {
   document.getElementById("btn-save").hidden = !canEditPage(auth, session, page);
   const view = document.getElementById("view");
   view.classList.toggle("readonly", !canEditPage(auth, session, page));
+  view.scrollTop = 0;
   if (page === "dashboard") view.innerHTML = renderDashboard();
   if (page === "dpa") view.innerHTML = renderDpaPage();
   if (page === "master") view.innerHTML = renderMaster();
@@ -427,8 +428,33 @@ function renderKartuPejabatMaster(peran, orang, idx, canEdit) {
   </div>`;
 }
 
+function renderKartuPenyediaMaster(orang, idx, canEdit) {
+  const path = "daftarPenyedia." + idx;
+  return `<div class="card">
+    <div class="row-actions" style="justify-content:space-between">
+      <h3>Penyedia ${idx + 1}</h3>
+      ${canEdit && daftarPenyedia(state).length > 1 ? `<button type="button" class="btn btn-small btn-danger" data-hapus-penyedia="${escapeHtml(orang.id)}">Hapus</button>` : ""}
+    </div>
+    ${field(path + ".nama", "Nama penyedia", orang.nama)}
+    ${field(path + ".direktur", "Direktur atau penanggung jawab", orang.direktur)}
+    ${field(path + ".jabatan", "Jabatan", orang.jabatan)}
+    ${field(path + ".alamat", "Alamat", orang.alamat)}
+    ${field(path + ".npwp", "NPWP", orang.npwp)}
+    <div class="field"><label>Status PKP</label>
+      <select data-path="${path}.statusPkp">
+        <option value="" ${!orang.statusPkp ? "selected" : ""}>Belum dipilih</option>
+        <option value="NON_PKP" ${orang.statusPkp === "NON_PKP" ? "selected" : ""}>Non-PKP</option>
+        <option value="PKP" ${orang.statusPkp === "PKP" ? "selected" : ""}>PKP</option>
+      </select>
+    </div>
+    ${field(path + ".bank", "Bank", orang.bank)}
+    ${field(path + ".noRek", "Nomor rekening", orang.noRek)}
+  </div>`;
+}
+
 function renderMaster() {
   if (typeof ensureDaftarPejabat === "function") ensureDaftarPejabat(state);
+  if (typeof ensureDaftarPenyedia === "function") ensureDaftarPenyedia(state);
   const canEdit = canEditPage(auth, session, "master");
   const pejabat = PERAN_PEJABAT.map((meta) => {
     const daftar = daftarOrangPejabat(state, meta.id);
@@ -447,7 +473,7 @@ function renderMaster() {
   return `<div class="grid">
     <div class="card">
       <h3>Fungsi Master Data</h3>
-      <p class="muted">Master Data menyimpan data yang dipakai bersama oleh semua paket: identitas dinas, daftar pejabat beserta nomor SK penetapan, dan rekening penyedia untuk pencairan. Admin dan Operator mengisi daftar ini. Pemeriksa tidak membuka Master Data. Pilihan pejabat untuk satu paket dilakukan di Input Paket, lalu dokumen dan pencairan mengikuti pilihan itu.</p>
+      <p class="muted">Master Data menyimpan data yang dipakai bersama oleh semua paket: identitas dinas, daftar pejabat beserta nomor SK penetapan, daftar penyedia beserta NPWP, status PKP, bank, dan rekening, serta ringkasan DPA. Admin dan Operator mengisi daftar ini. Pemeriksa tidak membuka Master Data. Pilihan pejabat dan penyedia untuk satu paket dilakukan di Input Paket, lalu dokumen dan pencairan mengikuti pilihan itu. Nilai anggaran tidak diketik di sini; pagu dipilih dari DPA yang sudah diunggah.</p>
     </div>
     <div class="card"><h3>Identitas OPD</h3><div class="grid grid-3">
       ${field("opd.pemda", "Pemerintah daerah", state.opd.pemda)}
@@ -465,21 +491,17 @@ function renderMaster() {
     ${state.opd.logoDataUrl ? `<div class="row-actions"><img src="${state.opd.logoDataUrl}" alt="Logo terunggah" style="height:56px" /><button type="button" class="btn btn-small" id="btn-logo-remove">Hapus logo</button></div>` : `<p class="muted">Jika logo belum diunggah, kop memakai lambang dari kop dinas.</p>`}
     </div>
     ${pejabat}
-    <div class="grid grid-2">
-      <div class="card"><h3>Penyedia</h3>
-        <p class="muted">Penyedia paket yang sedang dibuka diisi di Input Paket. Bank dan nomor rekening tetap di sini karena dipakai pada pencairan.</p>
-        <ul class="ref-list">
-          <li>Nama: ${escapeHtml(state.rekanan.nama || "-")}</li>
-          <li>Direktur: ${escapeHtml(state.rekanan.direktur || "-")}</li>
-          <li>Jabatan: ${escapeHtml(state.rekanan.jabatan || "-")}</li>
-          <li>NPWP: ${escapeHtml(state.rekanan.npwp || "-")}</li>
-          <li>Alamat: ${escapeHtml(state.rekanan.alamat || "-")}</li>
-        </ul>
-        <div class="row-actions" style="margin:12px 0"><button type="button" class="btn" data-nav="input">Ubah penyedia di Input Paket</button></div>
-        <div class="field"><label>Status PKP</label><select data-path="rekanan.statusPkp"><option value="" ${!state.rekanan.statusPkp ? "selected" : ""}>Belum dipilih</option><option value="NON_PKP" ${state.rekanan.statusPkp === "NON_PKP" ? "selected" : ""}>Non-PKP</option><option value="PKP" ${state.rekanan.statusPkp === "PKP" ? "selected" : ""}>PKP</option></select></div>
-        ${field("rekanan.bank", "Bank", state.rekanan.bank)}
-        ${field("rekanan.noRek", "Nomor rekening", state.rekanan.noRek)}
+    <div class="card">
+      <div class="row-actions" style="justify-content:space-between">
+        <div>
+          <h3>Daftar penyedia</h3>
+          <p class="muted">Setiap penyedia diisi sekali di sini, termasuk NPWP, status PKP, bank, dan rekening. Paket hanya memilih penyedia yang sudah ada, jadi data tidak diketik ulang.</p>
+        </div>
+        ${canEdit ? `<button type="button" class="btn" data-tambah-penyedia>Tambah penyedia</button>` : ""}
       </div>
+      <div class="grid grid-2">${daftarPenyedia(state).map((orang, idx) => renderKartuPenyediaMaster(orang, idx, canEdit)).join("")}</div>
+    </div>
+    <div class="grid grid-2">
       <div class="card"><h3>Anggaran / DPA</h3>
         <p class="muted">${hasDpaFile(state) ? "Rujukan terunggah: " + daftarDpa(state).length + " berkas. Nilai di bawah mengikuti pilihan pagu paket dan berkas DPA." : "Belum ada berkas DPA rujukan."}</p>
         <div class="row-actions" style="margin-bottom:12px">
@@ -913,6 +935,23 @@ document.addEventListener("click", (e) => {
     persist();
     navigate("master");
     toast("Pejabat dihapus dari daftar.");
+    return;
+  }
+  if (e.target.closest("[data-tambah-penyedia]")) {
+    if (session && !canEditPage(auth, session, "master")) return;
+    tambahPenyedia(state);
+    persist();
+    navigate("master");
+    toast("Penyedia ditambahkan. Isi nama, NPWP, status PKP, dan rekening.");
+    return;
+  }
+  if (e.target.closest("[data-hapus-penyedia]")) {
+    if (session && !canEditPage(auth, session, "master")) return;
+    const btn = e.target.closest("[data-hapus-penyedia]");
+    if (!hapusPenyedia(state, btn.dataset.hapusPenyedia)) return toast("Minimal satu penyedia.");
+    persist();
+    navigate("master");
+    toast("Penyedia dihapus dari daftar.");
     return;
   }
   if (e.target.id === "btn-add-paket") {
@@ -1598,6 +1637,13 @@ document.addEventListener("change", (e) => {
     navigate("input");
     return;
   }
+  if (t.dataset.pilihPenyedia != null && t.dataset.pilihPenyedia !== undefined && t.hasAttribute("data-pilih-penyedia")) {
+    if (session && !canEditPage(auth, session, "input")) return;
+    pilihPenyediaPaket(state, t.value);
+    persist();
+    navigate("input");
+    return;
+  }
   if (session && !canEditPage(auth, session, state.ui.page) && t.id !== "year-switch") return;
   if (t.dataset.path) {
     let val = t.type === "checkbox" ? t.checked : t.value;
@@ -1624,6 +1670,7 @@ document.addEventListener("change", (e) => {
     if (String(t.dataset.path || "").indexOf("spmk.") === 0 && typeof sinkronkanSpmk === "function") sinkronkanSpmk(state);
     if (String(t.dataset.path || "").indexOf("pdn.") === 0 && typeof sinkronkanPdn === "function") sinkronkanPdn(state);
     if (String(t.dataset.path || "").indexOf("daftarPejabat.") === 0 && typeof segarkanPejabatDariKatalog === "function") segarkanPejabatDariKatalog(state);
+    if (String(t.dataset.path || "").indexOf("daftarPenyedia.") === 0 && typeof segarkanPenyediaDariKatalog === "function") segarkanPenyediaDariKatalog(state);
     persist();
     setTimeout(() => navigate(state.ui.page), 0);
   }
