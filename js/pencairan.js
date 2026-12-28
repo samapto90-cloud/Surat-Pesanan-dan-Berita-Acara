@@ -237,6 +237,57 @@ function dokumenMetaDariTanggal(prefix, tanggalKontrak, tanggalSelesai) {
   };
 }
 
+const TANGGAL_DOKUMEN_KONTRAK = ["tanggalSppbj", "tanggalSpPdn", "tanggalSpmk"];
+const TANGGAL_DOKUMEN_SELESAI = ["tanggalPpbj", "tanggalBapp", "tanggalBast", "tanggalBaPeny", "tanggalLampBaPeny", "tanggalBaPemAdm", "tanggalBaPemb", "tanggalLembarPenyerahan", "tanggalKartuKendali", "tanggalBuktiKas", "tanggalResume"];
+const NOMOR_DOKUMEN_OTOMATIS = ["nomorSppbj", "nomorSpPdn", "nomorSpmk", "nomorPpbj", "nomorBapp", "nomorBast", "nomorBaPeny", "nomorBaPemAdm", "nomorBaPemb", "nomorBuktiKas"];
+const TANGGAL_BA_WAJIB = [
+  ["tanggalPpbj", "PPBJ"],
+  ["tanggalBapp", "BAPP"],
+  ["tanggalBast", "BAST"],
+  ["tanggalBaPemb", "BA Pembayaran"]
+];
+
+function lengkapiMetaDariKontrak(meta, contract, tanggalKontrakLama, tanggalSelesaiLama) {
+  const hasil = meta && typeof meta === "object" ? meta : {};
+  const kontrak = (contract && contract.tanggalKontrak) || "";
+  const selesai = (contract && (contract.tanggalSelesai || contract.tanggalKontrak)) || "";
+  if (!kontrak && !selesai) return false;
+  const usulan = dokumenMetaDariTanggal("001", kontrak, selesai);
+  const sebelumnya = dokumenMetaDariTanggal("001", tanggalKontrakLama || "", tanggalSelesaiLama || tanggalKontrakLama || "");
+  let berubah = false;
+  TANGGAL_DOKUMEN_KONTRAK.forEach((key) => {
+    if (!hasil[key] && kontrak) {
+      hasil[key] = kontrak;
+      berubah = true;
+    } else if (tanggalKontrakLama && hasil[key] === tanggalKontrakLama && kontrak && hasil[key] !== kontrak) {
+      hasil[key] = kontrak;
+      berubah = true;
+    }
+  });
+  TANGGAL_DOKUMEN_SELESAI.forEach((key) => {
+    const acuanLama = tanggalSelesaiLama || tanggalKontrakLama || "";
+    if (!hasil[key] && selesai) {
+      hasil[key] = selesai;
+      berubah = true;
+    } else if (acuanLama && hasil[key] === acuanLama && selesai && hasil[key] !== selesai) {
+      hasil[key] = selesai;
+      berubah = true;
+    }
+  });
+  NOMOR_DOKUMEN_OTOMATIS.forEach((key) => {
+    if (hasil[key] && hasil[key] === sebelumnya[key] && usulan[key] && hasil[key] !== usulan[key]) {
+      hasil[key] = usulan[key];
+      berubah = true;
+    }
+  });
+  return berubah;
+}
+
+function tanggalBaKosong(meta) {
+  const data = meta || {};
+  return TANGGAL_BA_WAJIB.filter(([key]) => !data[key]).map(([, label]) => label);
+}
+
 function metaMasihTanggalBawaan(meta) {
   const bawaan = dokumenMetaKosong("001");
   return Boolean(meta) && meta.tanggalSppbj === bawaan.tanggalSppbj && meta.tanggalPpbj === bawaan.tanggalPpbj && meta.tanggalBaPemb === bawaan.tanggalBaPemb;
@@ -463,6 +514,8 @@ function seedPencairanContoh() {
   };
 }
 
+let metaTanggalDilengkapi = false;
+
 function ensurePencairanShape(state) {
   if (!state.ui) state.ui = {};
   if (!state.ui.cairTab) state.ui.cairTab = "riwayat";
@@ -586,6 +639,7 @@ function ensurePencairanShape(state) {
     row.sudahInputSipdRi = Boolean(row.sudahInputSipdRi);
     if (typeof terapkanHitungPajakDisb === "function") terapkanHitungPajakDisb(row, kontrakById(state, row.contractId), state);
     if (typeof ensureTahap2bDisbursement === "function") ensureTahap2bDisbursement(row);
+    if (kontrakMeta && tanggalBaKosong(row.dokumenMeta).length === TANGGAL_BA_WAJIB.length && lengkapiMetaDariKontrak(row.dokumenMeta, kontrakMeta)) metaTanggalDilengkapi = true;
   });
   return state;
 }
@@ -665,6 +719,10 @@ function guardPencairan(state, draft, exceptId) {
   }
   if (meta.nomorBaPeny && meta.nomorBast && meta.nomorBaPeny === contract.nomorKontrak) {
     issues.push({ level: "warn", title: "Nomor kontrak tertukar", detail: "Nomor BA Penyerahan sama dengan nomor kontrak." });
+  }
+  const tanggalKosong = tanggalBaKosong(meta);
+  if (tanggalKosong.length) {
+    issues.push({ level: "warn", title: "Tanggal berita acara belum diisi", detail: tanggalKosong.join(", ") + " masih kosong. Isi di Rincian, bagian Nomor dan tanggal dokumen." });
   }
   const words = terbilangRupiah(nilaiBersihDisb(disb));
   if (/Enambelas|Duapuluh|#NAME\?/i.test(words) || /#NAME\?/.test(terbilangRupiah(disb.nilaiBruto))) {
@@ -1088,7 +1146,9 @@ function renderCairModal(state) {
               ${internal.map((row) => `<option value="${escapeHtml(row.id)}" ${d.internalId === row.id ? "selected" : ""}>${escapeHtml(row.nomorKontrak || row.namaPaket)} · sisa ${formatRupiah(sisaKontrakNilai(state, row))}</option>`).join("")}
             </select>
           </div>
-          ${d.contract.nomorKontrak ? `<p>Paket: ${escapeHtml(d.contract.namaPaket)}<br/>Nilai kontrak ${formatRupiah(d.contract.nilaiKontrak)} · Sisa ${formatRupiah(sisaKontrakNilai(state, kontrakById(state, d.contract.id) || d.contract))}</p>` : ""}
+          ${d.contract.nomorKontrak ? `<p>Paket: ${escapeHtml(d.contract.namaPaket)}<br/>Nilai kontrak ${formatRupiah(d.contract.nilaiKontrak)} · Sisa ${formatRupiah(sisaKontrakNilai(state, kontrakById(state, d.contract.id) || d.contract))}<br/>Tanggal kontrak ${escapeHtml(formatTanggalIndo(d.contract.tanggalKontrak))} · Tanggal selesai ${escapeHtml(formatTanggalIndo(d.contract.tanggalSelesai || d.contract.tanggalKontrak))}</p>
+          <p class="muted">Nomor dan tanggal PPBJ, BAPP, BAST, dan BA Pembayaran mengikuti tanggal kontrak dan tanggal selesai paket. Setelah disimpan, semuanya dapat diubah di satu daftar.</p>
+          ${!d.contract.tanggalKontrak && !d.contract.tanggalSelesai ? `<div class="issue warn"><strong>Tanggal paket masih kosong</strong><div>Isi tanggal SPK atau tanggal selesai di Input Paket sebelum melanjutkan.</div></div>` : ""}` : ""}
         ` : `
           <div class="field"><label>Sub-sumber</label>
             <select data-cair-field="subSumber">
@@ -1101,13 +1161,15 @@ function renderCairModal(state) {
             <div class="field"><label>Nama paket</label><input data-cair-contract="namaPaket" value="${escapeHtml(d.contract.namaPaket)}" /></div>
             <div class="field"><label>Nomor kontrak</label><input data-cair-contract="nomorKontrak" value="${escapeHtml(d.contract.nomorKontrak)}" /></div>
             <div class="field"><label>Tanggal kontrak</label><input data-cair-contract="tanggalKontrak" type="date" value="${escapeHtml(d.contract.tanggalKontrak)}" /></div>
+            <div class="field"><label>Tanggal mulai pekerjaan</label><input data-cair-contract="tanggalMulai" type="date" value="${escapeHtml(d.contract.tanggalMulai)}" /></div>
+            <div class="field"><label>Tanggal selesai pekerjaan</label><input data-cair-contract="tanggalSelesai" type="date" value="${escapeHtml(d.contract.tanggalSelesai)}" /></div>
             <div class="field"><label>Nilai kontrak</label><input data-cair-contract="nilaiKontrak" type="number" value="${escapeHtml(d.contract.nilaiKontrak)}" /></div>
             <div class="field"><label>Penyedia</label><input data-cair-penyedia="nama" value="${escapeHtml(d.contract.penyedia.nama)}" /></div>
             <div class="field"><label>Direktur</label><input data-cair-penyedia="direktur" value="${escapeHtml(d.contract.penyedia.direktur)}" /></div>
             <div class="field"><label>Kode rekening</label><input data-cair-contract="kodeRekening" value="${escapeHtml(d.contract.kodeRekening)}" /></div>
             <div class="field"><label>Link PDF Google Drive</label><input data-cair-contract="linkDokumenDrive" value="${escapeHtml(d.contract.linkDokumenDrive || "")}" /></div>
           </div>
-          <p class="muted">Pejabat terisi dari Master Pejabat. Item boleh dilengkapi belakangan untuk lampiran cetak.</p>
+          <p class="muted">Tanggal kontrak mengisi SPPBJ. Tanggal selesai mengisi PPBJ, BAPP, BAST, dan BA Pembayaran. Jika tanggal mulai atau selesai dikosongkan, keduanya mengikuti tanggal kontrak. Pejabat terisi dari Master Pejabat.</p>
         `}
       ` : `
         <div class="grid grid-2">
@@ -1154,6 +1216,7 @@ function renderRiwayatTab(state) {
           <button type="button" class="btn btn-primary" data-cair-add>+ Tambah Pencairan</button>
         </div>
       </div>
+      <p class="muted">Nomor dan tanggal PPBJ, BAPP, BAST, dan BA Pembayaran ada di Detail, bagian Nomor dan tanggal dokumen. Pembayaran mandiri wajib mengisi tanggal kontrak saat ditambah.</p>
       <details class="cair-saringan"${f.cari || f.sumber !== "semua" || f.status !== "semua" || f.rekening || f.bulan || f.tanggal ? " open" : ""}>
         <summary>Saringan riwayat</summary>
         <div class="cair-filters">
@@ -1196,6 +1259,7 @@ function renderSiapCairTab(state) {
   const rows = (state.unifiedContracts || []).filter((c) => sisaKontrakNilai(state, c) > 0);
   return `<div class="card">
     <div class="toolbar"><h3>Kontrak Siap Cair</h3><button type="button" class="btn btn-primary" data-cair-add>+ Tambah Pencairan</button></div>
+    <p class="muted">Buat pencairan dari kontrak ini. Tanggal dokumen mengikuti tanggal kontrak. Nomor dan tanggal PPBJ, BAPP, BAST, serta BA Pembayaran dicek di Detail setelah disimpan.</p>
     ${rows.map((c) => {
       const cair = cairKontrak(state, c.id);
       const pct = c.nilaiKontrak ? Math.min(100, Math.round((cair / c.nilaiKontrak) * 100)) : 0;
@@ -1274,22 +1338,21 @@ function renderBagianPajak(contract, disb, state) {
     </div>`;
 }
 
-function renderBagianDokumen(disb, state) {
+function renderBagianDokumen(disb) {
   const meta = disb.dokumenMeta || {};
-  const dipilih = DOKUMEN_NOMOR_CAIR.find((row) => row[0] === state.ui.cairDokumenPilih) || DOKUMEN_NOMOR_CAIR[3];
-  const [, label, nomor, tanggal] = dipilih;
+  const kosong = tanggalBaKosong(meta);
   return `<div class="card no-print">
       <h3>Nomor dan tanggal dokumen</h3>
-      <p class="muted">Pilih satu dokumen. Nomor dokumen lain tetap tersimpan.</p>
-      <div class="field"><label>Dokumen</label>
-        <select data-cair-dokumen-pilih>
-          ${DOKUMEN_NOMOR_CAIR.map(([id, nama]) => `<option value="${id}" ${id === dipilih[0] ? "selected" : ""}>${escapeHtml(nama)}</option>`).join("")}
-        </select>
-      </div>
-      <div class="grid grid-2">
-        ${nomor ? fieldCair("Nomor " + label, `data-cair-meta="${nomor}"`, meta[nomor]) : ""}
-        ${fieldCair("Tanggal " + label, `data-cair-meta="${tanggal}"`, meta[tanggal], "date")}
-      </div>
+      <p class="muted">Semua berita acara ada di daftar ini. Ubah nomor atau tanggal di barisnya. Tanggal kosong membuat cetakan menampilkan -, -.</p>
+      ${kosong.length ? `<div class="issue warn"><strong>Tanggal belum lengkap</strong><div>${escapeHtml(kosong.join(", "))} belum punya tanggal.</div></div>` : `<div class="issue ok"><strong>Tanggal PPBJ, BAPP, BAST, dan BA Pembayaran sudah terisi</strong></div>`}
+      <div class="cair-table-wrap"><table class="data cair-dokumen-tabel">
+        <thead><tr><th>Dokumen</th><th>Nomor</th><th>Tanggal</th></tr></thead>
+        <tbody>${DOKUMEN_NOMOR_CAIR.map(([, label, nomor, tanggal]) => `<tr>
+          <td>${escapeHtml(label)}</td>
+          <td>${nomor ? `<input data-cair-meta="${nomor}" value="${escapeHtml(meta[nomor] || "")}" />` : `<span class="muted">Mengikuti BA Penyerahan</span>`}</td>
+          <td><input data-cair-meta="${tanggal}" type="date" value="${escapeHtml(meta[tanggal] || "")}" /></td>
+        </tr>`).join("")}</tbody>
+      </table></div>
     </div>`;
 }
 
@@ -1387,7 +1450,7 @@ function renderBagianHardcopy() {
 function renderKelengkapanPencairan(contract, disb, state) {
   const bagian = state.ui.cairRincianBagian || "pembayaran";
   if (bagian === "pajak") return renderBagianPajak(contract, disb, state);
-  if (bagian === "dokumen") return renderBagianDokumen(disb, state);
+  if (bagian === "dokumen") return renderBagianDokumen(disb);
   if (bagian === "kontrak") return renderBagianKontrak(contract, state);
   if (bagian === "item") return renderBagianItem(contract);
   if (bagian === "lokasi") return typeof renderEditorLokasiPencairan === "function" ? renderEditorLokasiPencairan(state, contract, disb) : "";
@@ -1433,6 +1496,7 @@ function renderDetailPencairan(state) {
       <button type="button" class="btn ${state.ui.cairDetailTab === "cetak" ? "active" : ""}" data-cair-detail-tab="cetak">Cetak Dokumen (${PRINT_DOCUMENTS.length})</button>
     </div>
     ${htmlCatatanPencairan(issues)}
+    ${tanggalBaKosong(disb.dokumenMeta).length ? `<div class="issue warn no-print"><strong>Tanggal PPBJ, BAPP, BAST, atau BA Pembayaran masih kosong</strong><div>Cetakan akan menampilkan -, -. Isi tanggal di satu daftar, tanpa memilih dokumen satu per satu.</div><button type="button" class="btn btn-small" data-cair-isi-dokumen>Isi nomor dan tanggal dokumen</button></div>` : ""}
     ${state.ui.cairDetailTab !== "cetak" ? `<div class="card cair-bagian-bar no-print">
       <div class="cair-ringkas-tetap">
         <strong>Bruto ${formatRupiah(disb.nilaiBruto)}${pajakPemotong(disb) ? " · Pajak " + formatRupiah(pajakPemotong(disb)) : ""}${Number(disb.denda) ? " · Denda " + formatRupiah(disb.denda) : ""} · Bersih ${formatRupiah(nilaiBersihDisb(disb))}</strong>
@@ -1476,6 +1540,10 @@ function renderDetailPencairan(state) {
 
 function renderPencairanPembayaranPage(state) {
   ensurePencairanShape(state);
+  if (metaTanggalDilengkapi && typeof persist === "function") {
+    metaTanggalDilengkapi = false;
+    persist();
+  }
   if (state.ui.cairDetailId) return renderDetailPencairan(state) + renderCairModal(state);
   const tab = state.ui.cairTab || "riwayat";
   return `<div class="bayar-chips no-print" style="margin-bottom:12px">
@@ -1512,6 +1580,7 @@ function isiDraftInternal(state, id) {
   pencairanDraft.disbursement.nilaiBruto = Math.max(0, sisa);
   pencairanDraft.disbursement.terminKe = (state.disbursements || []).filter((row) => row.contractId === found.id).length + 1;
   pencairanDraft.disbursement.labelPembayaran = sisa === found.nilaiKontrak ? "Pembayaran 100% (Sekaligus)" : ("Termin " + pencairanDraft.disbursement.terminKe);
+  pencairanDraft.disbursement.dokumenMeta = dokumenMetaDariTanggal("001", found.tanggalKontrak, found.tanggalSelesai || found.tanggalKontrak);
   if (typeof terapkanHitungPajakDisb === "function") terapkanHitungPajakDisb(pencairanDraft.disbursement, pencairanDraft.contract, state);
 }
 
@@ -1522,6 +1591,15 @@ function simpanDraftPencairan(state) {
     return false;
   }
   let contract = kontrakById(state, pencairanDraft.contract.id);
+  const kontrakSimpan = contract || pencairanDraft.contract;
+  if (!kontrakSimpan.tanggalKontrak && !kontrakSimpan.tanggalSelesai) {
+    toast("Tanggal kontrak masih kosong. Isi tanggal kontrak atau tanggal selesai sebelum menyimpan.");
+    return false;
+  }
+  if (pencairanDraft.mode === "EXTERNAL") {
+    if (!kontrakSimpan.tanggalMulai) kontrakSimpan.tanggalMulai = kontrakSimpan.tanggalKontrak || kontrakSimpan.tanggalSelesai;
+    if (!kontrakSimpan.tanggalSelesai) kontrakSimpan.tanggalSelesai = kontrakSimpan.tanggalKontrak;
+  }
   if (!contract) {
     contract = JSON.parse(JSON.stringify(pencairanDraft.contract));
     if (!contract.id) contract.id = "uc-" + Date.now();
@@ -1535,11 +1613,13 @@ function simpanDraftPencairan(state) {
   disb.id = "ds-" + Date.now();
   disb.contractId = contract.id;
   if (typeof terapkanHitungPajakDisb === "function") terapkanHitungPajakDisb(disb, contract, state);
-  if (contract.sourceType !== "INTERNAL" && (!disb.dokumenMeta || !disb.dokumenMeta.tanggalPpbj) && contract.tanggalKontrak) {
-    disb.dokumenMeta = dokumenMetaDariTanggal("001", contract.tanggalKontrak, contract.tanggalSelesai || contract.tanggalKontrak);
-  }
+  if (!disb.dokumenMeta) disb.dokumenMeta = dokumenMetaDariTanggal("001", contract.tanggalKontrak, contract.tanggalSelesai || contract.tanggalKontrak);
+  lengkapiMetaDariKontrak(disb.dokumenMeta, contract);
   delete disb.realisasiLama;
   state.disbursements.push(disb);
+  state.ui.cairDetailId = disb.id;
+  state.ui.cairDetailTab = "rincian";
+  state.ui.cairRincianBagian = "dokumen";
   pencairanDraft = null;
   return true;
 }
@@ -1588,7 +1668,14 @@ function handlePencairanClick(e, state) {
     if (!pencairanDraft) return true;
     if (pencairanDraft.mode === "INTERNAL" && !pencairanDraft.contract.nomorKontrak) { toast("Pilih kontrak aplikasi terlebih dahulu."); return true; }
     if (pencairanDraft.mode === "EXTERNAL" && (!pencairanDraft.contract.nomorKontrak || !pencairanDraft.contract.namaPaket)) { toast("Lengkapi nama paket dan nomor kontrak."); return true; }
+    if (pencairanDraft.mode === "EXTERNAL" && !pencairanDraft.contract.tanggalKontrak) { toast("Isi tanggal kontrak. Tanggal PPBJ, BAPP, BAST, dan BA Pembayaran mengikuti tanggal kontrak atau tanggal selesai."); return true; }
+    if (pencairanDraft.mode === "INTERNAL" && !pencairanDraft.contract.tanggalKontrak && !pencairanDraft.contract.tanggalSelesai) { toast("Tanggal kontrak paket masih kosong. Isi tanggal SPK atau tanggal selesai di Input Paket."); return true; }
     if (pencairanDraft.mode === "EXTERNAL" && !pencairanDraft.contract.id) pencairanDraft.contract.id = "uc-" + Date.now();
+    if (pencairanDraft.mode === "EXTERNAL") {
+      if (!pencairanDraft.contract.tanggalMulai) pencairanDraft.contract.tanggalMulai = pencairanDraft.contract.tanggalKontrak;
+      if (!pencairanDraft.contract.tanggalSelesai) pencairanDraft.contract.tanggalSelesai = pencairanDraft.contract.tanggalKontrak;
+    }
+    lengkapiMetaDariKontrak(pencairanDraft.disbursement.dokumenMeta, pencairanDraft.contract);
     if (!pencairanDraft.disbursement.nilaiBruto) {
       const acuan = kontrakById(state, pencairanDraft.contract.id) || pencairanDraft.contract;
       pencairanDraft.disbursement.nilaiBruto = Math.max(0, sisaKontrakNilai(state, acuan));
@@ -1637,9 +1724,18 @@ function handlePencairanClick(e, state) {
     return true;
   }
   const detail = e.target.closest("[data-cair-detail]");
-  if (detail) { state.ui.cairDetailId = detail.dataset.cairDetail; state.ui.cairDetailTab = "rincian"; state.ui.cairRincianBagian = "pembayaran"; state.ui.cairBundleActive = false; state.ui.cairBundleOpen = false; return true; }
+  if (detail) {
+    state.ui.cairDetailId = detail.dataset.cairDetail;
+    state.ui.cairDetailTab = "rincian";
+    const dibuka = disbursementById(state, state.ui.cairDetailId);
+    state.ui.cairRincianBagian = dibuka && tanggalBaKosong(dibuka.dokumenMeta).length ? "dokumen" : "pembayaran";
+    state.ui.cairBundleActive = false;
+    state.ui.cairBundleOpen = false;
+    return true;
+  }
   const docs = e.target.closest("[data-cair-docs]");
   if (docs) { state.ui.cairDetailId = docs.dataset.cairDocs; state.ui.cairDetailTab = "cetak"; state.ui.cairDocId = "resume"; state.ui.cairBundleActive = false; state.ui.cairBundleOpen = false; return true; }
+  if (e.target.closest("[data-cair-isi-dokumen]")) { state.ui.cairDetailTab = "rincian"; state.ui.cairRincianBagian = "dokumen"; return true; }
   if (e.target.closest("[data-cair-back-list]")) { state.ui.cairDetailId = ""; state.ui.cairBundleActive = false; state.ui.cairBundleOpen = false; return true; }
   const dtab = e.target.closest("[data-cair-detail-tab]");
   if (dtab) { state.ui.cairDetailTab = dtab.dataset.cairDetailTab; return true; }
@@ -1712,15 +1808,11 @@ function handlePencairanInput(e, state) {
     const contractEdit = disb ? kontrakById(state, disb.contractId) : null;
     if (contractEdit && t.dataset.cairKontrak) {
       if (contractEdit.sourceType === "INTERNAL") return true;
+      const kontrakLama = contractEdit.tanggalKontrak;
+      const selesaiLama = contractEdit.tanggalSelesai;
       contractEdit[t.dataset.cairKontrak] = t.type === "number" ? Number(t.value) || 0 : t.value;
       if (contractEdit.sourceType !== "INTERNAL" && (t.dataset.cairKontrak === "tanggalKontrak" || t.dataset.cairKontrak === "tanggalSelesai") && contractEdit.tanggalKontrak) {
-        const nomorLama = { ...disb.dokumenMeta };
-        disb.dokumenMeta = dokumenMetaDariTanggal("001", contractEdit.tanggalKontrak, contractEdit.tanggalSelesai || contractEdit.tanggalKontrak);
-        ["nomorSppbj", "nomorPpbj", "nomorBapp", "nomorBast", "nomorBaPeny", "nomorBaPemAdm", "nomorBaPemb", "nomorBuktiKas"].forEach((key) => {
-          if (nomorLama[key] && !/^001\//.test(nomorLama[key]) && !/^BPK\//.test(nomorLama[key])) disb.dokumenMeta[key] = nomorLama[key];
-        });
-        if (Array.isArray(nomorLama.lokasiSerahTerimaList) && nomorLama.lokasiSerahTerimaList.length) disb.dokumenMeta.lokasiSerahTerimaList = nomorLama.lokasiSerahTerimaList;
-        if (nomorLama.lokasiPemeriksaan) disb.dokumenMeta.lokasiPemeriksaan = nomorLama.lokasiPemeriksaan;
+        lengkapiMetaDariKontrak(disb.dokumenMeta, contractEdit, kontrakLama, selesaiLama);
       }
       return cairPerluGambarUlang(e, t) ? true : "quiet";
     }
@@ -1778,9 +1870,11 @@ function handlePencairanInput(e, state) {
   if (t.dataset.cairInternal !== undefined) { isiDraftInternal(state, t.value); return true; }
   if (t.dataset.cairField === "subSumber") { pencairanDraft.subSumber = t.value; pencairanDraft.contract.sourceType = t.value; return true; }
   if (t.dataset.cairContract) {
+    const kontrakLama = pencairanDraft.contract.tanggalKontrak;
+    const selesaiLama = pencairanDraft.contract.tanggalSelesai;
     pencairanDraft.contract[t.dataset.cairContract] = t.type === "number" ? Number(t.value) || 0 : t.value;
-    if (t.dataset.cairContract === "tanggalKontrak" && pencairanDraft.mode === "EXTERNAL") {
-      pencairanDraft.disbursement.dokumenMeta = dokumenMetaDariTanggal("001", pencairanDraft.contract.tanggalKontrak, pencairanDraft.contract.tanggalSelesai || pencairanDraft.contract.tanggalKontrak);
+    if ((t.dataset.cairContract === "tanggalKontrak" || t.dataset.cairContract === "tanggalSelesai") && pencairanDraft.mode === "EXTERNAL") {
+      lengkapiMetaDariKontrak(pencairanDraft.disbursement.dokumenMeta, pencairanDraft.contract, kontrakLama, selesaiLama);
     }
     return cairPerluGambarUlang(e, t) ? true : "quiet";
   }
@@ -1866,9 +1960,8 @@ function ujiMandiriPencairan(state) {
     state.ui.cairRincianBagian = "pajak";
     hasil.push({ ok: renderDetailPencairan(state).includes("data-cair-mode-pajak-edit") && renderDetailPencairan(state).includes("<h3>Pajak dan denda</h3>") && !renderDetailPencairan(state).includes("<h3>Pembayaran dan status</h3>"), nama: "Bagian pajak memakai dropdown" });
     state.ui.cairRincianBagian = "dokumen";
-    state.ui.cairDokumenPilih = "bast";
     const htmlDok = renderDetailPencairan(state);
-    hasil.push({ ok: htmlDok.includes("data-cair-dokumen-pilih") && htmlDok.includes("Nomor BAST") && !htmlDok.includes("Nomor SPPBJ"), nama: "Nomor dokumen dipilih lewat dropdown" });
+    hasil.push({ ok: htmlDok.includes("data-cair-meta=\"nomorPpbj\"") && htmlDok.includes("data-cair-meta=\"tanggalBapp\"") && htmlDok.includes("data-cair-meta=\"tanggalBast\"") && htmlDok.includes("data-cair-meta=\"tanggalBaPemb\"") && !htmlDok.includes("data-cair-dokumen-pilih"), nama: "Nomor dan tanggal semua berita acara tampil dalam satu daftar" });
     state.ui.cairRincianBagian = "kontrak";
     state.ui.cairKontrakBagian = "pejabat";
     const htmlPejabat = renderDetailPencairan(state);

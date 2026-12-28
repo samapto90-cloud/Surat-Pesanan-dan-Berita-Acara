@@ -919,7 +919,7 @@ document.addEventListener("click", (e) => {
       if (handled === "saved") {
         persist();
         noteActivity("Tambah pencairan", "Menyimpan transaksi pembayaran");
-        toast("Pencairan disimpan.");
+        toast("Pencairan disimpan. Periksa nomor dan tanggal dokumen.");
       } else {
         persist();
       }
