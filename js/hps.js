@@ -257,7 +257,10 @@ function renderHps(state) {
       ${barisIdentitasHps("Nilai Pagu Anggaran", `${uangHps(data.paket.nilaiPagu)}<br/><em>${escapeHtml(terbilangRupiah(data.paket.nilaiPagu))}</em>`)}
       ${sisa}
     </div>
-    <table class="ka-table hps-table">
+    <table class="ka-table hps-table ka-table-rapat">
+      <colgroup>
+        <col style="width:6%" /><col style="width:46%" /><col style="width:12%" /><col style="width:10%" /><col style="width:13%" /><col style="width:13%" />
+      </colgroup>
       <thead><tr><th>No</th><th>Uraian Pekerjaan</th><th>Vol / Kuantitas</th><th>Satuan</th><th>Harga Satuan (Rp)</th><th>Jumlah Harga (Rp)</th></tr></thead>
       <tbody>
         ${rows}

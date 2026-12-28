@@ -276,7 +276,10 @@ function renderPenawaran(state) {
         <tr><td>Uraian Paket</td><td>${escapeHtml(data.paket.objekPekerjaan)}</td></tr>
         <tr><td>Tahun Anggaran / Lokasi</td><td>${escapeHtml(data.paket.tahunAnggaran)} / ${escapeHtml(data.paket.lokasi)}</td></tr>
       </table>
-      <table class="ka-table">
+      <table class="ka-table ka-table-rapat">
+        <colgroup>
+          <col style="width:6%" /><col style="width:46%" /><col style="width:8%" /><col style="width:10%" /><col style="width:15%" /><col style="width:15%" />
+        </colgroup>
         <thead><tr><th>No</th><th>Uraian Pekerjaan</th><th>Vol</th><th>Satuan</th><th>Harga Satuan (Rp)</th><th>Jumlah Harga (Rp)</th></tr></thead>
         <tbody>
           ${rab}

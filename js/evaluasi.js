@@ -208,8 +208,12 @@ function renderEvaluasi(state) {
     </div>
     <h4 class="ka-bab">III. REKAPITULASI DAN KESIMPULAN</h4>
     <div class="ka-close">
-      <table class="ka-table">
-        <thead><tr><th>Nama Penyedia</th><th>Harga Terkoreksi</th><th>Rasio thd. HPS</th><th>Administrasi</th><th>Teknis</th><th>Kewajaran Harga</th><th>Kualifikasi</th><th>Kesimpulan Akhir</th></tr></thead>
+      <table class="ka-table ka-table-rapat">
+        <colgroup>
+          <col style="width:24%" /><col style="width:14%" /><col style="width:10%" /><col style="width:10%" />
+          <col style="width:9%" /><col style="width:12%" /><col style="width:10%" /><col style="width:11%" />
+        </colgroup>
+        <thead><tr><th>Nama Penyedia</th><th>Harga<br/>Terkoreksi</th><th>Rasio thd.<br/>HPS</th><th>Administrasi</th><th>Teknis</th><th>Kewajaran<br/>Harga</th><th>Kualifikasi</th><th>Kesimpulan<br/>Akhir</th></tr></thead>
         <tbody><tr>
           <td>${escapeHtml(data.paket.penyedia.nama)}</td>
           <td class="r">${formatAngkaId(hasil.totalKoreksi, false)}</td>
