@@ -298,7 +298,7 @@ function guardKoreksiAritmatik(data, hasil) {
     issues.push({ level: "warn", title: "Nomor BA masih kosong atau contoh", detail: nomor || "Isi nomor agenda berita acara." });
   }
   if (!data.paket.penyedia.statusPkp) {
-    issues.push({ level: "warn", title: "Status PKP penyedia belum dipilih", detail: "Pilih Non-PKP atau PKP pada data penyedia." });
+    issues.push({ level: "warn", title: "Status PKP penyedia belum dipilih", detail: "Pilih Non-PKP atau PKP pada kartu penyedia di Master Data." });
   }
   const blob = JSON.stringify(data);
   if (/Tenaga Kebersihan/i.test(blob)) {

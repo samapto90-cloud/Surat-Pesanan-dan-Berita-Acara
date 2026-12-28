@@ -332,6 +332,34 @@ function renderAnggaranPaketDpa(state) {
     </div>`;
 }
 
+function renderPilihPenyediaPaket(state) {
+  if (typeof ensureDaftarPenyedia === "function") ensureDaftarPenyedia(state);
+  const canEdit = canEditPage(auth, session, "input");
+  const daftar = daftarPenyedia(state);
+  const dipilih = state.penyediaId || "";
+  const orang = penyediaById(state, dipilih);
+  const pkp = orang.statusPkp === "PKP" ? "PKP" : (orang.statusPkp === "NON_PKP" ? "Non-PKP" : "Belum dipilih");
+  return `<div class="card">
+    <h3>Penyedia</h3>
+    <p class="muted">Pilih penyedia paket ini. Nama, direktur, NPWP, status PKP, bank, dan rekening mengikuti Master Data, jadi tidak perlu diketik ulang. Data ini ikut tercetak pada SP, SPK, dan berita acara.</p>
+    <div class="row-actions" style="margin-bottom:12px"><button type="button" class="btn" data-nav="master">Buka daftar penyedia di Master Data</button></div>
+    <div class="grid grid-2">
+      <div class="field"><label>Penyedia paket</label>
+        <select data-pilih-penyedia="1" ${canEdit ? "" : "disabled"}>
+          ${daftar.map((row, idx) => `<option value="${escapeHtml(row.id)}" ${row.id === dipilih ? "selected" : ""}>${escapeHtml(labelPenyedia(row, idx))}</option>`).join("")}
+        </select>
+      </div>
+      <div class="field"><label>Direktur atau penanggung jawab</label><input value="${escapeHtml(orang.direktur || "Belum diisi")}" readonly /></div>
+      <div class="field"><label>Jabatan</label><input value="${escapeHtml(orang.jabatan || "Direktur")}" readonly /></div>
+      <div class="field"><label>NPWP</label><input value="${escapeHtml(orang.npwp || "Belum diisi")}" readonly /></div>
+      <div class="field"><label>Alamat</label><input value="${escapeHtml(orang.alamat || "Belum diisi")}" readonly /></div>
+      <div class="field"><label>Status PKP</label><input value="${escapeHtml(pkp)}" readonly /></div>
+      <div class="field"><label>Bank</label><input value="${escapeHtml(orang.bank || "Belum diisi")}" readonly /></div>
+      <div class="field"><label>Nomor rekening</label><input value="${escapeHtml(orang.noRek || "Belum diisi")}" readonly /></div>
+    </div>
+  </div>`;
+}
+
 function renderPilihPejabatPaket(state) {
   if (typeof ensureDaftarPejabat === "function") ensureDaftarPejabat(state);
   const canEdit = canEditPage(auth, session, "input");
@@ -475,16 +503,8 @@ function renderInputPaket(state) {
         ` : ""}
       </div>
     </div>
+    ${renderPilihPenyediaPaket(state)}
     <div class="grid grid-2">
-      <div class="card">
-        <h3>Penyedia</h3>
-        <p class="muted">Data ini ikut tercetak pada SP, SPK, dan berita acara.</p>
-        ${field("rekanan.nama", "Nama penyedia", state.rekanan.nama)}
-        ${field("rekanan.direktur", "Direktur atau penanggung jawab", state.rekanan.direktur)}
-        ${field("rekanan.jabatan", "Jabatan", state.rekanan.jabatan)}
-        ${field("rekanan.alamat", "Alamat", state.rekanan.alamat)}
-        ${field("rekanan.npwp", "NPWP", state.rekanan.npwp)}
-      </div>
       <div class="card">
         <h3>Anggaran paket</h3>
         ${typeof peringatanAnggaranPaket === "function" && peringatanAnggaranPaket(state) ? `<p class="muted">${escapeHtml(peringatanAnggaranPaket(state))}</p>` : ""}
