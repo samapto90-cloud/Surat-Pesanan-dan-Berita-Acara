@@ -423,7 +423,7 @@ function renderKartuKendaliTahap2b(state, contract, disb) {
     <table class="ka-table kartu-tabel">
       <thead><tr>
         <th>No</th><th>Tanggal Kontrak</th><th>Nomor Kontrak</th><th>Pekerjaan / Uraian (Termin)</th>
-        <th>Nilai Kontrak (Rp)</th><th>Nilai Pencairan (Rp)</th><th>Sisa Kontrak (Rp)</th><th>Keterangan / Ref SP2D</th>
+        <th>Nilai Kontrak (Rp)</th><th>Nilai Pencairan (Rp)</th><th>Sisa Kontrak (Rp)</th><th>Keterangan</th>
       </tr></thead>
       <tbody>${body || `<tr><td colspan="8">Belum ada transaksi pencairan.</td></tr>`}${body ? kosong : ""}</tbody>
       <tfoot><tr>
@@ -699,7 +699,7 @@ function applyTahap2bPrintPage(state) {
     document.head.appendChild(tag);
   }
   if (bundle) {
-    tag.textContent = "@media print { @page { size: A4 portrait; margin: 10mm; } @page kartu_landscape { size: A4 landscape; margin: 10mm; } @page kartu-landscape { size: A4 landscape; margin: 10mm; } .bundle-page.landscape, .bundle-page.print-landscape { page: kartu_landscape; } }";
+    tag.textContent = "@media print { @page { size: A4 portrait; margin: 10mm; } @page kartu_landscape { size: A4 landscape; margin: 10mm; } @page kartu-landscape { size: A4 landscape; margin: 10mm; } .bundle-page.landscape, .bundle-page.print-landscape { page: kartu_landscape; width: 277mm !important; max-width: 277mm !important; min-width: 277mm !important; } .bundle-page.landscape .kartu-kendali-doc, .bundle-page.print-landscape .kartu-kendali-doc { width: 277mm !important; max-width: 277mm !important; } }";
   } else if (adaLandscape && state.ui.cairDocId === "kartu_kendali") {
     tag.textContent = "@media print { @page { size: A4 landscape; margin: 10mm; } @page kartu_landscape { size: A4 landscape; margin: 10mm; } .print-landscape { page: kartu_landscape; } }";
   }
