@@ -197,6 +197,32 @@ function pastikanModePajakDisb(disb) {
   return disb;
 }
 
+function pakaiPpnDisb(disb) {
+  if (!disb) return false;
+  if (disb.pakaiPpn == null) return disb.ppnMode === "PPN_11" || disb.ppnMode === "PPN_12";
+  return Boolean(disb.pakaiPpn);
+}
+
+function pakaiPphDisb(disb) {
+  if (!disb) return false;
+  if (disb.pakaiPph == null) return Boolean(disb.pphMode && disb.pphMode !== "NONE");
+  return Boolean(disb.pakaiPph);
+}
+
+function pakaiDendaDisb(disb) {
+  if (!disb) return false;
+  if (disb.pakaiDenda == null) return disb.dendaMode === "DENDA_1_1000";
+  return Boolean(disb.pakaiDenda);
+}
+
+function modePajakEfektifDisb(disb) {
+  const row = pastikanModePajakDisb(disb || {});
+  const ppnMode = pakaiPpnDisb(row) ? (row.ppnMode === "PPN_12" ? "PPN_12" : "PPN_11") : "FTZ_0";
+  const pphMode = pakaiPphDisb(row) ? (row.pphMode && row.pphMode !== "NONE" ? row.pphMode : "PPH23") : "NONE";
+  const dendaMode = pakaiDendaDisb(row) ? "DENDA_1_1000" : "NONE";
+  return { ppnMode, pphMode, dendaMode };
+}
+
 function tanggalSerahDisb(disb) {
   const meta = (disb && disb.dokumenMeta) || {};
   return meta.tanggalBast || meta.tanggalBaPeny || meta.tanggalBapp || "";
@@ -265,13 +291,14 @@ function hitungPajakTermin(termin, state) {
 function hitungPajakDisb(disb, contract, state) {
   const row = disb || {};
   pastikanModePajakDisb(row);
-  if (row.pphMode === "PPH4_2") pastikanPph42(row, state, contract);
+  const efektif = modePajakEfektifDisb(row);
+  if (efektif.pphMode === "PPH4_2") pastikanPph42(row, state, contract);
   const selesai = (contract && contract.tanggalSelesai) || "";
   return hitungPajakInti(
     row.nilaiBruto,
-    row.ppnMode,
-    row.pphMode,
-    row.dendaMode,
+    efektif.ppnMode,
+    efektif.pphMode,
+    efektif.dendaMode,
     state,
     contract,
     selesai,
@@ -324,16 +351,25 @@ function htmlPilihanPph42(row, attr, state, contract) {
 
 function htmlPilihanPajakDisb(disb, contract, state, untukEdit) {
   pastikanModePajakDisb(disb);
-  if (disb.pphMode === "PPH4_2") pastikanPph42(disb, state, contract);
+  const pakaiPpn = pakaiPpnDisb(disb);
+  const pakaiPph = pakaiPphDisb(disb);
+  const pakaiDenda = pakaiDendaDisb(disb);
+  if (pakaiPph && (disb.pphMode === "PPH4_2" || (!disb.pphMode || disb.pphMode === "NONE"))) pastikanPph42(disb, state, contract);
   const hasil = terapkanHitungPajakDisb(disb, contract, state);
   const attr = untukEdit ? "data-cair-mode-pajak-edit" : "data-cair-mode-pajak";
-  const dendaKet = disb.dendaMode === "DENDA_1_1000" ? `<p class="muted pajak-denda-ket">${escapeHtml(hasil.keteranganDenda)}</p>` : "";
-  return `<div class="pajak-pilih grid grid-3">
-      <div class="field"><label>PPN</label><select ${attr}="ppnMode">${opsiDropdownPajak(PPN_PILIHAN, disb.ppnMode)}</select></div>
-      <div class="field"><label>PPh</label><select ${attr}="pphMode">${opsiDropdownPajak(PPH_PILIHAN, disb.pphMode)}</select></div>
-      <div class="field"><label>Potongan denda</label><select ${attr}="dendaMode">${opsiDropdownPajak(DENDA_PILIHAN, disb.dendaMode)}</select></div>
+  const pakaiAttr = untukEdit ? "data-cair-pakai-pajak-edit" : "data-cair-pakai-pajak";
+  const dendaKet = pakaiDenda ? `<p class="muted pajak-denda-ket">${escapeHtml(hasil.keteranganDenda)}</p>` : "";
+  return `<div class="pajak-pakai">
+      <label class="check-line"><input type="checkbox" ${pakaiAttr}="pakaiPpn" ${pakaiPpn ? "checked" : ""}/> Pakai PPN di hitungan dan resume</label>
+      <label class="check-line"><input type="checkbox" ${pakaiAttr}="pakaiPph" ${pakaiPph ? "checked" : ""}/> Pakai PPh di hitungan dan resume</label>
+      <label class="check-line"><input type="checkbox" ${pakaiAttr}="pakaiDenda" ${pakaiDenda ? "checked" : ""}/> Pakai denda di hitungan dan resume</label>
     </div>
-    ${htmlPilihanPph42(disb, attr, state, contract)}
+    <div class="pajak-pilih grid grid-3">
+      <div class="field"><label>PPN</label><select ${attr}="ppnMode" ${pakaiPpn ? "" : "disabled"}>${opsiDropdownPajak(PPN_PILIHAN, pakaiPpn ? (disb.ppnMode === "PPN_12" ? "PPN_12" : "PPN_11") : disb.ppnMode)}</select></div>
+      <div class="field"><label>PPh</label><select ${attr}="pphMode" ${pakaiPph ? "" : "disabled"}>${opsiDropdownPajak(PPH_PILIHAN, pakaiPph ? (disb.pphMode && disb.pphMode !== "NONE" ? disb.pphMode : "PPH23") : disb.pphMode)}</select></div>
+      <div class="field"><label>Potongan denda</label><select ${attr}="dendaMode" ${pakaiDenda ? "" : "disabled"}>${opsiDropdownPajak(DENDA_PILIHAN, pakaiDenda ? "DENDA_1_1000" : disb.dendaMode)}</select></div>
+    </div>
+    ${pakaiPph && disb.pphMode === "PPH4_2" ? htmlPilihanPph42(disb, attr, state, contract) : ""}
     ${dendaKet}
     ${htmlRingkasPajak(hasil)}`;
 }

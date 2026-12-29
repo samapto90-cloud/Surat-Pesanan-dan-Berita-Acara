@@ -188,12 +188,15 @@ function renderResumeTahap2b(state, contract, disb) {
     ${resumeUang("SISA KONTRAK", sisa)}
     ${(typeof barisPotonganDisb === "function" ? barisPotonganDisb(disb, contract, state) : []).map((row) => resumeUang(String(row.label || "").toUpperCase(), row.amount)).join("")}
     ${resumeUang("NILAI BERSIH", bersih, `data-resume-bersih="${bersih}"`)}
-    ${resumeBaBaris("NOMOR PPBJ", meta.nomorPpbj, meta.tanggalPpbj)}
-    ${resumeBaBaris("NOMOR BAPP", meta.nomorBapp, meta.tanggalBapp)}
-    ${resumeBaBaris("NOMOR BAST", meta.nomorBast, meta.tanggalBast)}
-    ${resumeBaBaris("NOMOR BA PENY", meta.nomorBaPeny, meta.tanggalBaPeny)}
-    ${resumeBaBaris("NOMOR BA PEM ADM", meta.nomorBaPemAdm, meta.tanggalBaPemAdm)}
-    ${resumeBaBaris("NOMOR BA-PEMB", meta.nomorBaPemb, meta.tanggalBaPemb)}
+    ${typeof resumeDokumenAktif === "function" && resumeDokumenAktif(disb, "sppbj") ? resumeBaBaris("NOMOR SPPBJ", meta.nomorSppbj, meta.tanggalSppbj) : ""}
+    ${typeof resumeDokumenAktif !== "function" || resumeDokumenAktif(disb, "ppbj") ? resumeBaBaris("NOMOR PPBJ", meta.nomorPpbj, meta.tanggalPpbj) : ""}
+    ${typeof resumeDokumenAktif !== "function" || resumeDokumenAktif(disb, "bapp") ? resumeBaBaris("NOMOR BAPP", meta.nomorBapp, meta.tanggalBapp) : ""}
+    ${typeof resumeDokumenAktif !== "function" || resumeDokumenAktif(disb, "bast") ? resumeBaBaris("NOMOR BAST", meta.nomorBast, meta.tanggalBast) : ""}
+    ${typeof resumeDokumenAktif !== "function" || resumeDokumenAktif(disb, "ba_peny") ? resumeBaBaris("NOMOR BA PENY", meta.nomorBaPeny, meta.tanggalBaPeny) : ""}
+    ${typeof resumeDokumenAktif === "function" && resumeDokumenAktif(disb, "lamp_peny") ? resumeBaris("LAMPIRAN BA PENYERAHAN", escapeHtml(formatTanggalIndo(meta.tanggalLampBaPeny))) : ""}
+    ${typeof resumeDokumenAktif !== "function" || resumeDokumenAktif(disb, "ba_adm") ? resumeBaBaris("NOMOR BA PEM ADM", meta.nomorBaPemAdm, meta.tanggalBaPemAdm) : ""}
+    ${typeof resumeDokumenAktif !== "function" || resumeDokumenAktif(disb, "ba_pemb") ? resumeBaBaris("NOMOR BA-PEMB", meta.nomorBaPemb, meta.tanggalBaPemb) : ""}
+    ${typeof resumeDokumenAktif === "function" && resumeDokumenAktif(disb, "bpk") ? resumeBaBaris("NOMOR BUKTI KAS", meta.nomorBuktiKas || disb.nomorBkuBuktiKas, meta.tanggalBuktiKas) : ""}
     </tbody></table>
     ${ttdKananTahap2b(kota, meta.tanggalResume || disb.tanggalBayar || meta.tanggalBaPemb, "PEJABAT PEMBUAT KOMITMEN", p.ppkNama, p.ppkNip, "ppk")}
   </div>`;
@@ -708,7 +711,9 @@ function applyTahap2bPrintPage(state) {
 function handleTahap2bClick(e, state) {
   if (e.target.closest("[data-cair-bundle-open]")) {
     state.ui.cairBundleOpen = true;
-    if (!Array.isArray(state.ui.cairBundleIds) || !state.ui.cairBundleIds.length) state.ui.cairBundleIds = BUNDLE_PRESETS.semua.slice();
+    const disbBundel = (state.disbursements || []).find((row) => row.id === state.ui.cairDetailId);
+    const dasar = BUNDLE_PRESETS.semua.slice();
+    state.ui.cairBundleIds = typeof idsCetakBawaanDisb === "function" ? idsCetakBawaanDisb(disbBundel, dasar) : dasar;
     return true;
   }
   if (e.target.closest("[data-cair-bundle-close]")) {
@@ -717,7 +722,9 @@ function handleTahap2bClick(e, state) {
   }
   const preset = e.target.closest("[data-cair-bundle-preset]");
   if (preset) {
-    state.ui.cairBundleIds = (BUNDLE_PRESETS[preset.dataset.cairBundlePreset] || BUNDLE_PRESETS.semua).slice();
+    const disbPreset = (state.disbursements || []).find((row) => row.id === state.ui.cairDetailId);
+    const dasarPreset = (BUNDLE_PRESETS[preset.dataset.cairBundlePreset] || BUNDLE_PRESETS.semua).slice();
+    state.ui.cairBundleIds = typeof idsCetakBawaanDisb === "function" ? idsCetakBawaanDisb(disbPreset, dasarPreset) : dasarPreset;
     state.ui.cairBundleOpen = true;
     return true;
   }

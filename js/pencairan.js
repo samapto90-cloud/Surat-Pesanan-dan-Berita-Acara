@@ -62,6 +62,56 @@ const DOKUMEN_NOMOR_CAIR = [
   ["ba_pemb", "BA Pembayaran", "nomorBaPemb", "tanggalBaPemb"],
   ["bpk", "Bukti kas", "nomorBuktiKas", "tanggalBuktiKas"]
 ];
+const RESUME_DOKUMEN_BAWAAN = {
+  sppbj: false,
+  ppbj: true,
+  bapp: true,
+  bast: true,
+  ba_peny: true,
+  lamp_peny: false,
+  ba_adm: true,
+  ba_pemb: true,
+  bpk: false
+};
+const CETAK_DOKUMEN_PETA = {
+  sppbj: ["sppbj"],
+  ppbj: ["ppbj", "lamp_ppbj"],
+  bapp: ["bapp"],
+  bast: ["bast", "lamp_bast"],
+  ba_peny: ["ba_peny", "lamp_ba_peny"],
+  lamp_peny: ["lamp_ba_peny"],
+  ba_adm: ["ba_pem_adm", "lamp_ba_pem_adm"],
+  ba_pemb: ["ba_pemb"],
+  bpk: ["bukti_kas"]
+};
+
+function pilihanResumeDisb(disb) {
+  const simpan = disb && disb.pilihanResume && typeof disb.pilihanResume === "object" ? disb.pilihanResume : {};
+  const hasil = {};
+  Object.keys(RESUME_DOKUMEN_BAWAAN).forEach((key) => {
+    hasil[key] = simpan[key] == null ? RESUME_DOKUMEN_BAWAAN[key] : Boolean(simpan[key]);
+  });
+  return hasil;
+}
+
+function resumeDokumenAktif(disb, key) {
+  return Boolean(pilihanResumeDisb(disb)[key]);
+}
+
+function cetakDokumenAktif(disb, key) {
+  if (!disb || !disb.pilihanCetak || disb.pilihanCetak[key] == null) return true;
+  return Boolean(disb.pilihanCetak[key]);
+}
+
+function printIdIkutCetak(disb, printId) {
+  const kunci = Object.keys(CETAK_DOKUMEN_PETA).filter((key) => CETAK_DOKUMEN_PETA[key].includes(printId));
+  if (!kunci.length) return true;
+  return kunci.every((key) => cetakDokumenAktif(disb, key));
+}
+
+function idsCetakBawaanDisb(disb, ids) {
+  return (ids || []).filter((id) => printIdIkutCetak(disb, id));
+}
 
 let pencairanDraft = null;
 
@@ -1335,7 +1385,7 @@ function renderBagianPembayaran(contract, disb) {
 function renderBagianPajak(contract, disb, state) {
   return `<div class="card no-print">
       <h3>Pajak dan denda</h3>
-      <p class="muted">Pilih jenis pajak atau potongan. Hanya baris yang dipilih yang dihitung dan ditampilkan.</p>
+      <p class="muted">Centang pajak atau denda yang dipakai. Yang tidak dicentang tidak dihitung dan tidak masuk resume.</p>
       ${typeof htmlPilihanPajakDisb === "function" ? htmlPilihanPajakDisb(disb, contract, state, true) : ""}
     </div>`;
 }
@@ -1343,16 +1393,19 @@ function renderBagianPajak(contract, disb, state) {
 function renderBagianDokumen(disb) {
   const meta = disb.dokumenMeta || {};
   const kosong = tanggalBaKosong(meta);
+  const resume = pilihanResumeDisb(disb);
   return `<div class="card no-print">
       <h3>Nomor dan tanggal dokumen</h3>
-      <p class="muted">Semua berita acara ada di daftar ini. Ubah nomor atau tanggal di barisnya. Tanggal kosong membuat cetakan menampilkan -, -.</p>
+      <p class="muted">Centang Resume untuk baris yang masuk cetakan Resume Kontrak. Centang Cetak untuk dokumen yang ikut cetak bundel. Menghapus centang tidak menghapus nomor atau tanggal.</p>
       ${kosong.length ? htmlIsuPeringatan({ level: "warn", title: "Tanggal belum lengkap", detail: kosong.join(", ") + " belum punya tanggal." }) : `<div class="issue ok"><strong>Tanggal PPBJ, BAPP, BAST, dan BA Pembayaran sudah terisi</strong></div>`}
       <div class="cair-table-wrap"><table class="data cair-dokumen-tabel">
-        <thead><tr><th>Dokumen</th><th>Nomor</th><th>Tanggal</th></tr></thead>
-        <tbody>${DOKUMEN_NOMOR_CAIR.map(([, label, nomor, tanggal]) => `<tr>
+        <thead><tr><th>Dokumen</th><th>Nomor</th><th>Tanggal</th><th>Resume</th><th>Cetak</th></tr></thead>
+        <tbody>${DOKUMEN_NOMOR_CAIR.map(([key, label, nomor, tanggal]) => `<tr>
           <td>${escapeHtml(label)}</td>
           <td>${nomor ? `<input data-cair-meta="${nomor}" value="${escapeHtml(meta[nomor] || "")}" />` : `<span class="muted">Mengikuti BA Penyerahan</span>`}</td>
           <td><input data-cair-meta="${tanggal}" type="date" value="${escapeHtml(meta[tanggal] || "")}" /></td>
+          <td class="cair-centang"><input type="checkbox" data-cair-resume="${key}" ${resume[key] ? "checked" : ""} aria-label="Masukkan ${escapeHtml(label)} ke resume" /></td>
+          <td class="cair-centang"><input type="checkbox" data-cair-cetak="${key}" ${cetakDokumenAktif(disb, key) ? "checked" : ""} aria-label="Ikutkan ${escapeHtml(label)} saat cetak" /></td>
         </tr>`).join("")}</tbody>
       </table></div>
     </div>`;
@@ -1848,9 +1901,28 @@ function handlePencairanInput(e, state) {
       if (typeof terapkanHitungPajakDisb === "function") terapkanHitungPajakDisb(disb, contractEdit || kontrakById(state, disb.contractId), state);
       return cairPerluGambarUlang(e, t) ? true : "quiet";
     }
+    if (disb && t.dataset.cairResume) {
+      if (!disb.pilihanResume || typeof disb.pilihanResume !== "object") disb.pilihanResume = {};
+      disb.pilihanResume[t.dataset.cairResume] = t.checked;
+      return true;
+    }
+    if (disb && t.dataset.cairCetak) {
+      if (!disb.pilihanCetak || typeof disb.pilihanCetak !== "object") disb.pilihanCetak = {};
+      disb.pilihanCetak[t.dataset.cairCetak] = t.checked;
+      if (t.dataset.cairCetak === "ba_peny" && !t.checked) disb.pilihanCetak.lamp_peny = false;
+      return true;
+    }
+    if (disb && t.dataset.cairPakaiPajakEdit) {
+      terapkanPakaiPajakDisb(disb, t.dataset.cairPakaiPajakEdit, t.checked);
+      if (typeof terapkanHitungPajakDisb === "function") terapkanHitungPajakDisb(disb, kontrakById(state, disb.contractId), state);
+      return true;
+    }
     if (disb && t.dataset.cairModePajakEdit) {
       disb[t.dataset.cairModePajakEdit] = t.value;
       if (t.dataset.cairModePajakEdit === "pph42Kategori") disb.pph42Sertifikasi = "";
+      if (t.dataset.cairModePajakEdit === "ppnMode") disb.pakaiPpn = t.value === "PPN_11" || t.value === "PPN_12";
+      if (t.dataset.cairModePajakEdit === "pphMode") disb.pakaiPph = t.value !== "NONE";
+      if (t.dataset.cairModePajakEdit === "dendaMode") disb.pakaiDenda = t.value === "DENDA_1_1000";
       if (typeof terapkanHitungPajakDisb === "function") terapkanHitungPajakDisb(disb, kontrakById(state, disb.contractId), state);
       return true;
     }
@@ -1887,9 +1959,17 @@ function handlePencairanInput(e, state) {
     if (t.dataset.cairDisb === "nilaiBruto" && e.type === "change") return true;
     return cairPerluGambarUlang(e, t) ? true : "quiet";
   }
+  if (t.dataset.cairPakaiPajak && pencairanDraft) {
+    terapkanPakaiPajakDisb(pencairanDraft.disbursement, t.dataset.cairPakaiPajak, t.checked);
+    if (typeof terapkanHitungPajakDisb === "function") terapkanHitungPajakDisb(pencairanDraft.disbursement, pencairanDraft.contract, state);
+    return true;
+  }
   if (t.dataset.cairModePajak) {
     pencairanDraft.disbursement[t.dataset.cairModePajak] = t.value;
     if (t.dataset.cairModePajak === "pph42Kategori") pencairanDraft.disbursement.pph42Sertifikasi = "";
+    if (t.dataset.cairModePajak === "ppnMode") pencairanDraft.disbursement.pakaiPpn = t.value === "PPN_11" || t.value === "PPN_12";
+    if (t.dataset.cairModePajak === "pphMode") pencairanDraft.disbursement.pakaiPph = t.value !== "NONE";
+    if (t.dataset.cairModePajak === "dendaMode") pencairanDraft.disbursement.pakaiDenda = t.value === "DENDA_1_1000";
     if (typeof terapkanHitungPajakDisb === "function") terapkanHitungPajakDisb(pencairanDraft.disbursement, pencairanDraft.contract, state);
     return true;
   }
@@ -1899,6 +1979,17 @@ function handlePencairanInput(e, state) {
     return true;
   }
   return false;
+}
+
+function terapkanPakaiPajakDisb(disb, key, aktif) {
+  if (!disb) return;
+  disb[key] = Boolean(aktif);
+  if (key === "pakaiPpn" && aktif && disb.ppnMode !== "PPN_12") disb.ppnMode = "PPN_11";
+  if (key === "pakaiPph" && aktif && (!disb.pphMode || disb.pphMode === "NONE")) disb.pphMode = "PPH23";
+  if (key === "pakaiDenda" && aktif) disb.dendaMode = "DENDA_1_1000";
+  if (key === "pakaiPpn" && !aktif) disb.pakaiPpn = false;
+  if (key === "pakaiPph" && !aktif) disb.pakaiPph = false;
+  if (key === "pakaiDenda" && !aktif) disb.pakaiDenda = false;
 }
 
 function ujiMandiriPencairan(state) {
@@ -1963,7 +2054,13 @@ function ujiMandiriPencairan(state) {
     hasil.push({ ok: renderDetailPencairan(state).includes("data-cair-mode-pajak-edit") && renderDetailPencairan(state).includes("<h3>Pajak dan denda</h3>") && !renderDetailPencairan(state).includes("<h3>Pembayaran dan status</h3>"), nama: "Bagian pajak memakai dropdown" });
     state.ui.cairRincianBagian = "dokumen";
     const htmlDok = renderDetailPencairan(state);
-    hasil.push({ ok: htmlDok.includes("data-cair-meta=\"nomorPpbj\"") && htmlDok.includes("data-cair-meta=\"tanggalBapp\"") && htmlDok.includes("data-cair-meta=\"tanggalBast\"") && htmlDok.includes("data-cair-meta=\"tanggalBaPemb\"") && !htmlDok.includes("data-cair-dokumen-pilih"), nama: "Nomor dan tanggal semua berita acara tampil dalam satu daftar" });
+    hasil.push({ ok: htmlDok.includes("data-cair-meta=\"nomorPpbj\"") && htmlDok.includes("data-cair-meta=\"tanggalBapp\"") && htmlDok.includes("data-cair-meta=\"tanggalBast\"") && htmlDok.includes("data-cair-meta=\"tanggalBaPemb\"") && htmlDok.includes("data-cair-resume=\"bast\"") && htmlDok.includes("data-cair-cetak=\"ba_pemb\"") && !htmlDok.includes("data-cair-dokumen-pilih"), nama: "Nomor dan tanggal semua berita acara tampil dalam satu daftar" });
+    const contohResume = { ...a, pilihanResume: null, pilihanCetak: null, pakaiPph: null, dokumenMeta: { ...a.dokumenMeta } };
+    const resumeBawaan = renderResumeTahap2b(state, ca, contohResume);
+    const salinanResume = { ...contohResume, pilihanResume: { bast: false, ba_pemb: false }, pilihanCetak: { bast: false }, pakaiPph: false, dokumenMeta: { ...a.dokumenMeta } };
+    const resumeRingkas = renderResumeTahap2b(state, ca, salinanResume);
+    hasil.push({ ok: resumeBawaan.includes("NOMOR BAST") && resumeBawaan.includes("NOMOR BA-PEMB") && !resumeRingkas.includes("NOMOR BAST") && !resumeRingkas.includes("NOMOR BA-PEMB") && resumeRingkas.includes("NOMOR PPBJ") && salinanResume.dokumenMeta.nomorBast === a.dokumenMeta.nomorBast, nama: "Resume mengikuti centang dokumen tanpa menghapus nomor" });
+    hasil.push({ ok: !resumeRingkas.includes("PPH") && printIdIkutCetak(salinanResume, "bast") === false && printIdIkutCetak(salinanResume, "lamp_bast") === false && printIdIkutCetak(contohResume, "ppbj") === true, nama: "PPh yang tidak dipakai dan dokumen yang tidak dicetak disembunyikan" });
     state.ui.cairRincianBagian = "kontrak";
     state.ui.cairKontrakBagian = "pejabat";
     const htmlPejabat = renderDetailPencairan(state);
