@@ -277,7 +277,10 @@ body::before {
 .doc-layout-ringkas { grid-template-columns: 260px minmax(0, 1fr); }
 .cair-table-wrap { overflow: auto; }
 .cair-dokumen-tabel input { width: 100%; min-width: 0; }
-.cair-dokumen-tabel td:first-child { width: 28%; font-weight: 700; }
+.cair-dokumen-tabel td:first-child { width: 24%; font-weight: 700; }
+.cair-dokumen-tabel .cair-centang { width: 72px; text-align: center; }
+.cair-dokumen-tabel .cair-centang input { width: auto; }
+.pajak-pakai { display: grid; gap: 8px; margin: 0 0 12px; }
 .cair-mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
 .cair-mode { display: grid; gap: 4px; border: 1px solid var(--line); border-radius: 14px; padding: 12px; cursor: pointer; }
 .cair-mode.active { border-color: var(--navy); background: #eef4ff; }
