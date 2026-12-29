@@ -261,17 +261,19 @@ function renderLampBaPemAdm(state, contract, disb) {
     <td>${escapeHtml(item.keterangan || (item.status === "NA" ? "Tidak berlaku" : ""))}</td>
   </tr>`).join("");
   const catatan = (disb.checklistAdm || []).filter((item) => item.status === "NA" || String(item.keterangan || "").trim()).map((item) => escapeHtml((item.no || "") + ". " + (item.keterangan || "Tidak berlaku"))).join("<br/>");
-  return `${kopTahap2b(state)}<div class="k2-doc" id="print-area-lamp_ba_pem_adm" data-print-doc="lamp_ba_pem_adm">
-    <h3 class="ka-title">LAMPIRAN BERITA ACARA HASIL PEMERIKSAAN ADMINISTRATIF</h3>
-    <p class="ka-nomor">Nomor: ${escapeHtml(meta.nomorBaPemAdm || "-")}</p>
-    ${barisMetaK2("Pekerjaan", escapeHtml(contract.namaPaket || "-"))}
+  const kepala = `<h3 class="ka-title">LAMPIRAN BERITA ACARA HASIL PEMERIKSAAN ADMINISTRATIF</h3>
+    <p class="ka-nomor">Nomor: ${escapeHtml(meta.nomorBaPemAdm || "-")}</p>`;
+  const isi = `${barisMetaK2("Pekerjaan", escapeHtml(contract.namaPaket || "-"))}
     <table class="ka-table">
       <thead><tr><th>No</th><th>Jenis Dokumen</th><th>Lengkap Sesuai</th><th>Tidak Sesuai / Tidak Lengkap</th><th>Keterangan</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
-    <p class="k2-catatan-kaki">${catatan || "Catatan: seluruh butir mengikuti hasil pemeriksaan administratif."}<br/>*) sesuaikan dengan metode pengadaan.</p>
-    ${ttdKananTahap2b(kotaTahap2b(state), meta.tanggalBaPemAdm, "PPTK", p.pptkNama, p.pptkNip, "pptk")}
-  </div>`;
+    <p class="k2-catatan-kaki">${catatan || "Catatan: seluruh butir mengikuti hasil pemeriksaan administratif."}<br/>*) sesuaikan dengan metode pengadaan.</p>`;
+  const ttd = ttdKananTahap2b(kotaTahap2b(state), meta.tanggalBaPemAdm, "PPTK", p.pptkNama, p.pptkNip, "pptk");
+  if (typeof lampiranK2Html === "function") {
+    return `${kopTahap2b(state)}${lampiranK2Html("lamp_ba_pem_adm", kepala, isi, ttd)}`;
+  }
+  return `${kopTahap2b(state)}<div class="k2-doc" id="print-area-lamp_ba_pem_adm" data-print-doc="lamp_ba_pem_adm">${kepala}${isi}${ttd}</div>`;
 }
 
 function barisHitungBaPemb(label, nilai, extra) {
