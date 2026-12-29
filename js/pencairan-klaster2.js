@@ -106,6 +106,23 @@ function ttdPpkTengah(p) {
   </div>`;
 }
 
+function kepalaLampiranK2(judul, nomor, tanggal) {
+  return `<h3 class="ka-title">${judul}</h3>
+    <p class="ka-nomor">Nomor: ${nomor}<br/>Tanggal: ${tanggal}</p>`;
+}
+
+function lampiranK2Html(docId, kepala, isi, ttd) {
+  return `<div class="k2-doc k2-lampiran" id="print-area-${docId}" data-print-doc="${docId}">
+    <table class="k2-lamp-sheet">
+      <thead><tr><td>${kepala}</td></tr></thead>
+      <tbody>
+        <tr><td>${isi}</td></tr>
+        <tr class="k2-lamp-close"><td>${ttd}</td></tr>
+      </tbody>
+    </table>
+  </div>`;
+}
+
 function ttdPemeriksa(contract) {
   const p = contract.pejabat || {};
   const s = contract.penyedia || {};
@@ -216,11 +233,7 @@ function renderLampPpbj(state, contract, disb) {
     <td class="c">${escapeHtml(it.satuan || "")}</td>
     <td class="c" data-hasil-ppbj="${escapeHtml(it.hasilPemeriksaan || "BAIK_SESUAI")}">${escapeHtml(hasilPemeriksaanLabel(it.hasilPemeriksaan))}${it.catatanPemeriksaan ? "<br/>" + escapeHtml(it.catatanPemeriksaan) : ""}</td>
   </tr>`).join("");
-  return `${kopKlaster2(state)}<div class="k2-doc" id="print-area-lamp_ppbj" data-print-doc="lamp_ppbj">
-    <h3 class="ka-title">LAMPIRAN BERITA ACARA PEMERIKSAAN PEKERJAAN</h3>
-    ${barisMetaK2("Nomor", escapeHtml(meta.nomorPpbj || "-"))}
-    ${barisMetaK2("Tanggal", escapeHtml(formatTanggalIndo(meta.tanggalPpbj)))}
-    ${barisMetaK2("Kegiatan", escapeHtml(contract.kegiatan || "-"))}
+  const isi = `${barisMetaK2("Kegiatan", escapeHtml(contract.kegiatan || "-"))}
     ${barisMetaK2("Sub Kegiatan", escapeHtml(contract.subKegiatan || "-"))}
     ${barisMetaK2("Pekerjaan", escapeHtml(contract.namaPaket || "-"))}
     ${barisMetaK2("Tahun Anggaran / Sumber Dana", escapeHtml(String(contract.tahunAnggaran || "")) + " / " + escapeHtml(contract.sumberDana || "-"))}
@@ -230,9 +243,15 @@ function renderLampPpbj(state, contract, disb) {
     <table class="ka-table">
       <thead><tr><th>No</th><th>Uraian Pekerjaan</th><th>Jumlah</th><th>Satuan</th><th>Hasil</th></tr></thead>
       <tbody>${rows}</tbody>
-    </table>
-    ${ttdPemeriksa(contract)}
-  </div>`;
+    </table>`;
+  return `${kopKlaster2(state)}${lampiranK2Html(
+    "lamp_ppbj",
+    `<h3 class="ka-title">LAMPIRAN BERITA ACARA PEMERIKSAAN PEKERJAAN</h3>
+    ${barisMetaK2("Nomor", escapeHtml(meta.nomorPpbj || "-"))}
+    ${barisMetaK2("Tanggal", escapeHtml(formatTanggalIndo(meta.tanggalPpbj)))}`,
+    isi,
+    ttdPemeriksa(contract)
+  )}`;
 }
 
 function renderBapp(state, contract, disb) {
@@ -322,15 +341,15 @@ function renderLampBast(state, contract, disb) {
   const p = contract.pejabat || {};
   const s = contract.penyedia || {};
   const opd = state.opd || {};
-  return `${kopKlaster2(state)}<div class="k2-doc" id="print-area-lamp_bast" data-print-doc="lamp_bast">
-    <h3 class="ka-title">LAMPIRAN BERITA ACARA SERAH TERIMA PEKERJAAN</h3>
-    <p class="ka-nomor">Nomor: ${escapeHtml(meta.nomorBast || "-")}<br/>Tanggal: ${escapeHtml(formatTanggalIndo(meta.tanggalBast))}</p>
-    ${tabelLampiranHarga(contract)}
-    ${ttdK2(
+  return `${kopKlaster2(state)}${lampiranK2Html(
+    "lamp_bast",
+    kepalaLampiranK2("LAMPIRAN BERITA ACARA SERAH TERIMA PEKERJAAN", escapeHtml(meta.nomorBast || "-"), escapeHtml(formatTanggalIndo(meta.tanggalBast))),
+    tabelLampiranHarga(contract),
+    ttdK2(
       { atas: "Penyedia", jabatan: s.nama || "", unit: "", nama: s.direktur || "", bawah: s.jabatan || "Direktur", peran: "direktur" },
       { atas: "PPK", jabatan: opd.namaOpd || "DINAS PENDIDIKAN", unit: "", nama: p.ppkNama || "", bawah: nipTeks(p.ppkNip), peran: "ppk" }
-    )}
-  </div>`;
+    )
+  )}`;
 }
 
 function renderBaPeny(state, contract, disb) {
@@ -380,15 +399,15 @@ function renderLampBaPeny(state, contract, disb) {
   const meta = disb.dokumenMeta || {};
   const p = contract.pejabat || {};
   const penyerah = ppkPenyerah(contract);
-  return `${kopKlaster2(state)}<div class="k2-doc" id="print-area-lamp_ba_peny" data-print-doc="lamp_ba_peny">
-    <h3 class="ka-title">LAMPIRAN BERITA ACARA PENYERAHAN BARANG/JASA</h3>
-    <p class="ka-nomor">Nomor: ${escapeHtml(meta.nomorBaPeny || "-")}<br/>Tanggal: ${escapeHtml(formatTanggalIndo(meta.tanggalLampBaPeny || meta.tanggalBaPeny))}</p>
-    ${tabelLampiranHarga(contract)}
-    ${ttdK2(
+  return `${kopKlaster2(state)}${lampiranK2Html(
+    "lamp_ba_peny",
+    kepalaLampiranK2("LAMPIRAN BERITA ACARA PENYERAHAN BARANG/JASA", escapeHtml(meta.nomorBaPeny || "-"), escapeHtml(formatTanggalIndo(meta.tanggalLampBaPeny || meta.tanggalBaPeny))),
+    tabelLampiranHarga(contract),
+    ttdK2(
       { atas: "YANG MENERIMA", jabatan: p.paJabatan || "Pengguna Anggaran (PA)", unit: "", nama: p.paNama || "", bawah: nipTeks(p.paNip), peran: "pa" },
       { atas: "YANG MENYERAHKAN", jabatan: "Pejabat Pembuat Komitmen", unit: "", nama: penyerah.nama, bawah: nipTeks(penyerah.nip), peran: "ppk" }
-    )}
-  </div>`;
+    )
+  )}`;
 }
 
 function renderKlaster2(state, docId, contract, disb) {

@@ -292,21 +292,19 @@ function renderSppbj(state) {
     </ol>
     <div class="sppbj-close">
       <p class="ka-p">Demikian surat penunjukan ini dibuat untuk dilaksanakan sebagaimana mestinya.</p>
-      <div class="sppbj-signrow">
-        <div class="sppbj-tembusan">
-          <div>Tembusan disampaikan kepada Yth.:</div>
-          <ol>${tembusan || "<li>-</li>"}</ol>
+      <div class="ka-ttd">
+        <div class="ka-ttd-col">
+          <div>${escapeHtml(jabatanTtd)}</div>
+          <div>${escapeHtml(data.instansi.namaOpd)}</div>
+          <div>Tahun Anggaran ${escapeHtml(data.paket.tahunAnggaran)}</div>
+          <div class="ka-ttd-space"></div>
+          <div class="ka-ttd-nama">${escapeHtml(data.ppk.nama)}</div>
+          <div>NIP. ${escapeHtml(data.ppk.nip || "-")}</div>
         </div>
-        <div class="ka-ttd">
-          <div class="ka-ttd-col">
-            <div>${escapeHtml(jabatanTtd)}</div>
-            <div>${escapeHtml(data.instansi.namaOpd)}</div>
-            <div>Tahun Anggaran ${escapeHtml(data.paket.tahunAnggaran)}</div>
-            <div class="ka-ttd-space"></div>
-            <div class="ka-ttd-nama">${escapeHtml(data.ppk.nama)}</div>
-            <div>NIP. ${escapeHtml(data.ppk.nip || "-")}</div>
-          </div>
-        </div>
+      </div>
+      <div class="sppbj-tembusan">
+        <div>Tembusan disampaikan kepada Yth.:</div>
+        <ol>${tembusan || "<li>-</li>"}</ol>
       </div>
     </div>
   </div>`;

@@ -694,21 +694,32 @@ html:not([data-theme="dark"]) table.data tbody tr:nth-child(even) { background: 
 .ka-eval-block { break-inside: avoid; page-break-inside: avoid; margin-bottom: 8px; }
 .ka-sign-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12mm; margin-top: 12px; text-align: center; }
 .ka-sign-grid > div { text-align: center; }
-.sppbj-doc { font-size: 10pt; line-height: 1.22; }
-.sppbj-doc .ka-kop { margin-bottom: 6px; padding-bottom: 4px; }
-.sppbj-doc .ka-p { margin: 0 0 5px; }
+.sppbj-doc { font-size: 10pt; line-height: 1.18; }
+.sppbj-doc .ka-kop { margin-bottom: 4px; padding-bottom: 3px; }
+.sppbj-doc .ka-p { margin: 0 0 3px; }
 .sppbj-head { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: start; margin: 6px 0 6px; }
 .sppbj-meta { display: grid; grid-template-columns: 22mm 4mm minmax(0, 1fr); gap: 1px 4px; }
 .sppbj-date { text-align: right; white-space: nowrap; }
-.sppbj-table { width: 100%; border-collapse: collapse; margin: 4px 0 6px; font-size: 9pt; }
-.sppbj-table td { border: 1px solid #000; padding: 1px 5px; vertical-align: top; }
+.sppbj-table { width: 100%; border-collapse: collapse; margin: 3px 0 4px; font-size: 9pt; }
+.sppbj-table td { border: 1px solid #000; padding: 0 5px; vertical-align: top; }
 .sppbj-table td:first-child { width: 52mm; }
-.sppbj-ol { margin: 0 0 5px; padding-left: 18px; }
+.sppbj-ol { margin: 0 0 3px; padding-left: 18px; }
 .sppbj-close { break-inside: avoid; page-break-inside: avoid; }
-.sppbj-signrow { display: grid; grid-template-columns: 1fr 78mm; gap: 8px; align-items: start; margin-top: 4px; }
-.sppbj-signrow .ka-ttd { margin-top: 0; }
-.sppbj-tembusan { margin-top: 0; font-size: 9.5pt; }
+.sppbj-close .ka-ttd { margin-top: 4px; }
+.sppbj-doc .ka-ttd-space { min-height: 1.7cm; }
+.sppbj-tembusan { margin-top: 6px; font-size: 9.5pt; break-inside: avoid; page-break-inside: avoid; }
 .sppbj-tembusan ol { margin: 2px 0 0; padding-left: 18px; }
+.k2-lamp-sheet { width: 100%; border-collapse: collapse; margin: 0; }
+.k2-lamp-sheet > thead { display: table-header-group; }
+.k2-lamp-sheet > thead > tr,
+.k2-lamp-close { break-inside: avoid; page-break-inside: avoid; }
+.k2-lamp-sheet > thead > tr > td,
+.k2-lamp-sheet > tbody > tr > td { border: 0; padding: 0; background: transparent; vertical-align: top; }
+.k2-lampiran .k2-sign,
+.k2-lampiran .k2-pemeriksa,
+.k2-lampiran .k2-ttd-kanan { margin-top: 8px; }
+.k2-lampiran .k2-space { height: 16mm; }
+.k2-lamp-close { padding-bottom: 2mm; }
 .ruang-kop-penyedia {
   display: flex;
   width: 100%;
@@ -741,7 +752,7 @@ html:not([data-theme="dark"]) table.data tbody tr:nth-child(even) { background: 
 .penawaran-sub { text-align: center; margin: 0 0 8px; }
 .penawaran-lampiran { break-before: page; page-break-before: always; }
 .penawaran-close { break-inside: avoid; page-break-inside: avoid; }
-.penawaran-ttd { width: 72mm; margin: 8px 0 0 auto; text-align: center; }
+.penawaran-ttd { width: 72mm; margin: 8px 0 0 auto; text-align: center; break-inside: avoid; page-break-inside: avoid; }
 .penawaran-nama { font-weight: 700; margin-top: 2px; }
 .penawaran-ttd-space { min-height: 2.4cm; display: flex; align-items: center; justify-content: center; }
 .penawaran-direktur { font-weight: 700; text-decoration: underline; }
@@ -1145,8 +1156,9 @@ body.sidebar-collapsed .sidebar-foot .btn-ghost::after { content: "↺"; font-si
   .kartu-kendali-doc .k2-space { height: 14mm; }
   .kartu-kendali-doc .k2-ttd-kanan { margin-top: auto; }
   .kartu-meta td { padding: 2px 3px; }
-  .ka-table thead { display: table-header-group; }
-  .ka-table tr, .ka-close, .sppbj-close, .k2-sign, .k2-pemeriksa, .k2-ttd-tengah, .k2-ttd-kanan { break-inside: avoid; page-break-inside: avoid; }
+  .ka-table thead, .k2-lamp-sheet > thead { display: table-header-group; }
+  .ka-table tr, .ka-close, .sppbj-close, .sppbj-tembusan, .k2-sign, .k2-pemeriksa, .k2-ttd-tengah, .k2-ttd-kanan, .k2-lamp-close, .k2-lamp-sheet > thead > tr { break-inside: avoid; page-break-inside: avoid; }
+  .k2-lampiran .k2-space { height: 15mm; }
   .k2-doc { font-size: 11pt; line-height: 1.36; }
   .ka-table { font-size: 9.5pt; }
   .paper:has(.resume-sheet) .ka-kop { margin-bottom: 5px; padding-bottom: 3px; }
