@@ -868,6 +868,12 @@ html:not([data-theme="dark"]) table.data tbody tr:nth-child(even) { background: 
 .drawer-card header { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .drawer-card header p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.save-choices { display: grid; gap: 10px; margin-top: 12px; }
+.save-choice {
+  display: block; width: 100%; text-align: left; border-radius: 14px; padding: 12px 14px;
+}
+.save-choice strong { display: block; font-size: 14px; }
+.save-choice span { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1.4; }
 .row-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .item-card { border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 10px; background: rgba(255,255,255,.42); }
 [data-theme="dark"] .item-card { background: rgba(8,18,34,.42); }

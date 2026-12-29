@@ -892,6 +892,7 @@ function renderGuard() {
 }
 
 document.addEventListener("click", (e) => {
+  if (typeof tanganiKlikSimpan === "function" && tanganiKlikSimpan(e)) return;
   if (typeof tanganiKlikPeringatan === "function" && tanganiKlikPeringatan(e, state)) return;
   if (e.target.closest("[data-lokasi-tambah], [data-lokasi-hapus]")) {
     if (session && !canEditPage(auth, session, state.ui.page)) return;
@@ -1181,18 +1182,8 @@ document.addEventListener("click", (e) => {
     navigate("pencairan");
   }
   if (e.target.id === "btn-save") {
-    persist();
-    if (typeof apiHealth === "function") {
-      apiHealth().then((health) => {
-        if (health && health.backend === "hostinger") toast("Perubahan disimpan di database dan OneDrive.");
-        else if (health && health.backend === "fastify") toast("Perubahan disimpan di server.");
-        else toast("Perubahan disimpan di peramban ini.");
-      });
-    } else if (typeof apiAvailable === "function") {
-      apiAvailable().then((ok) => toast(ok ? "Perubahan disimpan di server." : "Perubahan disimpan di peramban ini."));
-    } else {
-      toast("Perubahan disimpan.");
-    }
+    if (typeof bukaPilihSimpan === "function") bukaPilihSimpan();
+    return;
   }
   if (e.target.id === "btn-logout") {
     const done = () => {
