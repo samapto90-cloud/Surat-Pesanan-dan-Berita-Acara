@@ -109,11 +109,11 @@ function akumulasiSebelumnya(state, contract, disb) {
 }
 
 function resumeBaris(label, value) {
-  return `<div class="resume-row"><div class="resume-label">${label}</div><div class="resume-colon">:</div><div class="resume-value">${value}</div></div>`;
+  return `<tr class="resume-row"><td class="resume-label">${label}</td><td class="resume-colon">:</td><td class="resume-value">${value}</td></tr>`;
 }
 
 function resumeUang(label, amount, attr) {
-  return `<div class="resume-row resume-money"${attr ? " " + attr : ""}><div class="resume-label">${label}</div><div class="resume-colon">:</div><div class="resume-value"><div class="resume-uang">${uangTahap2b(amount)}</div><div>${escapeHtml(terbilangTahap2b(amount))}</div></div></div>`;
+  return `<tr class="resume-row resume-money"${attr ? " " + attr : ""}><td class="resume-label">${label}</td><td class="resume-colon">:</td><td class="resume-value"><div class="resume-uang">${uangTahap2b(amount)}</div><div>${escapeHtml(terbilangTahap2b(amount))}</div></td></tr>`;
 }
 
 function resumeBaBaris(judul, nomor, tanggal) {
@@ -159,6 +159,7 @@ function renderResumeTahap2b(state, contract, disb) {
   const kota = kotaTahap2b(state);
   return `${kopTahap2b(state)}<div class="resume-sheet k2-doc" id="print-area-resume" data-print-doc="resume" data-nilai-bruto="${Number(disb.nilaiBruto) || 0}" data-nilai-bersih="${bersih}">
     <h3 class="resume-title">RESUME KONTRAK</h3>
+    <table class="resume-table"><tbody>
     ${resumeBaris("NOMOR " + (contract.jenisKontrak === "SP" ? "SURAT PESANAN" : "SURAT PERINTAH KERJA"), escapeHtml(contract.nomorKontrak || "-"))}
     ${resumeBaris("TANGGAL KONTRAK", escapeHtml(formatTanggalIndo(contract.tanggalKontrak)))}
     ${resumeBaris("MASA PELAKSANAAN", durasi + " hari kalender (" + escapeHtml(formatTanggalIndo(contract.tanggalMulai)) + " s.d. " + escapeHtml(formatTanggalIndo(contract.tanggalSelesai)) + ")")}
@@ -193,6 +194,7 @@ function renderResumeTahap2b(state, contract, disb) {
     ${resumeBaBaris("NOMOR BA PENY", meta.nomorBaPeny, meta.tanggalBaPeny)}
     ${resumeBaBaris("NOMOR BA PEM ADM", meta.nomorBaPemAdm, meta.tanggalBaPemAdm)}
     ${resumeBaBaris("NOMOR BA-PEMB", meta.nomorBaPemb, meta.tanggalBaPemb)}
+    </tbody></table>
     ${ttdKananTahap2b(kota, meta.tanggalResume || disb.tanggalBayar || meta.tanggalBaPemb, "PEJABAT PEMBUAT KOMITMEN", p.ppkNama, p.ppkNip, "ppk")}
   </div>`;
 }
@@ -353,7 +355,7 @@ function renderLembarPenyerahan(state, contract, disb) {
     <li>${centangLembar(true)} BA Serah Terima Pekerjaan Nomor ${escapeHtml(meta.nomorBast || "-")}</li>
     <li>${centangLembar(meta.dokumentasiLengkap)} Dokumentasi ${jenis === "BELANJA_MODAL" ? "barang modal" : "pekerjaan"}</li>
   </ul>`;
-  return `${kopTahap2b(state)}<div class="k2-doc" id="print-area-lembar_penyerahan" data-print-doc="lembar_penyerahan">
+  return `${kopTahap2b(state)}<div class="k2-doc lembar-penyerahan-doc" id="print-area-lembar_penyerahan" data-print-doc="lembar_penyerahan">
     <h3 class="ka-title">LEMBAR PENYERAHAN KELENGKAPAN DOKUMEN PENDUKUNG PENCAIRAN</h3>
     <p class="ka-nomor">${escapeHtml(subjudul)}</p>
     <table class="k2-id">
@@ -401,6 +403,8 @@ function renderKartuKendaliTahap2b(state, contract, disb) {
     </tr>`;
   }).join("");
   const sisaAkhir = (Number(contract.nilaiKontrak) || 0) - totalCair;
+  const barisKosong = Math.max(0, 4 - rows.length);
+  const kosong = Array.from({ length: barisKosong }, (_, i) => `<tr class="kartu-kosong"><td class="c">${rows.length + i + 1}</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`).join("");
   return `<div class="k2-doc kartu-kendali-doc print-landscape" id="print-area-kartu_kendali" data-print-doc="kartu_kendali">
     <div class="kartu-kop">
       <div>DINAS PENDIDIKAN KOTA BATAM</div>
@@ -419,7 +423,7 @@ function renderKartuKendaliTahap2b(state, contract, disb) {
         <th>No</th><th>Tanggal Kontrak</th><th>Nomor Kontrak</th><th>Pekerjaan / Uraian (Termin)</th>
         <th>Nilai Kontrak (Rp)</th><th>Nilai Pencairan (Rp)</th><th>Sisa Kontrak (Rp)</th><th>Keterangan / Ref SP2D</th>
       </tr></thead>
-      <tbody>${body || `<tr><td colspan="8">Belum ada transaksi pencairan.</td></tr>`}</tbody>
+      <tbody>${body || `<tr><td colspan="8">Belum ada transaksi pencairan.</td></tr>`}${body ? kosong : ""}</tbody>
       <tfoot><tr>
         <td colspan="5" class="r"><strong>JUMLAH</strong></td>
         <td class="r"><strong>${formatAngkaId(totalCair, true)}</strong></td>

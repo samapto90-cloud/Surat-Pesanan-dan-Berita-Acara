@@ -138,14 +138,14 @@ function renderPembayaranUmumDoc(state, id) {
 }
 
 function resumeLine(label, value) {
-  return `<div class="resume-row"><div class="resume-label">${label}</div><div class="resume-colon">:</div><div class="resume-value">${value}</div></div>`;
+  return `<tr class="resume-row"><td class="resume-label">${label}</td><td class="resume-colon">:</td><td class="resume-value">${value}</td></tr>`;
 }
 
 function resumeMoney(label, amount, zeroDash) {
   const n = Math.round(Number(amount) || 0);
   const shown = zeroDash && n === 0 ? "-" : formatRupiah(n, false);
   const words = n === 0 ? "Nol" : terbilangRupiah(n);
-  return `<div class="resume-row resume-money"><div class="resume-label">${label}</div><div class="resume-colon">:</div><div class="resume-value"><div class="resume-rp"><span>Rp</span><span>${shown}</span></div><div>${escapeHtml(words)}</div></div></div>`;
+  return `<tr class="resume-row resume-money"><td class="resume-label">${label}</td><td class="resume-colon">:</td><td class="resume-value"><div class="resume-rp"><span>Rp</span><span>${shown}</span></div><div>${escapeHtml(words)}</div></td></tr>`;
 }
 
 function resumeBa(title, nomor, tanggal) {
@@ -168,6 +168,7 @@ function renderResumeKontrak(state, term) {
   const nip = (value) => value ? "NIP. " + escapeHtml(value) : "NIP.";
   return `<div class="resume-sheet">
     <h3 class="resume-title">RESUME KONTRAK</h3>
+    <table class="resume-table"><tbody>
     ${resumeLine(kontrakTitle, escapeHtml(k.nomor.spk))}
     ${resumeLine("TANGGAL", "Tanggal " + escapeHtml(formatTanggalIndo(k.tanggal.spk)))}
     ${resumeLine("MASA PELAKSANAAN", durasi + " Hari Kalender ( " + escapeHtml(formatTanggalIndo(k.tanggal.mulai)) + " s.d " + escapeHtml(formatTanggalIndo(k.tanggal.selesai)) + ")")}
@@ -179,33 +180,34 @@ function renderResumeKontrak(state, term) {
     ${resumeLine("NIP BENDAHARA PENGELUARAN PEMBANTU", escapeHtml(p.bendahara.nip || "-"))}
     ${resumeLine("BENDAHARA BARANG", escapeHtml(p.pengurusBarang.nama))}
     ${resumeLine("NIP BENDAHARA BARANG", escapeHtml(p.pengurusBarang.nip || "-"))}
-    <div class="resume-gap"></div>
+    <tr class="resume-gap-row"><td colspan="3"></td></tr>
     ${resumeLine("KEGIATAN", escapeHtml(a.kegiatan))}
     ${resumeLine("SUB KEGIATAN", escapeHtml(a.subKegiatan))}
     ${resumeLine("PEKERJAAN", escapeHtml(k.namaPaket) + (selected ? " " + escapeHtml(selected.label) : "") + "<br/>" + escapeHtml(typeof labelRekeningAnggaran === "function" ? labelRekeningAnggaran(a) : a.kodeRekening) + " " + escapeHtml((typeof daftarGabunganAnggaran === "function" && daftarGabunganAnggaran(a).length) ? daftarGabunganAnggaran(a).map((row) => row.uraianBelanja || row.pekerjaan || "").filter(Boolean).join("; ") : (a.uraianBelanja || "")))}
     ${resumeLine("SUMBER DANA", escapeHtml(a.sumberDana))}
-    <div class="resume-gap"></div>
+    <tr class="resume-gap-row"><td colspan="3"></td></tr>
     ${resumeLine("REKANAN", escapeHtml(r.nama))}
     ${resumeLine("DIREKTUR", escapeHtml(r.direktur))}
     ${resumeLine("ALAMAT", escapeHtml(r.alamat || "-"))}
     ${resumeLine("NPWP", escapeHtml(r.npwp || "-"))}
-    <div class="resume-gap"></div>
+    <tr class="resume-gap-row"><td colspan="3"></td></tr>
     ${resumeMoney("NILAI PAGU", a.pagu)}
     ${resumeMoney("NILAI KONTRAK", tot.totalKontrak)}
     ${resumeMoney("NILAI PENCAIRAN", nilaiPencairan)}
     ${resumeMoney("SISA PENCAIRAN", sisa, true)}
     ${barisPajakResume}
     ${resumeMoney("NILAI BERSIH", tax.bersih)}
-    <div class="resume-gap"></div>
+    <tr class="resume-gap-row"><td colspan="3"></td></tr>
     ${selected ? resumeBa("B.A PEMERIKSAAN HASIL PEKERJAAN NOMOR", selected.noPpbj, selected.tglPpbj) : ""}
-    <div class="resume-gap"></div>
+    <tr class="resume-gap-row"><td colspan="3"></td></tr>
     ${selected ? resumeBa("B.A PENYELESAIAN PEKERJAAN NOMOR", selected.noBapp, selected.tglBapp) : ""}
-    <div class="resume-gap"></div>
+    <tr class="resume-gap-row"><td colspan="3"></td></tr>
     ${selected ? resumeBa("B.A SERAH TERIMA PEKERJAAN NOMOR", selected.noBast, selected.tglBast) : ""}
-    <div class="resume-gap"></div>
+    <tr class="resume-gap-row"><td colspan="3"></td></tr>
     ${selected ? resumeBa("B.A HASIL PEMERIKSAAN ADMINISTRATIF NOMOR", selected.noBaPemAdm, selected.tglBaPemAdm) : ""}
-    <div class="resume-gap"></div>
+    <tr class="resume-gap-row"><td colspan="3"></td></tr>
     ${selected ? resumeBa("B.A PEMBAYARAN", selected.noBaPemb, selected.tglBaPemb) : ""}
+    </tbody></table>
     <div class="resume-sign">
       <div>Batam, ${escapeHtml(formatTanggalIndo(tglTtd))}</div>
       <div>MENGETAHUI</div>
